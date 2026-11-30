@@ -5,14 +5,13 @@ import {
   Assignment,
   Campaign,
   ConfirmationNumber,
+  Devices,
   Event,
   EventNote,
   ExpandMore,
-  History,
   Menu as MenuIcon,
   MenuOpen,
   Inventory2,
-  Login,
   Payments,
   People,
   Send,
@@ -584,7 +583,6 @@ const SideBar: React.FC<SideBarProps> = ({
   const theme = useTheme();
   const {
     isAdmin: isAdminRole,
-    isDev,
     isSuperAdmin,
     isTesouraria,
     soPorEvento,
@@ -885,27 +883,15 @@ const SideBar: React.FC<SideBarProps> = ({
    */
   const itensManutencao: ItemMenu[] = isAdmin
     ? [
-        // o registro de atividades (antes e depois de qualquer tabela, de
-        // todas as igrejas) é de quem já atravessa todas: dev e super admin
+        // um item só para sessões, alertas, logins e atividades. O dev vê as
+        // quatro abas; o super admin entra e vê só Atividades (antes e depois
+        // de qualquer tabela, de todas as igrejas)
         ...(isSuperAdmin
           ? [
               {
-                link: '/admin/atividades',
-                icon: <History />,
-                title: 'Registro de Atividades',
-                
-              },
-            ]
-          : []),
-        // tentativas de login (documento, IP, aparelho) são investigação de
-        // segurança: só o dev
-        ...(isDev
-          ? [
-              {
-                link: '/admin/logins',
-                icon: <Login />,
-                title: 'Registro de Login',
-                
+                link: '/admin/acesso',
+                icon: <Devices />,
+                title: 'Controle de Acesso',
               },
             ]
           : []),

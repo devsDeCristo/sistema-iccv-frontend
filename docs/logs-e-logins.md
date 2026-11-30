@@ -10,6 +10,8 @@ Duas telas de auditoria do painel administrativo: uma lista tudo que foi criado,
 
 Arquivos: `src/pages/admin/logs/routes/index.tsx`, `src/pages/admin/logins/routes/index.tsx`, `src/constants/roles.ts`.
 
+- **Régua do controle de acesso:** para o dev, as duas telas abrem com a régua Sessões · Alertas · Logins · Atividades (`AbasDoControle`, ver [controle-de-acesso.md](controle-de-acesso.md)). O super admin, que só entra nas Atividades, não vê a régua.
+
 ## Registro de Atividades (`/admin/atividades`)
 
 Uma linha por **ação** do painel — não por escrita no banco. Uma ação pode gerar várias escritas (inscrever alguém mexe em inscrição, tipo de inscrição e pagamento), e isso vira uma linha só, agrupada por operação.

@@ -1,6 +1,7 @@
 import { AxiosError } from 'axios';
 import { User } from '../types/user';
 import { queryClient } from '../config/lib/react-query/query-client';
+import { desconectarPresenca } from '../config/lib/presenca';
 
 /**
  * Fim de sessão em um só lugar. O interceptor do axios, os loaders de rota e o
@@ -18,6 +19,7 @@ const CHAVES_DO_CADASTRO = ['cadastro:cpf', 'cadastro:email', 'cadastro:nome'];
 const REDIRECT_KEY = 'post_login_redirect';
 const EXPIRED_KEY = 'session_expired';
 const BLOQUEADA_KEY = 'conta_bloqueada';
+const ENCERRADA_KEY = 'sessao_encerrada';
 
 /** telas de quem não está logado: não são destino de volta depois do login */
 const PUBLIC_PATHS = ['/login', '/usuario/cadastrar'];
@@ -118,6 +120,8 @@ export function hasSession() {
 }
 
 export function clearSession() {
+  // a aba deixa de contar como online junto com a sessão local
+  desconectarPresenca();
   SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
   CHAVES_DO_CADASTRO.forEach((key) => sessionStorage.removeItem(key));
   // O "Sair" não recarrega a página: sem isto, quem entrasse em seguida na
@@ -176,6 +180,21 @@ export function takeContaBloqueada() {
   sessionStorage.removeItem(BLOQUEADA_KEY);
 
   return bloqueada === '1';
+}
+
+/**
+ * A sessão foi encerrada no servidor (painel de sessões, troca de senha): o
+ * login diz isso, e não "sua sessão expirou".
+ */
+export function marcarSessaoEncerrada() {
+  sessionStorage.setItem(ENCERRADA_KEY, '1');
+}
+
+export function takeSessaoEncerrada() {
+  const encerrada = sessionStorage.getItem(ENCERRADA_KEY);
+  sessionStorage.removeItem(ENCERRADA_KEY);
+
+  return encerrada === '1';
 }
 
 let ending = false;

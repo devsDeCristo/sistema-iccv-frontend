@@ -25,6 +25,7 @@ import {
   takeRememberedRoute,
   takeContaBloqueada,
   takeSessionExpired,
+  takeSessaoEncerrada,
 } from '../../auth/session';
 import { usePostLogin } from '../../features/login/api/postLogin';
 import { usePostGoogleLogin } from '../../features/login/api/postGoogleLogin';
@@ -137,8 +138,11 @@ function Login() {
     // as duas chaves são lidas sempre, para nenhuma sobrar para o próximo login
     const bloqueada = takeContaBloqueada();
     const expirou = takeSessionExpired();
+    const encerrada = takeSessaoEncerrada();
     if (bloqueada) {
       toast.error('Sua conta está bloqueada. Fale com a organização.');
+    } else if (encerrada) {
+      toast.info('Sua sessão foi encerrada. Entre novamente para continuar.');
     } else if (expirou) {
       toast.info('Sua sessão expirou. Entre novamente para continuar.');
     }

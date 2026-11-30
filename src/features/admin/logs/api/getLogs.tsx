@@ -24,6 +24,8 @@ export type LogPerson = {
 export type LogEntry = {
   id: string;
   createdAt: string;
+  /** quem executou; nulo nas rotas públicas */
+  actorId: string | null;
   /** nome de quem executou, ou "Sistema" nas rotas públicas */
   actorName: string;
   actorPhotoUrl: string | null;
@@ -107,6 +109,22 @@ export const useGetLogs = (
     { keepPreviousData: true, ...options }
   );
 };
+
+/**
+ * Uma ação inteira, com o antes e o depois de cada escrita (`GET /logs/:id`).
+ * A chave é o `requestId` da ação (ou o id da linha, no histórico antigo): é o
+ * que a linha do tempo do controle de acesso guarda em cada ação.
+ */
+export const useGetLog = (chave: string | null) =>
+  useQuery<LogAction>(
+    [GET_LOGS, 'detalhe', chave],
+    () =>
+      apiClient
+        .get<LogAction>(`/logs/${chave}`)
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    { enabled: !!chave }
+  );
 
 /** Uma opção do filtro de operação: a rota e o nome dela */
 export type LogOperation = { value: string; label: string };

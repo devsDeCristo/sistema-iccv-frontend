@@ -1,4 +1,4 @@
-import { Outlet, useLoaderData } from 'react-router-dom';
+import { Outlet, useLoaderData, useLocation } from 'react-router-dom';
 import SideBar, { AreaSideBar } from '../../components/sideBar';
 import MenuAppBar from '../../components/appBar';
 import { Box, Stack } from '@mui/material';
@@ -6,6 +6,9 @@ import { useUser } from '../../contexts/userContext';
 import { User } from '../../types/user';
 import { useEffect, useState } from 'react';
 import { TermsGate } from '../../features/terms/termsGate';
+import { apiClient } from '../../config/lib/axios/api-client';
+import { conectarPresenca, presenca } from '../../config/lib/presenca';
+import { hasSession } from '../../auth/session';
 
 /** Altura da barra do topo (src/components/appBar) */
 const ALTURA_APPBAR = 70;
@@ -53,6 +56,49 @@ export const Layout = ({
       setUser(loaderData);
     }
   }, [loaderData, setUser]);
+
+  /**
+   * Presença no controle de sessões: a aba logada mantém um socket aberto
+   * (online enquanto ele estiver conectado) e avisa cada troca de tela. Se o
+   * servidor recusar (sessão encerrada pelo painel, troca de senha), uma
+   * chamada à API leva o 401 e o interceptor manda para o login.
+   */
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const socket = conectarPresenca(pathname);
+    if (!socket) return;
+    let religar: ReturnType<typeof setTimeout> | undefined;
+    const conferir = () => {
+      // Sair em outra aba: o localStorage é dividido, e esta ficou sem token
+      if (!hasSession()) {
+        window.location.assign('/login');
+        return;
+      }
+      // sessão encerrada: o 401 leva ao login. Se ela ainda vale, a recusa
+      // foi falha passageira (banco fora, deploy) e a presença volta sozinha
+      apiClient
+        .get('/users/me')
+        .then(() => {
+          clearTimeout(religar);
+          religar = setTimeout(() => socket.connect(), 30_000);
+        })
+        .catch(() => undefined);
+    };
+    socket.on('sessao:recusada', conferir);
+    socket.on('disconnect', (motivo) => {
+      if (motivo === 'io server disconnect') conferir();
+    });
+    return () => {
+      clearTimeout(religar);
+      socket.off('sessao:recusada', conferir);
+      socket.off('disconnect');
+    };
+    // conecta uma vez: a tela vai pelo efeito de baixo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    presenca()?.emit('pagina', pathname);
+  }, [pathname]);
 
   return (
     <Stack sx={{ width: '100%', direction: 'column' }}>

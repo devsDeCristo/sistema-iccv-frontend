@@ -21,8 +21,7 @@ import { RoutesSolicitacoesAdmin } from '../pages/admin/solicitacoes/routes';
 import { RoutesSolicitacoes } from '../pages/solicitacoes/routes';
 import { RoutesOportunidadesAdmin } from '../pages/admin/oportunidades/routes';
 import { RoutesOportunidades } from '../pages/oportunidades/routes';
-import { RoutesLogsAdmin } from '../pages/admin/logs/routes';
-import { RoutesLoginAttemptsAdmin } from '../pages/admin/logins/routes';
+import { RoutesAcessoAdmin } from '../pages/admin/acesso/routes';
 import { RoutesChurchesAdmin } from '../pages/admin/churches/routes';
 import { authLoader } from '../auth/functions/authLoader';
 import { RoutesEvents } from '../pages/events/routes';
@@ -64,8 +63,7 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
           {RoutesMembrosAdmin()}
           {RoutesSolicitacoesAdmin()}
           {RoutesOportunidadesAdmin()}
-          {RoutesLogsAdmin()}
-          {RoutesLoginAttemptsAdmin()}
+          {RoutesAcessoAdmin()}
         </Route>
         {/*
           Configurações do sistema: mesma proteção da área administrativa, mas

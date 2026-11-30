@@ -42,6 +42,7 @@ contexto para quem (pessoa ou IA) for mexer nessas telas.
 | Solicitações (pedidos dos membros à igreja) | `/admin/solicitacoes`, `/solicitacoes` | [solicitacoes.md](solicitacoes.md) |
 | Oportunidades (vagas de emprego aos membros) | `/admin/oportunidades`, `/oportunidades` | [oportunidades.md](oportunidades.md) |
 | Logs e registro de login | painel | [logs-e-logins.md](logs-e-logins.md) |
+| Controle de acesso (sessões, alertas, linha do tempo) | `/admin/sessoes` | [controle-de-acesso.md](controle-de-acesso.md) |
 | Tesouraria (administrativa, eventos e tesoureiros de evento) | `/admin/tesouraria` | [tesouraria.md](tesouraria.md) |
 | Tesouraria das congregações (MVP) | `/admin/tesouraria/congregacoes` | [tesouraria-congregacoes.md](tesouraria-congregacoes.md) |
 | Configurações | gateways, WhatsApp, disparos, termos | [configuracoes.md](configuracoes.md) |

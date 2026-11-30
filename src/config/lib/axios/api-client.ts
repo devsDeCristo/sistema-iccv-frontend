@@ -4,6 +4,7 @@ import {
   endSession,
   hasSession,
   marcarContaBloqueada,
+  marcarSessaoEncerrada,
 } from '../../../auth/session';
 
 const token = (): string | null => localStorage.getItem('access_token');
@@ -25,6 +26,13 @@ apiClient.interceptors.request.use(
 
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+
+    // a tela em que a requisição nasceu, para o controle de sessões saber por
+    // onde a pessoa anda. Os loaders mandam a tela de destino, porque rodam
+    // antes de a URL mudar
+    if (!config.headers['X-Pagina']) {
+      config.headers['X-Pagina'] = window.location.pathname;
     }
 
     return config;
@@ -53,6 +61,17 @@ apiClient.interceptors.response.use(
         'CONTA_BLOQUEADA'
     ) {
       marcarContaBloqueada();
+    }
+
+    // sessão encerrada pelo painel ou por troca de senha. Sem sessão local
+    // não marca: é o próprio Sair, que encerra no servidor depois de limpar
+    if (
+      status === 401 &&
+      hasSession() &&
+      (error.response?.data as { code?: string } | undefined)?.code ===
+        'SESSAO_ENCERRADA'
+    ) {
+      marcarSessaoEncerrada();
     }
 
     // sem token não há sessão para encerrar: o 401 aí é resposta de negócio

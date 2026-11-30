@@ -54,6 +54,7 @@ import {
   MODEL_OPTIONS,
 } from '../constants';
 import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
+import { BotaoDaPessoa } from './botaoDaPessoa';
 
 const PAGE_SIZE = 25;
 
@@ -154,7 +155,212 @@ const ultimasHoras = (horas: number) =>
     ate: null,
   }) satisfies Intervalo;
 
-function ListLogs() {
+/** Cor do chip por família de ação: criar, alterar e remover */
+function useCorDaAcao() {
+  const theme = useTheme();
+  return (acao: string, semMudanca: boolean) => {
+    // save que não mexeu em nada não é edição: pintar de azul junto com as
+    // alterações de verdade era o que fazia a linha se contradizer
+    if (semMudanca) return theme.palette.text.disabled;
+
+    const tom = ACTION_CHIP_TONE[acao] ?? 'info';
+    if (tom === 'success') return theme.palette.chips.success;
+    if (tom === 'error') return theme.palette.chips.canceled;
+    return theme.palette.chips.info;
+  };
+}
+
+/**
+ * Uma ação com o antes e o depois de cada escrita, no painel lateral. Abre
+ * pela linha do Registro de Atividades e pela linha do tempo do controle de
+ * acesso.
+ */
+function DetalheDaAtividade({
+  detalhe,
+  onClose,
+}: {
+  detalhe: LogAction | null | undefined;
+  onClose: () => void;
+}) {
+  const corDaAcao = useCorDaAcao();
+
+  return (
+      <Drawer
+        anchor="right"
+        open={!!detalhe}
+        onClose={onClose}
+        PaperProps={{ sx: { width: { xs: '100%', sm: 460 }, p: 3 } }}
+      >
+        {detalhe && (
+          <Stack spacing={2.5}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+            >
+              <Box minWidth={0}>
+                <Typography fontSize={18} fontWeight={600}>
+                  {detalhe.operationLabel ??
+                    `${detalhe.actionLabel} · ${detalhe.modelLabel}`}
+                </Typography>
+                {detalhe.entriesCount > 1 && (
+                  <Typography fontSize={12} color="text.secondary">
+                    {detalhe.entriesCount} escritas em {detalhe.tablesCount}{' '}
+                    {detalhe.tablesCount === 1 ? 'tabela' : 'tabelas'}
+                  </Typography>
+                )}
+                {/* a rota crua: o painel é do dev, e é por ela que ele acha o
+                    controller que executou a ação */}
+                {detalhe.operation && (
+                  <Typography
+                    fontSize={11}
+                    color="text.disabled"
+                    sx={{ fontFamily: 'monospace', mt: 0.25 }}
+                  >
+                    {detalhe.operation}
+                  </Typography>
+                )}
+              </Box>
+              <IconButton onClick={onClose} size="small">
+                <Close />
+              </IconButton>
+            </Stack>
+
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <UserAvatar
+                name={detalhe.actorName}
+                photoUrl={detalhe.actorPhotoUrl}
+                sx={{ width: 38, height: 38 }}
+              />
+              <Box>
+                <Typography fontSize={14} fontWeight={500}>
+                  {detalhe.actorName}
+                </Typography>
+                <Typography fontSize={12} color="text.secondary">
+                  {formatDateTime(detalhe.createdAt)} ·{' '}
+                  {tempoRelativo(detalhe.createdAt)}
+                </Typography>
+              </Box>
+            </Stack>
+
+            {detalhe.targets.length > 0 && (
+              <>
+                <Divider />
+                <Box>
+                  <Typography
+                    fontSize={11}
+                    color="text.secondary"
+                    sx={{
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      mb: 1,
+                    }}
+                  >
+                    Quem recebeu a ação
+                  </Typography>
+                  <Stack spacing={1}>
+                    {detalhe.targets.map((target) => (
+                      <Stack
+                        key={target.id}
+                        direction="row"
+                        spacing={1.25}
+                        alignItems="center"
+                      >
+                        <UserAvatar
+                          name={target.name}
+                          photoUrl={target.photoUrl}
+                          disablePreview
+                          sx={{ width: 26, height: 26, fontSize: 11 }}
+                        />
+                        <Typography fontSize={14}>{target.name}</Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                </Box>
+              </>
+            )}
+
+            <Divider />
+
+            {/* uma seção por escrita: é onde as outras tabelas da ação
+                aparecem, cada uma com o que mudou nela */}
+            <Stack spacing={2.5}>
+              {detalhe.entries.map((entry) => (
+                <Box key={entry.id}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
+                    mb={entry.changes.length > 0 ? 1 : 0}
+                  >
+                    <CustomChip
+                      label={entry.actionLabel}
+                      customColor={corDaAcao(entry.action, entry.noChanges)}
+                      size="small"
+                    />
+                    <Typography fontSize={14} fontWeight={500}>
+                      {entry.modelLabel}
+                    </Typography>
+                  </Stack>
+
+                  {entry.changes.length === 0 ? (
+                    <Typography fontSize={13} color="text.disabled">
+                      Sem campos para mostrar
+                    </Typography>
+                  ) : (
+                    <Stack spacing={1.25}>
+                      {entry.changes.map((change) => (
+                        <Box key={change.field}>
+                          <Typography
+                            fontSize={11}
+                            color="text.secondary"
+                            sx={{
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em',
+                            }}
+                          >
+                            {change.label}
+                          </Typography>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            flexWrap="wrap"
+                            useFlexGap
+                          >
+                            <Typography
+                              fontSize={14}
+                              color="text.disabled"
+                              sx={{ textDecoration: 'line-through' }}
+                            >
+                              {change.before}
+                            </Typography>
+                            <East
+                              sx={{ fontSize: 13, color: 'text.disabled' }}
+                            />
+                            <Typography fontSize={14} fontWeight={600}>
+                              {change.after}
+                            </Typography>
+                          </Stack>
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </Stack>
+        )}
+      </Drawer>
+  );
+}
+
+function ListLogs({
+  onAbrirPessoa,
+}: {
+  /** só no controle de acesso do dev: abre a gaveta de quem fez a ação */
+  onAbrirPessoa?: (pessoa: LogPerson) => void;
+} = {}) {
   const theme = useTheme();
 
   const [intervalo, setIntervalo] = useState<Intervalo>(() =>
@@ -188,16 +394,7 @@ function ListLogs() {
   const items = (data?.items ?? []) as LogAction[];
   const resumo = data?.summary;
 
-  const corDaAcao = (acao: string, semMudanca: boolean) => {
-    // save que não mexeu em nada não é edição: pintar de azul junto com as
-    // alterações de verdade era o que fazia a linha se contradizer
-    if (semMudanca) return theme.palette.text.disabled;
-
-    const tom = ACTION_CHIP_TONE[acao] ?? 'info';
-    if (tom === 'success') return theme.palette.chips.success;
-    if (tom === 'error') return theme.palette.chips.canceled;
-    return theme.palette.chips.info;
-  };
+  const corDaAcao = useCorDaAcao();
 
   const cards: StatusCard[] = [
     {
@@ -250,16 +447,25 @@ function ListLogs() {
       flex: 1,
       minWidth: 200,
       renderCell: ({ row }) => (
-        <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
-          <UserAvatar
-            name={row.actorName}
-            photoUrl={row.actorPhotoUrl}
-            sx={{ width: 30, height: 30, fontSize: 12 }}
-          />
-          <Typography fontSize={13} noWrap>
-            {row.actorName}
-          </Typography>
-        </Stack>
+        <BotaoDaPessoa
+          onAbrir={onAbrirPessoa}
+          pessoa={
+            row.actorId
+              ? { id: row.actorId, name: row.actorName, photoUrl: row.actorPhotoUrl }
+              : null
+          }
+        >
+          <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
+            <UserAvatar
+              name={row.actorName}
+              photoUrl={row.actorPhotoUrl}
+              sx={{ width: 30, height: 30, fontSize: 12 }}
+            />
+            <Typography fontSize={13} noWrap>
+              {row.actorName}
+            </Typography>
+          </Stack>
+        </BotaoDaPessoa>
       ),
     },
     {
@@ -268,7 +474,11 @@ function ListLogs() {
       flex: 1,
       minWidth: 200,
       sortable: false,
-      renderCell: ({ row }) => <Atingidos targets={row.targets} />,
+      renderCell: ({ row }) => (
+        <BotaoDaPessoa onAbrir={onAbrirPessoa} pessoa={row.targets[0] ?? null}>
+          <Atingidos targets={row.targets} />
+        </BotaoDaPessoa>
+      ),
     },
     {
       field: 'actionLabel',
@@ -541,175 +751,9 @@ function ListLogs() {
 
       {/* O painel não busca nada: a listagem já traz o conteúdo inteiro, e o
           "+N campos" da célula precisava de algum lugar para abrir */}
-      <Drawer
-        anchor="right"
-        open={!!detalhe}
-        onClose={() => setDetalhe(null)}
-        PaperProps={{ sx: { width: { xs: '100%', sm: 460 }, p: 3 } }}
-      >
-        {detalhe && (
-          <Stack spacing={2.5}>
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-            >
-              <Box minWidth={0}>
-                <Typography fontSize={18} fontWeight={600}>
-                  {detalhe.operationLabel ??
-                    `${detalhe.actionLabel} · ${detalhe.modelLabel}`}
-                </Typography>
-                {detalhe.entriesCount > 1 && (
-                  <Typography fontSize={12} color="text.secondary">
-                    {detalhe.entriesCount} escritas em {detalhe.tablesCount}{' '}
-                    {detalhe.tablesCount === 1 ? 'tabela' : 'tabelas'}
-                  </Typography>
-                )}
-                {/* a rota crua: o painel é do dev, e é por ela que ele acha o
-                    controller que executou a ação */}
-                {detalhe.operation && (
-                  <Typography
-                    fontSize={11}
-                    color="text.disabled"
-                    sx={{ fontFamily: 'monospace', mt: 0.25 }}
-                  >
-                    {detalhe.operation}
-                  </Typography>
-                )}
-              </Box>
-              <IconButton onClick={() => setDetalhe(null)} size="small">
-                <Close />
-              </IconButton>
-            </Stack>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <UserAvatar
-                name={detalhe.actorName}
-                photoUrl={detalhe.actorPhotoUrl}
-                sx={{ width: 38, height: 38 }}
-              />
-              <Box>
-                <Typography fontSize={14} fontWeight={500}>
-                  {detalhe.actorName}
-                </Typography>
-                <Typography fontSize={12} color="text.secondary">
-                  {formatDateTime(detalhe.createdAt)} ·{' '}
-                  {tempoRelativo(detalhe.createdAt)}
-                </Typography>
-              </Box>
-            </Stack>
-
-            {detalhe.targets.length > 0 && (
-              <>
-                <Divider />
-                <Box>
-                  <Typography
-                    fontSize={11}
-                    color="text.secondary"
-                    sx={{
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.04em',
-                      mb: 1,
-                    }}
-                  >
-                    Quem recebeu a ação
-                  </Typography>
-                  <Stack spacing={1}>
-                    {detalhe.targets.map((target) => (
-                      <Stack
-                        key={target.id}
-                        direction="row"
-                        spacing={1.25}
-                        alignItems="center"
-                      >
-                        <UserAvatar
-                          name={target.name}
-                          photoUrl={target.photoUrl}
-                          disablePreview
-                          sx={{ width: 26, height: 26, fontSize: 11 }}
-                        />
-                        <Typography fontSize={14}>{target.name}</Typography>
-                      </Stack>
-                    ))}
-                  </Stack>
-                </Box>
-              </>
-            )}
-
-            <Divider />
-
-            {/* uma seção por escrita: é onde as outras tabelas da ação
-                aparecem, cada uma com o que mudou nela */}
-            <Stack spacing={2.5}>
-              {detalhe.entries.map((entry) => (
-                <Box key={entry.id}>
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    alignItems="center"
-                    mb={entry.changes.length > 0 ? 1 : 0}
-                  >
-                    <CustomChip
-                      label={entry.actionLabel}
-                      customColor={corDaAcao(entry.action, entry.noChanges)}
-                      size="small"
-                    />
-                    <Typography fontSize={14} fontWeight={500}>
-                      {entry.modelLabel}
-                    </Typography>
-                  </Stack>
-
-                  {entry.changes.length === 0 ? (
-                    <Typography fontSize={13} color="text.disabled">
-                      Sem campos para mostrar
-                    </Typography>
-                  ) : (
-                    <Stack spacing={1.25}>
-                      {entry.changes.map((change) => (
-                        <Box key={change.field}>
-                          <Typography
-                            fontSize={11}
-                            color="text.secondary"
-                            sx={{
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.04em',
-                            }}
-                          >
-                            {change.label}
-                          </Typography>
-                          <Stack
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            flexWrap="wrap"
-                            useFlexGap
-                          >
-                            <Typography
-                              fontSize={14}
-                              color="text.disabled"
-                              sx={{ textDecoration: 'line-through' }}
-                            >
-                              {change.before}
-                            </Typography>
-                            <East
-                              sx={{ fontSize: 13, color: 'text.disabled' }}
-                            />
-                            <Typography fontSize={14} fontWeight={600}>
-                              {change.after}
-                            </Typography>
-                          </Stack>
-                        </Box>
-                      ))}
-                    </Stack>
-                  )}
-                </Box>
-              ))}
-            </Stack>
-          </Stack>
-        )}
-      </Drawer>
+      <DetalheDaAtividade detalhe={detalhe} onClose={() => setDetalhe(null)} />
     </>
   );
 }
 
-export { ListLogs };
+export { ListLogs, DetalheDaAtividade };

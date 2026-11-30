@@ -46,6 +46,8 @@ import {
 } from '../constants';
 import { LoginAttempt, useGetLoginAttempts } from '../api/getLogs';
 import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
+import { LogPerson } from '../api/getLogs';
+import { BotaoDaPessoa } from './botaoDaPessoa';
 
 const PAGE_SIZE = 25;
 
@@ -90,7 +92,11 @@ function Linha({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
  * Aqui cada dado tem sua linha, e o texto cru fica numa caixa própria, com
  * botão de copiar — é ele que serve de prova numa investigação.
  */
-function CelulaDoDispositivo({ row }: { row: LoginAttempt }) {
+function CelulaDoDispositivo({
+  row,
+}: {
+  row: Pick<LoginAttempt, 'userAgent' | 'dispositivo'>;
+}) {
   const theme = useTheme();
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -241,7 +247,12 @@ function CelulaDoDispositivo({ row }: { row: LoginAttempt }) {
   );
 }
 
-function ListLoginAttempts() {
+function ListLoginAttempts({
+  onAbrirPessoa,
+}: {
+  /** só no controle de acesso do dev: abre a gaveta de quem tentou entrar */
+  onAbrirPessoa?: (pessoa: LogPerson) => void;
+} = {}) {
   const theme = useTheme();
   // abre nas últimas 24 horas, até agora — como o Registro de Atividades
   const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
@@ -310,14 +321,16 @@ function ListLoginAttempts() {
       minWidth: 220,
       renderCell: ({ row }) =>
         row.user ? (
-          <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
-            <UserAvatar
-              name={row.user.name}
-              photoUrl={row.user.photoUrl}
-              sx={{ width: 30, height: 30, fontSize: 12 }}
-            />
-            <Typography fontSize={13} noWrap>{row.user.name}</Typography>
-          </Stack>
+          <BotaoDaPessoa onAbrir={onAbrirPessoa} pessoa={row.user}>
+            <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
+              <UserAvatar
+                name={row.user.name}
+                photoUrl={row.user.photoUrl}
+                sx={{ width: 30, height: 30, fontSize: 12 }}
+              />
+              <Typography fontSize={13} noWrap>{row.user.name}</Typography>
+            </Stack>
+          </BotaoDaPessoa>
         ) : (
           <Typography fontSize={13} color="text.secondary">
             {row.method === 'GOOGLE' ? 'Sem cadastro vinculado' : 'Documento não encontrado'}
@@ -456,4 +469,4 @@ function ListLoginAttempts() {
   );
 }
 
-export { ListLoginAttempts };
+export { ListLoginAttempts, CelulaDoDispositivo };

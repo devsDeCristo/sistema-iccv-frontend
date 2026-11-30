@@ -12,6 +12,7 @@ depois de entrar.
 - **Sucesso:** abre a sessão com `iniciarSessao` (`access_token` e o `user` recortado, ver "Sessão") e navega.
 - **CPF sem cadastro (404):** guarda o CPF digitado em `sessionStorage` (`cadastro:cpf`, só para pré-preencher o cadastro nesta aba) e leva para `/usuario/cadastrar`, com um aviso ("Você não possui cadastro ainda...").
 - **Sessão vencida:** quem chega ao login por sessão expirada (ver `endSession`) recebe um toast "Sua sessão expirou...".
+- **Sessão encerrada:** o 401 com `code: 'SESSAO_ENCERRADA'` (sessão encerrada pelo painel do dev, por troca de senha em outro aparelho, ou token de antes do controle de sessões) marca `sessao_encerrada` no `sessionStorage`, só com a sessão local aberta, e o login diz "Sua sessão foi encerrada. Entre novamente para continuar." em vez de "expirou".
 - **Já logado ao abrir `/login`:** redireciona sozinho para `/admin/inicio` (quem entra no painel) ou `/eventos` conforme o papel.
 - **Link para os Termos de Uso** (`/termos`) e para o cadastro (`/usuario/cadastrar`).
 
@@ -89,6 +90,19 @@ Arquivos: `src/auth/session.ts`, `src/auth/functions/authLoader.tsx`, `src/auth/
 - Não há verificação de e-mail no cadastro: só o aceite de termos e a senha.
 - As regras de servidor do login, da sessão e da redefinição de senha estão no
   `ic-backend`, em `docs/autenticacao.md`; as do cadastro, em `docs/usuarios.md`.
+
+## Sair encerra a sessão no servidor (30/11/2026)
+
+O "Sair" (`logout` em `src/contexts/userContext.tsx`) chama
+`POST /auth/logout` antes de limpar: a API encerra a sessão deste aparelho, e o
+token deixa de valer na hora, em vez de seguir válido até vencer. O token vai à
+mão no pedido, porque o `clearSession` logo depois apaga o `localStorage` antes
+de o interceptor lê-lo. Falhou (rede), a saída local segue igual.
+
+Toda requisição leva também o cabeçalho `X-Pagina` com a tela atual
+(`api-client.ts`); os loaders de rota mandam a tela de destino, porque rodam
+antes de a URL mudar. É o que o controle de sessões usa para mostrar por onde a
+pessoa anda (ver `docs/controle-de-acesso.md`).
 
 ## Sair limpa o que estava aberto (30/11/2026)
 

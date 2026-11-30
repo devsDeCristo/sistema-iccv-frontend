@@ -11,7 +11,10 @@ import {
 
 export async function authLoaderAdmin({ request }: LoaderFunctionArgs) {
   try {
-    const { data } = await apiClient.get('/auth/admin/validate');
+    // a tela de destino: o loader roda antes de a URL mudar
+    const { data } = await apiClient.get('/auth/admin/validate', {
+      headers: { 'X-Pagina': new URL(request.url).pathname },
+    });
     // a resposta é a versão atual do perfil: guardá-la aqui é o que faz uma
     // mudança de vínculo valer na navegação seguinte, e não só no próximo login
     setStoredUser(data);
