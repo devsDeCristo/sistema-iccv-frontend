@@ -9,8 +9,8 @@ depois de entrar.
 
 - **Campos:** CPF (com máscara) e senha.
 - **Envio:** `POST /auth/login` com `document` (CPF sem máscara) e `password`.
-- **Sucesso:** grava `access_token` e `user` no `localStorage` e navega.
-- **CPF sem cadastro (404):** guarda o CPF digitado em `localStorage` (`cpf`) e leva para `/usuario/cadastrar`, com um aviso ("Você não possui cadastro ainda...").
+- **Sucesso:** abre a sessão com `iniciarSessao` (`access_token` e o `user` recortado, ver "Sessão") e navega.
+- **CPF sem cadastro (404):** guarda o CPF digitado em `sessionStorage` (`cadastro:cpf`, só para pré-preencher o cadastro nesta aba) e leva para `/usuario/cadastrar`, com um aviso ("Você não possui cadastro ainda...").
 - **Sessão vencida:** quem chega ao login por sessão expirada (ver `endSession`) recebe um toast "Sua sessão expirou...".
 - **Já logado ao abrir `/login`:** redireciona sozinho para `/admin/inicio` (quem entra no painel) ou `/eventos` conforme o papel.
 - **Link para os Termos de Uso** (`/termos`) e para o cadastro (`/usuario/cadastrar`).
@@ -47,7 +47,7 @@ Arquivo: `src/auth/session.ts`.
 - **Senha:** seção própria, com o mesmo schema da redefinição de senha (`NEW_PASSWORD_SCHEMA`, 8 a 72 caracteres, confirmação igual) — é a senha com que a pessoa vai entrar depois.
 - **Aceite dos Termos de Uso:** checkbox obrigatório, com o texto "Li e aceito os Termos de Uso. Se este cadastro for de menor de idade, declaro ser o responsável legal por ele." Sem marcar, o envio é bloqueado (toast de erro) e o formulário não é submetido. O servidor é quem registra versão, data, IP e aparelho do aceite — o aceite na tela é só a marcação. Ver `docs/termos-de-uso.md`.
 - **Envio:** monta o payload com `role: 5` (usuário comum), remove máscaras de CPF/telefone e envia `POST` de criação de usuário.
-- **Sucesso:** grava `access_token`/`user` como no login e navega para `/home`.
+- **Sucesso:** abre a sessão com `iniciarSessao`, como no login, e navega para `/home`.
 - **Erro:** mostra a mensagem do servidor, ou uma genérica se a rede caiu.
 - **Campo inválido:** ao submeter com erro, mostra toast orientando a conferir os campos destacados (o formulário tem vários blocos e passa da dobra).
 - **Botão "Voltar":** só aparece para quem já tem sessão (`usePermission`) — quem chega pelo login não tem para onde voltar dentro do app.
@@ -74,7 +74,9 @@ Arquivos: `src/pages/login/forgotPassword/index.tsx`, `src/features/login/api/po
 
 ## Sessão (`src/auth`)
 
-- **Onde fica:** `localStorage` guarda `access_token`, `user` e `cpf`; `theme` não é apagado no logout (preferência do aparelho, não da sessão).
+- **Onde fica:** `localStorage` guarda `access_token` e `user`; `theme` não é apagado no logout (preferência do aparelho, não da sessão).
+- **O que o `user` guarda (`CAMPOS_DA_SESSAO`, em `session.ts`):** só o que as telas leem dela: `id`, `fullName`, `email`, `profilePhotoUrl`, `role`, `churchRoles`, `eventTreasurers`, `eventAdmins` e `memberChurch`. O login, o cadastro e o `/auth/validate` devolvem o cadastro inteiro (CPF, nascimento, celular, saúde, contato de emergência, endereço), e o `localStorage` fica legível por qualquer script da página e por quem usar o aparelho. Toda gravação passa pelo recorte (`setStoredUser`), inclusive a do que já estava guardado: a sessão antiga se limpa na primeira navegação, e a chave `cpf` da versão anterior é apagada. Campo novo só entra na lista quando uma tela precisar lê-lo da sessão; o resto vem de `/users/me`.
+- **Login de outra conta no mesmo aparelho:** `iniciarSessao` troca o `user` em vez de mesclar, para nada da conta anterior passar para a nova.
 - **`authLoader` (rotas de usuário):** confere `GET /auth/validate` a cada navegação de rota; grava a resposta por cima do usuário guardado (mescla, não substitui) — é o que mantém `role`/`churchRoles` em dia sem exigir novo login. Erro de rede/5xx não derruba a sessão (fica com o que já está salvo); 401/403 limpa a sessão, guarda a rota atual e redireciona para `/login`.
 - **`authLoaderAdmin` (rotas de admin/configurações):** confere `GET /auth/admin/validate`. Como essa rota responde 401 tanto para token inválido quanto para usuário sem acesso ao painel, uma segunda chamada a `/auth/validate` distingue os dois casos: sessão válida mas sem permissão → redireciona para `/home` (não desloga); sessão inválida → limpa e manda para `/login`.
 - **Conta bloqueada:** o login com a conta bloqueada recebe `403` e mostra a mensagem do servidor ("Sua conta está bloqueada. Fale com a organização."). Com a sessão aberta, a próxima chamada volta `401` com `code: 'CONTA_BLOQUEADA'`: o interceptor marca `conta_bloqueada` no `sessionStorage` (vale também quando o 401 vem de um loader de rota), a sessão cai como de costume, e o login mostra o aviso de conta bloqueada em vez de "Sua sessão expirou".
@@ -87,3 +89,11 @@ Arquivos: `src/auth/session.ts`, `src/auth/functions/authLoader.tsx`, `src/auth/
 - Não há verificação de e-mail no cadastro: só o aceite de termos e a senha.
 - As regras de servidor do login, da sessão e da redefinição de senha estão no
   `ic-backend`, em `docs/autenticacao.md`; as do cadastro, em `docs/usuarios.md`.
+
+## Sair limpa o que estava aberto (30/11/2026)
+
+`clearSession` e `iniciarSessao` limpam o cache do react-query e as chaves
+`cadastro:*` do `sessionStorage`. O "Sair" não recarrega a página, e quem
+entrasse em seguida na mesma aba via por um instante os dados que a pessoa
+anterior tinha aberto. O cadastro feito pelo admin não pré-preenche mais o
+CPF de uma tentativa de login na mesma aba.

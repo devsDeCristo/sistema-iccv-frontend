@@ -110,6 +110,10 @@ Arquivos: `src/features/admin/events/components/listPayments.tsx`, `cardsPayment
 - **Comprovante:** anexo de imagem (PNG/JPG) ou PDF, até o tipo aceito ser
   conferido tanto no seletor de arquivo quanto no arraste. Comprovante
   existente pode ser reaberto em nova aba (`ModalReceiptView`, com download).
+  O arquivo é privado no bucket: a tela o busca pela API
+  (`GET /payments/:paymentId/receipt`, hook `useComprovante`) com o token e
+  mostra uma URL local (`blob:`). Que existe comprovante, o payload diz
+  (`comprovanteFilePath`, ou `comprovanteFileUrl` nos de antes de 30/11/2026).
 - **Validação ao marcar "Pago":** exige comprovante anexado **ou** código da
   transação preenchido — não aceita os dois em branco.
 - **Desconto aplicado:** só aparece para pagamento de inscrição; compra

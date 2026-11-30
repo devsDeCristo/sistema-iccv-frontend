@@ -32,3 +32,10 @@ entra como mais uma linha ali. Mudou algum valor? Precisa rebuildar, porque o
 Vite embute o valor no bundle.
 
 Arquivo: `docker-compose.yml`.
+
+## Cabeçalhos de segurança (30/11/2026)
+
+O `nginx.conf` manda `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy` e `Strict-Transport-Security`, e esconde a versão
+(`server_tokens off`). O `add_header` de um `location` anula os do servidor:
+por isso eles se repetem nos blocos que têm os seus.

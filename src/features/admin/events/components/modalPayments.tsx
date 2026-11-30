@@ -21,6 +21,7 @@ import { methodPaymentOptions, statusPaymentOptions } from '../constants';
 import { usePutUpdatePayment } from '../api/putPayment';
 import { formatCurrency, formatDateTime } from '../../../../utils';
 import { ReceiptPreviewModal } from './modalReceiptView';
+import { useComprovante } from '../api/getComprovante';
 import { toast } from 'react-toastify';
 import { PaymentResponse } from '../../../../types/user';
 import { AbasDosPagamentos } from './abasDosPagamentos';
@@ -91,8 +92,8 @@ export function ModalPayment({
   const [openReceiptPreview, setOpenReceiptPreview] = useState(false);
   const [receiptBroken, setReceiptBroken] = useState(false);
 
-  // O comprovante já enviado vive no payload do pagamento (URL do Firebase,
-  // gravada pelo PUT). `receiptFile` é só o arquivo novo escolhido agora —
+  // O comprovante já enviado vive no bucket, privado: o payload diz que ele
+  // existe, e a tela o busca pela API (`useComprovante`). `receiptFile` é só o arquivo novo escolhido agora —
   // sozinho, ele nunca revela que já existe anexo.
   /**
    * Pagamento que entrou pelo checkout não se edita à mão.
@@ -113,8 +114,14 @@ export function ModalPayment({
   const baixaManual =
     payment?.receivedFrom === 'EXTERNAL' && payment?.status === 'PAID';
 
-  const existingReceiptUrl: string | undefined =
-    payment?.payload?.comprovanteFileUrl;
+  // `comprovanteFileUrl`: os de antes de 30/11/2026, que a API também serve
+  const temComprovante = !!(
+    payment?.payload?.comprovanteFilePath ||
+    payment?.payload?.comprovanteFileUrl
+  );
+  const existingReceiptUrl = useComprovante(
+    temComprovante ? payment?.id : null
+  );
   // Comprovantes antigos não guardaram o mime type, e a URL não tem extensão
   // (`receipt-<id>-<timestamp>`) — para eles só o onError da <img> revela que
   // o arquivo não é imagem.
@@ -487,7 +494,7 @@ export function ModalPayment({
                 </Grid>
               )}
 
-              {(status === 'PAID' || existingReceiptUrl) && (
+              {(status === 'PAID' || temComprovante) && (
                 <Grid item xs={12}>
                   <Title title="Recibo" />
 
@@ -500,7 +507,7 @@ export function ModalPayment({
                           status === 'PAID' &&
                           !file &&
                           !codeTransaction &&
-                          !existingReceiptUrl
+                          !temComprovante
                         ) {
                           return 'Envie o comprovante ou informe o código da transação';
                         }
@@ -598,7 +605,7 @@ export function ModalPayment({
                               </IconButton>
                             </Tooltip>
                           </Box>
-                        ) : existingReceiptUrl ? (
+                        ) : temComprovante ? (
                           <Box
                             sx={{
                               border: `1px solid ${theme.palette.divider}`,
@@ -720,7 +727,7 @@ export function ModalPayment({
                   status === 'PAID' &&
                   !receiptFile &&
                   !codeTransaction &&
-                  !existingReceiptUrl
+                  !temComprovante
                 }
               >
                 Salvar alterações

@@ -9,6 +9,7 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from 'react-query';
 import { apiClient } from '../../../config/lib/axios/api-client';
+import { iniciarSessao } from '../../../auth/session';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 import {
@@ -209,7 +210,7 @@ function SecaoDaSenha() {
 }
 
 function RegisterUser() {
-  const cpfLogin = localStorage.getItem('cpf') || '';
+  const cpfLogin = sessionStorage.getItem('cadastro:cpf') || '';
   // vindo do "Entrar com Google" sem cadastro: e-mail e nome da conta Google
   const emailDoGoogle = sessionStorage.getItem('cadastro:email') || '';
   const nomeDoGoogle = sessionStorage.getItem('cadastro:nome') || '';
@@ -278,8 +279,7 @@ function RegisterUser() {
   const { mutate: mutatePostCreateUser, isLoading } = usePostCreateUser({
     onSuccess: (response: any) => {
       methods.reset(DEFAULT_VALUES);
-      localStorage.setItem('access_token', response.access_token);
-      localStorage.setItem('user', JSON.stringify(response.user));
+      iniciarSessao(response.access_token, response.user);
 
       Swal.fire({
         title: 'Cadastro efetuado com sucesso',

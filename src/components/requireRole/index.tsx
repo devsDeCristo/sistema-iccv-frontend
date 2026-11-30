@@ -78,14 +78,16 @@ function RequireRole({
 
   /**
    * A igreja escolhida no seletor não tem o módulo: a tela diz isso, com o
-   * seletor para trocar — para o super admin também, que vê a igreja como
-   * ela é. Só conta igreja em que a pessoa tem o perfil da rota: uma
-   * escolhida em outra tela (onde ela é só tesouraria, por exemplo) nem
-   * entra na lista desta.
+   * seletor para trocar. Só conta igreja em que a pessoa tem o perfil da
+   * rota: uma escolhida em outra tela (onde ela é só tesouraria, por
+   * exemplo) nem entra na lista desta.
+   *
+   * Dev e super admin são soberanos: o plano não os barra, como na API (o
+   * `ModuloGuard` e os services liberam os dois).
    */
   const perfilAqui = perfilNaIgreja(escolhida);
   const escolhidaVale =
-    isSuperAdmin || (perfilAqui !== null && allowedRoles.includes(perfilAqui));
+    !isSuperAdmin && perfilAqui !== null && allowedRoles.includes(perfilAqui);
   const plano = modulo && escolhidaVale ? planoDaIgreja(escolhida) : undefined;
   if (modulo && plano && !plano.includes(modulo)) {
     return <ForaDoPlano modulo={modulo} churchId={escolhida} />;

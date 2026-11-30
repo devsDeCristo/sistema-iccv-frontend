@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import { User } from '../types/user';
+import { queryClient } from '../config/lib/react-query/query-client';
 
 /**
  * Fim de sessão em um só lugar. O interceptor do axios, os loaders de rota e o
@@ -10,6 +11,9 @@ import { User } from '../types/user';
 
 /** só o que é da sessão: `theme` é preferência do aparelho e sobrevive ao logout */
 const SESSION_KEYS = ['access_token', 'user', 'cpf'];
+
+/** O que o login guarda só para pré-preencher o cadastro, nesta aba */
+const CHAVES_DO_CADASTRO = ['cadastro:cpf', 'cadastro:email', 'cadastro:nome'];
 
 const REDIRECT_KEY = 'post_login_redirect';
 const EXPIRED_KEY = 'session_expired';
@@ -41,19 +45,72 @@ export function getStoredUser(): User | null {
 }
 
 /**
+ * O que a sessão guarda do usuário: só o que as telas leem dela. Identidade,
+ * nome, e-mail e foto para a barra do topo, e os vínculos que decidem o que a
+ * pessoa vê.
+ *
+ * O login, o cadastro e o `/auth/validate` devolvem o cadastro inteiro (CPF,
+ * nascimento, celular, saúde, contato de emergência, endereço), e o
+ * `localStorage` fica legível por qualquer script da página e por quem usar o
+ * aparelho. Campo novo só entra aqui quando uma tela precisar lê-lo da sessão.
+ * O resto se busca na API (`/users/me`).
+ */
+const CAMPOS_DA_SESSAO = [
+  'id',
+  'fullName',
+  'email',
+  'profilePhotoUrl',
+  'role',
+  'churchRoles',
+  'eventTreasurers',
+  'eventAdmins',
+  'memberChurch',
+] as const;
+
+function soDaSessao(user: Partial<User>): Partial<User> {
+  return Object.fromEntries(
+    CAMPOS_DA_SESSAO.filter((campo) => campo in user).map((campo) => [
+      campo,
+      user[campo],
+    ])
+  );
+}
+
+/**
  * Grava o perfil da sessão. Os loaders de rota chamam isto com a resposta do
  * `/auth/validate`: é o que mantém `role` e `churchRoles` em dia sem obrigar a
  * pessoa a sair e entrar de novo quando o vínculo dela muda.
+ *
+ * Toda gravação passa pelo recorte, inclusive a do que já estava guardado:
+ * a sessão gravada antes do recorte se limpa na primeira navegação.
  */
 export function setStoredUser(user: Partial<User> | null) {
   if (!user) return;
 
-  // mescla em vez de substituir: o `/auth/validate` devolve só o que interessa
-  // à permissão, e trocar o objeto inteiro apagaria os campos de perfil que o
-  // login guardou e outras telas leem
+  // mescla em vez de substituir: o `/auth/validate` não traz tudo o que o
+  // login guardou, e trocar o objeto inteiro apagaria esses campos
   const atual = getStoredUser() ?? {};
 
-  localStorage.setItem('user', JSON.stringify({ ...atual, ...user }));
+  localStorage.setItem(
+    'user',
+    JSON.stringify(soDaSessao({ ...atual, ...user }))
+  );
+  // o CPF que o login guardava para pré-preencher o cadastro (versão antiga)
+  localStorage.removeItem('cpf');
+}
+
+/**
+ * Abre a sessão de quem acabou de entrar (login, Google ou cadastro). Troca o
+ * usuário guardado em vez de mesclar: no mesmo aparelho, o que sobrou de
+ * outra conta não pode passar para a nova.
+ */
+export function iniciarSessao(accessToken: string, user: Partial<User>) {
+  CHAVES_DO_CADASTRO.forEach((key) => sessionStorage.removeItem(key));
+  // nada do que a conta anterior abriu nesta aba fica no cache
+  queryClient.clear();
+  localStorage.setItem('access_token', accessToken);
+  localStorage.removeItem('user');
+  setStoredUser(user);
 }
 
 export function hasSession() {
@@ -62,6 +119,11 @@ export function hasSession() {
 
 export function clearSession() {
   SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+  CHAVES_DO_CADASTRO.forEach((key) => sessionStorage.removeItem(key));
+  // O "Sair" não recarrega a página: sem isto, quem entrasse em seguida na
+  // mesma aba via por um instante (ou de vez, se o refetch falhasse) os dados
+  // que a pessoa anterior tinha aberto — inscritos, usuários, pagamentos.
+  queryClient.clear();
 }
 
 /**

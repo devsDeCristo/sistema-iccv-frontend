@@ -13,16 +13,15 @@ import {
 } from '../../../../features/admin/users/constants';
 import { consentimentoParaEnvio } from '../../../../features/admin/users/utils';
 import { RegisterUsersFormType } from '../../../../types/user';
-import { formatCPF, removeMask } from '../../../../utils';
+import { removeMask } from '../../../../utils';
 import { usePostCreateUser } from '../../../../features/admin/users/api/postUser';
 import { useNavigate } from 'react-router-dom';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
 
 function RegisterUser() {
-  const cpfLogin = localStorage.getItem('cpf') || '';
   const DEFAULT_VALUES: RegisterUsersFormType = {
     fullName: '',
-    cpf: formatCPF(cpfLogin) ? formatCPF(cpfLogin) : '',
+    cpf: '',
     birthday: null,
     cellphone: '',
     emergencyContact: '',

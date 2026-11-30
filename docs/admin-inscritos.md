@@ -191,3 +191,15 @@ Arquivos: `src/features/admin/events/components/listUsersWaitList.tsx`, `modalSe
   trechos de JSX comentados — funcionalidade desligada em silêncio (edição de
   "trabalho"/cargo pela lista, e um seletor alternativo de participantes).
   Vale conferir com quem mantém o código se ainda são necessários.
+
+## Exportação CSV sem fórmula (30/11/2026)
+
+No CSV, célula que começa com `=`, `+`, `-`, `@`, tab ou quebra de linha ganha
+um apóstrofo na frente (`semFormula`, em `exportUsers/exportFile.ts`). O
+conteúdo vem do que o inscrito digitou, e um `=HYPERLINK(...)` no nome levaria
+o CPF de outra linha para fora no clique de quem abre o arquivo no Excel. O
+XLSX não precisa: lá a célula já é texto.
+
+A lista de inscritos não traz mais a ficha de cuidado (saúde, religião,
+emergência, termo do menor) para a tesouraria: ver `docs/inscricoes.md` do
+backend.

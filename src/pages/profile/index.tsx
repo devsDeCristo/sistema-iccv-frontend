@@ -980,8 +980,8 @@ function Profile() {
   const sincronizar = async () => {
     const { data: novo } = await refetch();
     if (!novo) return;
-    const { fullName, email, profilePhotoUrl, badgeName } = novo;
-    setStoredUser({ fullName, email, profilePhotoUrl, badgeName });
+    const { fullName, email, profilePhotoUrl } = novo;
+    setStoredUser({ fullName, email, profilePhotoUrl });
     setUser(getStoredUser());
   };
 

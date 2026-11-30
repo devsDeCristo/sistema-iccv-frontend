@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react';
 // import { setBearerToken } from '../../config/lib/axios/api-client';
 import { usePermission } from '../../hooks/usePermission';
 import {
+  iniciarSessao,
   isAdminPath,
   takeRememberedRoute,
   takeContaBloqueada,
@@ -156,8 +157,7 @@ function Login() {
 
   /** A sessão que a API devolveu, pelo CPF e senha ou pelo Google */
   const abrirSessao = (response: { access_token: string; user: any }) => {
-    localStorage.setItem('access_token', response.access_token);
-    localStorage.setItem('user', JSON.stringify(response.user));
+    iniciarSessao(response.access_token, response.user);
 
     // o tesoureiro(a) e o admin de evento entram no painel sem perfil de igreja
     const porEvento =
@@ -226,7 +226,12 @@ function Login() {
       }
 
       if (error.response?.status === 404) {
-        localStorage.setItem('cpf', JSON.parse(error.config.data).document);
+        // só para pré-preencher o cadastro, nesta aba: no localStorage o CPF
+        // ficava no aparelho para sempre
+        sessionStorage.setItem(
+          'cadastro:cpf',
+          JSON.parse(error.config.data).document
+        );
         navigate('/usuario/cadastrar');
         Swal.fire({
           title: 'Atenção',

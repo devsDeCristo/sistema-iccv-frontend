@@ -37,8 +37,19 @@ export function exportXlsx(data: string[][], fileName: string) {
   XLSX.writeFile(workbook, fileName);
 }
 
+/**
+ * Célula que o Excel leria como fórmula ganha um apóstrofo na frente. O
+ * conteúdo vem do que o inscrito digitou (nome, observações), e um
+ * `=HYPERLINK(...)` no nome levaria o CPF de outra linha para fora no clique
+ * de quem abre o arquivo. O XLSX não precisa: lá a célula já é texto.
+ */
+export const semFormula = (celula: string) =>
+  /^[=+\-@\t\r]/.test(celula ?? '') ? `'${celula}` : celula;
+
 export function exportCsv(data: string[][], fileName: string) {
-  const worksheet = XLSX.utils.aoa_to_sheet(data);
+  const worksheet = XLSX.utils.aoa_to_sheet(
+    data.map((linha) => linha.map(semFormula))
+  );
   const csv = XLSX.utils.sheet_to_csv(worksheet, { FS: ';' });
 
   // BOM (﻿): sem ele o Excel abre os acentos errados
