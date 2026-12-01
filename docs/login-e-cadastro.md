@@ -12,7 +12,8 @@ depois de entrar.
 - **Sucesso:** abre a sessão com `iniciarSessao` (`access_token` e o `user` recortado, ver "Sessão") e navega.
 - **CPF sem cadastro (404):** guarda o CPF digitado em `sessionStorage` (`cadastro:cpf`, só para pré-preencher o cadastro nesta aba) e leva para `/usuario/cadastrar`, com um aviso ("Você não possui cadastro ainda...").
 - **Sessão vencida:** quem chega ao login por sessão expirada (ver `endSession`) recebe um toast "Sua sessão expirou...".
-- **Sessão encerrada:** o 401 com `code: 'SESSAO_ENCERRADA'` (sessão encerrada pelo painel do dev, por troca de senha em outro aparelho, ou token de antes do controle de sessões) marca `sessao_encerrada` no `sessionStorage`, só com a sessão local aberta, e o login diz "Sua sessão foi encerrada. Entre novamente para continuar." em vez de "expirou".
+- **Sessão encerrada:** o 401 com `code: 'SESSAO_ENCERRADA'` (sessão encerrada pelo painel do dev, por troca de senha em outro aparelho, ou token de antes do controle de sessões) marca `sessao_encerrada` no `sessionStorage`, só com a sessão local aberta, e o login diz "Sua sessão foi encerrada. Entre novamente para continuar." em vez de "expirou". O `sessionStorage` guarda o `motivo` do servidor; com `INATIVIDADE` o login diz "Sua sessão expirou depois de 2 horas sem uso."
+- **Inatividade:** o servidor vence a sessão depois de 2h sem uso. Toda chamada do `apiClient` manda `X-Inativo`, os segundos desde o último `pointerdown`, `pointermove`, `keydown` ou `wheel` naquela aba. Sem isso, a consulta de notificações a cada minuto contaria como uso e a sessão nunca venceria. Ver `ic-backend/docs/sessoes.md`.
 - **Já logado ao abrir `/login`:** redireciona sozinho para `/admin/inicio` (quem entra no painel) ou `/eventos` conforme o papel.
 - **Link para os Termos de Uso** (`/termos`) e para o cadastro (`/usuario/cadastrar`).
 

@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import {
   Badge,
   Box,
+  Button,
   ButtonBase,
   Card,
   Chip,
-  FormControlLabel,
+  InputAdornment,
   Paper,
   Stack,
-  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -17,20 +17,34 @@ import {
 } from '@mui/material';
 import {
   ChevronRight,
+  Close,
   Computer,
   Devices,
   DevicesOther,
   GppBad,
   GppGood,
   GppMaybe,
+  Logout,
   People,
   PhoneIphone,
+  Search,
   TabletMac,
   WarningAmberRounded,
   Wifi,
+  WifiOff,
 } from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
+import {
+  DataGrid,
+  GRID_CHECKBOX_SELECTION_COL_DEF,
+  GridColDef,
+  GridRowSelectionModel,
+  ptBR,
+} from '@mui/x-data-grid';
+import { toast } from 'react-toastify';
+import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
 import CustomChip from '../../../../components/customChip';
+import { NavTabs } from '../../../../components/navTabs';
 import {
   barraLarguraCheiaNoCelularSx,
   cardTabelaSx,
@@ -40,8 +54,9 @@ import {
 import { StatusCard, StatusCards } from '../../../../components/statusCards';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { tempoRelativo } from '../../../../utils';
+import { handleResponseThrowError } from '../../../../utils/service';
 import { LogPerson } from '../../logs/api/getLogs';
-import { Nivel, PainelDeSessoes as Painel, PessoaComSessao, Sessao } from '../api';
+import { Nivel, PainelDeSessoes as Painel, PessoaComSessao, Sessao, useEncerrarSessoes } from '../api';
 import { ROTULO_DO_NIVEL, useCorDoNivel } from './nivel';
 
 const ICONE_DO_TIPO = {
@@ -60,6 +75,38 @@ const pior = (alertas: { nivel: Nivel }[]) =>
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 const abas = (n: number) => (n === 1 ? '1 aba' : `${n} abas`);
 const CARDS_NA_LINHA = 2;
+/** o teto do `POST /sessions/end` por pedido */
+const IDS_POR_PEDIDO = 200;
+
+/** O que dá para encerrar da pessoa: tudo menos a sessão de quem está vendo (essa é o Sair) */
+const encerraveis = (u: PessoaComSessao) => u.sessoes.filter((s) => !s.minha);
+
+type Filtro = 'todos' | 'online' | 'inativos' | 'alerta';
+
+const NO_FILTRO: Record<Filtro, (u: PessoaComSessao) => boolean> = {
+  todos: () => true,
+  online: (u) => u.online,
+  inativos: (u) => !u.online,
+  alerta: (u) => u.alertas.length > 0,
+};
+
+/** Tudo que a busca alcança: a pessoa, os IPs, os aparelhos e as telas */
+const textoDaBusca = (u: PessoaComSessao) =>
+  [
+    u.name,
+    ...u.sessoes.flatMap((s) => [
+      ...s.ips,
+      s.lastIp,
+      s.dispositivo.navegador,
+      s.dispositivo.sistema,
+      s.dispositivo.resumo,
+      s.lastPath,
+      ...s.abas.map((a) => a.pagina),
+    ]),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 
 const nomeDoAparelho = (s: Sessao) =>
   [s.dispositivo.navegador, s.dispositivo.sistema].filter(Boolean).join(' / ') ||
@@ -228,28 +275,54 @@ function PainelDeSessoes({
   aba,
   data,
   carregando,
+  aoVivo,
   onAbrir,
+  onPanico,
 }: {
   aba: 'sessoes' | 'alertas';
   data: Painel | undefined;
   carregando: boolean;
+  aoVivo: boolean;
   onAbrir: (pessoa: LogPerson) => void;
+  /** o botão de pânico, ao lado do "Ao vivo"; o modal mora na página */
+  onPanico?: () => void;
 }) {
   const theme = useTheme();
   const cor = useCorDoNivel();
   const [busca, setBusca] = useState('');
-  const [soOnline, setSoOnline] = useState(false);
-  const [soComAlerta, setSoComAlerta] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
 
-  const usuarios = useMemo(() => {
+  // as contagens das pílulas seguem a busca: "Online 3" são os 3 que ela achou
+  const achados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
-    return (data?.usuarios ?? []).filter(
-      (u) =>
-        (!termo || u.name.toLowerCase().includes(termo)) &&
-        (!soOnline || u.online) &&
-        (!soComAlerta || u.alertas.length)
-    );
-  }, [data, busca, soOnline, soComAlerta]);
+    return (data?.usuarios ?? []).filter((u) => !termo || textoDaBusca(u).includes(termo));
+  }, [data, busca]);
+  const usuarios = useMemo(() => achados.filter(NO_FILTRO[filtro]), [achados, filtro]);
+  const contar = (f: Filtro) => achados.filter(NO_FILTRO[f]).length;
+
+  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
+  const [confirmando, setConfirmando] = useState(false);
+  const encerrar = useEncerrarSessoes();
+  // só quem ainda está no painel: a pessoa cujas sessões acabaram sai da conta
+  const marcadas = (data?.usuarios ?? []).filter((u) => selecionados.includes(u.id));
+  const sessoesMarcadas = marcadas.flatMap(encerraveis).map((s) => s.id);
+  const euEntre = marcadas.some((u) => u.sessoes.some((s) => s.minha));
+
+  const encerrarMarcadas = () => {
+    const lotes = [];
+    for (let i = 0; i < sessoesMarcadas.length; i += IDS_POR_PEDIDO) {
+      lotes.push(sessoesMarcadas.slice(i, i + IDS_POR_PEDIDO));
+    }
+    Promise.all(lotes.map((ids) => encerrar.mutateAsync(ids)))
+      .then((respostas) => {
+        const total = respostas.reduce((n, r) => n + r.encerradas, 0);
+        toast.success(total === 1 ? 'Sessão encerrada' : `${total} sessões encerradas`);
+        setSelecionados([]);
+      })
+      .catch(handleResponseThrowError())
+      .finally(() => setConfirmando(false));
+  };
+  const corDoVivo = aoVivo ? theme.palette.chips.success : theme.palette.text.disabled;
 
   const alertas = data?.alertas ?? [];
   const resumo = data?.resumo;
@@ -485,39 +558,151 @@ function PainelDeSessoes({
 
       {aba === 'sessoes' ? (
         <>
-          <Paper sx={{ ...superficieSx, ...barraLarguraCheiaNoCelularSx, p: 2, mb: 2 }}>
-            <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Paper sx={{ ...superficieSx, ...barraLarguraCheiaNoCelularSx, p: 1.5, mb: 2 }}>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
               <TextField
                 size="small"
-                label="Buscar pessoa"
+                placeholder="Buscar pessoa, IP, aparelho ou tela"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                sx={{ minWidth: 250, flex: 1 }}
+                sx={{ flex: 1, minWidth: { md: 240 } }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search sx={{ fontSize: 20, color: 'text.secondary' }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: busca ? (
+                    <InputAdornment position="end">
+                      <Close sx={{ fontSize: 18, cursor: 'pointer' }} onClick={() => setBusca('')} />
+                    </InputAdornment>
+                  ) : undefined,
+                }}
               />
-              <FormControlLabel
-                control={<Switch checked={soOnline} onChange={(_, v) => setSoOnline(v)} />}
-                label="Só online"
+              <NavTabs
+                bare
+                iconesNoCelular
+                value={filtro}
+                onChange={setFiltro}
+                options={[
+                  { value: 'todos', label: 'Todos', icon: <People sx={{ fontSize: 18 }} />, contagem: contar('todos') },
+                  { value: 'online', label: 'Online', icon: <Wifi sx={{ fontSize: 18 }} />, contagem: contar('online') },
+                  { value: 'inativos', label: 'Inativos', icon: <WifiOff sx={{ fontSize: 18 }} />, contagem: contar('inativos') },
+                  { value: 'alerta', label: 'Com alerta', icon: <GppMaybe sx={{ fontSize: 18 }} />, contagem: contar('alerta') },
+                ]}
               />
-              <FormControlLabel
-                control={<Switch checked={soComAlerta} onChange={(_, v) => setSoComAlerta(v)} />}
-                label="Só com alerta"
-              />
-              {data && (
-                <Typography fontSize={12} color="text.secondary" ml="auto">
-                  Atualiza a cada 30 s · {new Date(data.geradoEm).toLocaleTimeString('pt-BR')}
-                </Typography>
-              )}
+              {/* no celular, uma linha própria: o "Ao vivo" de um lado, o pânico do outro */}
+              <Stack
+                direction="row"
+                spacing={1.5}
+                alignItems="center"
+                justifyContent="space-between"
+                flexShrink={0}
+              >
+                {/* o painel só muda pelo socket: caiu, avisa que está parado */}
+                <Tooltip
+                  title={
+                    aoVivo
+                      ? 'Atualiza sozinho a cada login, aba aberta ou fechada e sessão encerrada'
+                      : 'Sem conexão em tempo real: o painel volta a atualizar quando ela voltar'
+                  }
+                >
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
+                    flexShrink={0}
+                    px={0.5}
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        bgcolor: corDoVivo,
+                        ...(aoVivo && {
+                          '@keyframes pulsarAoVivo': {
+                            '0%': { boxShadow: `0 0 0 0 ${alpha(corDoVivo, 0.5)}` },
+                            '70%': { boxShadow: `0 0 0 8px ${alpha(corDoVivo, 0)}` },
+                            '100%': { boxShadow: `0 0 0 0 ${alpha(corDoVivo, 0)}` },
+                          },
+                          animation: 'pulsarAoVivo 2s ease-out infinite',
+                          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                        }),
+                      }}
+                    />
+                    <Typography fontSize={12} fontWeight={700} sx={{ color: corDoVivo }}>
+                      {aoVivo ? 'Ao vivo' : 'Reconectando'}
+                    </Typography>
+                    {data && (
+                      <Typography fontSize={12} color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {new Date(data.geradoEm).toLocaleTimeString('pt-BR')}
+                      </Typography>
+                    )}
+                  </Stack>
+                </Tooltip>
+                {onPanico && (
+                  <Button
+                    variant="contained"
+                    color="error"
+                    size="small"
+                    disableElevation
+                    startIcon={<GppBad />}
+                    onClick={onPanico}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      // o tema pinta todo botão cheio com a cor de botão e ignora o `color`
+                      bgcolor: 'error.main',
+                      color: 'error.contrastText',
+                      '&:hover': { bgcolor: 'error.dark' },
+                    }}
+                  >
+                    Encerrar todas
+                  </Button>
+                )}
+              </Stack>
             </Stack>
           </Paper>
-          <Card sx={cardTabelaSx}>
+          <Card
+            sx={{
+              ...cardTabelaSx,
+              // o lugar da barra flutuante no fim da página (ver a lista de Usuários)
+              mb: marcadas.length ? { xs: 5.5, sm: 6.5 } : 0,
+            }}
+          >
+            <BarraDeSelecao
+              quantos={marcadas.length}
+              rotuloDaRegiao="Pessoas selecionadas"
+              acao={{
+                rotulo: `Encerrar ${sessoesMarcadas.length === 1 ? '1 sessão' : `${sessoesMarcadas.length} sessões`}`,
+                rotuloCurto: 'Encerrar',
+                icone: <Logout />,
+                onClick: () => setConfirmando(true),
+              }}
+              onLimpar={() => setSelecionados([])}
+            />
             <DataGrid
               rows={usuarios}
               columns={columns}
               loading={carregando && !data}
               getRowId={(row) => row.id}
               rowHeight={64}
-              onRowClick={({ row }) => onAbrir(row)}
+              // marcar é pela caixa; o clique no resto da linha abre a gaveta
+              onCellClick={({ field, row }) => {
+                if (field !== GRID_CHECKBOX_SELECTION_COL_DEF.field) onAbrir(row);
+              }}
+              checkboxSelection
               disableRowSelectionOnClick
+              rowSelectionModel={selecionados}
+              onRowSelectionModelChange={setSelecionados}
+              // só você, só nesta sessão: não há o que encerrar (para ela existe o Sair)
+              isRowSelectable={({ row }) => encerraveis(row).length > 0}
+              // a busca e o filtro escondem linhas, mas não desmarcam
+              keepNonExistentRowsSelected
+              hideFooterSelectedRowCount
               localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
               sx={{ ...dataGridSx(theme), '& .MuiDataGrid-row': { cursor: 'pointer' } }}
               initialState={{ pagination: { paginationModel: { pageSize: 25 } } }}
@@ -533,6 +718,19 @@ function PainelDeSessoes({
               }}
             />
           </Card>
+          <ConfirmModal
+            open={confirmando}
+            onClose={() => setConfirmando(false)}
+            onConfirm={encerrarMarcadas}
+            confirmLabel="Encerrar"
+            title={sessoesMarcadas.length === 1 ? 'Encerrar 1 sessão?' : `Encerrar ${sessoesMarcadas.length} sessões?`}
+            message={`${
+              marcadas.length === 1 ? marcadas[0].name : `${marcadas.length} pessoas`
+            } saem desses aparelhos na próxima ação e precisam entrar de novo.${
+              euEntre ? ' A sua sessão atual fica de fora: para ela existe o Sair.' : ''
+            }`}
+            alerta="Encerrar não bloqueia a conta: a pessoa pode entrar de novo com a senha. Para impedir, bloqueie a conta em Usuários."
+          />
         </>
       ) : (
         <Stack spacing={1}>

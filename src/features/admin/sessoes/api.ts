@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery } from 'react-query';
 import { conectarPresenca } from '../../../config/lib/presenca';
 import { apiClient } from '../../../config/lib/axios/api-client';
@@ -78,34 +78,50 @@ export type PainelDeSessoes = {
 /**
  * O painel em tempo real: a tela entra na sala do monitor do socket de
  * presença e busca de novo a cada aviso (aba abriu, fechou, trocou de tela,
- * sessão encerrada). Os 30 s ficam de reserva para quando o socket cair.
+ * login, senha errada, sessão encerrada ou vencida). Sem consulta periódica:
+ * quando o socket volta de uma queda, busca uma vez o que perdeu.
  */
 export const useGetPainelDeSessoes = (enabled = true) => {
+  // o "Ao vivo" da tela: sem socket, o painel fica parado até ele voltar
+  const [aoVivo, setAoVivo] = useState(false);
+
   useEffect(() => {
     if (!enabled) return;
     // o efeito da tela roda antes do do layout: garante a conexão daqui
     const socket = conectarPresenca(window.location.pathname);
     if (!socket) return;
-    const entrar = () => socket.emit('monitor:entrar');
+    const caiu = () => setAoVivo(false);
     const mudou = () => queryClient.invalidateQueries(GET_PAINEL_DE_SESSOES);
-    if (socket.connected) entrar();
-    socket.on('connect', entrar);
+    const entrar = () => socket.emit('monitor:entrar');
+    const voltou = () => {
+      setAoVivo(true);
+      entrar();
+      mudou();
+    };
+    if (socket.connected) {
+      setAoVivo(true);
+      entrar();
+    }
+    socket.on('connect', voltou);
+    socket.on('disconnect', caiu);
     socket.on('sessoes:mudou', mudou);
     return () => {
-      socket.off('connect', entrar);
+      socket.off('connect', voltou);
+      socket.off('disconnect', caiu);
       socket.off('sessoes:mudou', mudou);
     };
   }, [enabled]);
 
-  return useQuery<PainelDeSessoes>(
+  const painel = useQuery<PainelDeSessoes>(
     [GET_PAINEL_DE_SESSOES],
     () =>
       apiClient
         .get<PainelDeSessoes>('/sessions')
         .then((r) => r.data)
         .catch(handleResponseThrowError()),
-    { refetchInterval: 30_000, keepPreviousData: true, enabled }
+    { keepPreviousData: true, enabled }
   );
+  return { ...painel, aoVivo };
 };
 
 const atualizarPainel = () =>
@@ -116,6 +132,16 @@ export const useEncerrarSessoes = () =>
     mutationFn: (ids: string[]) =>
       apiClient
         .post<{ encerradas: number }>('/sessions/end', { ids })
+        .then((r) => r.data),
+    onSuccess: atualizarPainel,
+  });
+
+/** Pânico: toda sessão em uso no sistema, menos a de quem pede */
+export const useEncerrarTodasAsSessoes = () =>
+  useMutation({
+    mutationFn: (confirmacao: string) =>
+      apiClient
+        .post<{ encerradas: number }>('/sessions/end-all', { confirmacao })
         .then((r) => r.data),
     onSuccess: atualizarPainel,
   });

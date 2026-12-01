@@ -141,6 +141,10 @@ function Login() {
     const encerrada = takeSessaoEncerrada();
     if (bloqueada) {
       toast.error('Sua conta está bloqueada. Fale com a organização.');
+    } else if (encerrada === 'INATIVIDADE') {
+      toast.info(
+        'Sua sessão expirou depois de 2 horas sem uso. Entre novamente para continuar.'
+      );
     } else if (encerrada) {
       toast.info('Sua sessão foi encerrada. Entre novamente para continuar.');
     } else if (expirou) {

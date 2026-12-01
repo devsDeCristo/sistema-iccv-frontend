@@ -16,6 +16,23 @@ const token = (): string | null => localStorage.getItem('access_token');
  */
 const VALIDATE_PATHS = ['/auth/validate', '/auth/admin/validate'];
 
+/**
+ * A última vez que a pessoa mexeu na tela. O servidor encerra a sessão depois
+ * de 2h sem uso, e as chamadas que a tela faz sozinha (notificações a cada
+ * minuto) não podem contar como uso: cada requisição diz há quantos segundos
+ * ninguém mexe (`X-Inativo`).
+ */
+let ultimaInteracao = Date.now();
+['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach((evento) =>
+  window.addEventListener(
+    evento,
+    () => {
+      ultimaInteracao = Date.now();
+    },
+    { capture: true, passive: true }
+  )
+);
+
 const apiClient = axios.create({
   baseURL: API_URL,
 });
@@ -34,6 +51,9 @@ apiClient.interceptors.request.use(
     if (!config.headers['X-Pagina']) {
       config.headers['X-Pagina'] = window.location.pathname;
     }
+    config.headers['X-Inativo'] = Math.floor(
+      (Date.now() - ultimaInteracao) / 1000
+    );
 
     return config;
   },
@@ -63,7 +83,8 @@ apiClient.interceptors.response.use(
       marcarContaBloqueada();
     }
 
-    // sessão encerrada pelo painel ou por troca de senha. Sem sessão local
+    // sessão encerrada pelo painel, por troca de senha ou vencida por
+    // inatividade (o motivo muda o aviso do login). Sem sessão local
     // não marca: é o próprio Sair, que encerra no servidor depois de limpar
     if (
       status === 401 &&
@@ -71,7 +92,9 @@ apiClient.interceptors.response.use(
       (error.response?.data as { code?: string } | undefined)?.code ===
         'SESSAO_ENCERRADA'
     ) {
-      marcarSessaoEncerrada();
+      marcarSessaoEncerrada(
+        (error.response?.data as { motivo?: string } | undefined)?.motivo
+      );
     }
 
     // sem token não há sessão para encerrar: o 401 aí é resposta de negócio

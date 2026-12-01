@@ -14,6 +14,7 @@ import {
 import { GavetaDaPessoa } from '../../../features/admin/sessoes/components/gavetaDaPessoa';
 import { PainelDeSessoes } from '../../../features/admin/sessoes/components/painelDeSessoes';
 import { HistoricoDaSessao } from '../../../features/admin/sessoes/components/historicoDaSessao';
+import { ModalPanico } from '../../../features/admin/sessoes/components/modalPanico';
 
 export type { AbaDoAcesso };
 
@@ -45,6 +46,7 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
     if (state?.pessoa) setAberta(state.pessoa);
   }, [state]);
   const [atividade, setAtividade] = useState<string | null>(null);
+  const [panico, setPanico] = useState(false);
   const { data: detalhe } = useGetLog(atividade);
 
   const alertas = useMemo(() => painel.data?.alertas ?? [], [painel.data]);
@@ -97,6 +99,9 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
           aba={aba}
           data={painel.data}
           carregando={painel.isFetching}
+          aoVivo={painel.aoVivo}
+          // pânico: só o dev, como a API de sessões
+          onPanico={isDev ? () => setPanico(true) : undefined}
           onAbrir={setAberta}
         />
       )}
@@ -120,6 +125,13 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
         onClose={() => setHistorico(null)}
         onAbrirAtividade={setAtividade}
       />
+      {isDev && (
+        <ModalPanico
+          aberto={panico}
+          sessoesAbertas={painel.data?.resumo.sessoesAbertas}
+          onFechar={() => setPanico(false)}
+        />
+      )}
       {/* por cima da gaveta: o antes e o depois de uma ação da linha do tempo */}
       <DetalheDaAtividade
         detalhe={atividade ? detalhe : null}

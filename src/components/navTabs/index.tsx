@@ -35,6 +35,12 @@ interface NavTabsProps<T> {
   fullWidth?: boolean;
   /** Sem a superfície própria, para abas que já estão dentro de um Paper */
   bare?: boolean;
+  /**
+   * No celular (abaixo de `sm`), só o ícone e a contagem, dividindo a largura:
+   * para réguas de filtro que com o texto não cabem e precisariam rolar. O
+   * rótulo continua como nome acessível e dica. Toda opção precisa de ícone.
+   */
+  iconesNoCelular?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -54,13 +60,17 @@ export function NavTabs<T extends string | number>({
   options,
   fullWidth = false,
   bare = false,
+  iconesNoCelular = false,
   sx,
 }: NavTabsProps<T>) {
   const theme = useTheme();
   const md = useMediaQuery(theme.breakpoints.up('md'));
+  const sm = useMediaQuery(theme.breakpoints.up('sm'));
+  const soIcones = iconesNoCelular && !sm;
 
-  // no celular a régua rola; dividir em partes iguais só cabe no desktop
-  const variant = fullWidth && md ? 'fullWidth' : 'scrollable';
+  // no celular a régua rola; dividir em partes iguais só cabe no desktop, ou
+  // no celular quando sobra só o ícone
+  const variant = (fullWidth && md) || soIcones ? 'fullWidth' : 'scrollable';
 
   const abas = (
     <Tabs
@@ -81,7 +91,9 @@ export function NavTabs<T extends string | number>({
           textTransform: 'capitalize',
           minHeight: 36,
           borderRadius: 2,
-          paddingX: 1.5,
+          paddingX: soIcones ? 1 : 1.5,
+          // o mínimo do MUI (90px) não deixa quatro abas caberem no celular
+          ...(soIcones && { minWidth: 0 }),
         },
         '& .MuiTab-icon': { marginRight: '4px' },
         '& button.Mui-selected': {
@@ -96,15 +108,19 @@ export function NavTabs<T extends string | number>({
         <Tab
           key={String(option.value)}
           value={option.value}
+          aria-label={soIcones ? option.label : undefined}
+          title={soIcones ? option.label : undefined}
           label={
-            option.contagem === undefined ? (
+            soIcones &&
+            option.contagem === undefined ? undefined : option.contagem ===
+              undefined ? (
               option.label
             ) : (
               <Box
                 component="span"
                 sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
               >
-                {option.label}
+                {!soIcones && option.label}
                 <Box
                   component="span"
                   sx={{

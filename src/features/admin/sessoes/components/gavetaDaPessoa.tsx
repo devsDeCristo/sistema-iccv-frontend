@@ -154,6 +154,9 @@ function MudouDesdeLogin({ texto }: { texto: string }) {
   );
 }
 
+/** O ícone do aparelho (36px) mais o espaço até o texto */
+const LARGURA_DO_ICONE = 48;
+
 /**
  * Uma sessão (um aparelho): faixa com o número, o estado, o aparelho e o IP
  * de agora, o selo de segurança e o Encerrar; embaixo os alertas dela, os IPs
@@ -222,9 +225,14 @@ function CartaoDaSessao({
         bgcolor: alpha(theme.palette.text.primary, escuro ? 0.045 : 0.03),
       }}
     >
+      {/* no celular o selo e o Encerrar descem para uma linha própria: lado a
+          lado com o texto, espremiam o aparelho e se sobrepunham */}
       <Stack
         direction="row"
-        spacing={1.5}
+        flexWrap="wrap"
+        useFlexGap
+        columnGap={1.5}
+        rowGap={1}
         alignItems="center"
         sx={{
           px: 1.5,
@@ -247,13 +255,15 @@ function CartaoDaSessao({
         >
           <Icone sx={{ fontSize: 20 }} />
         </Box>
-        <Box flex={1} minWidth={0}>
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography sx={{ fontWeight: 800, letterSpacing: 0.3, fontSize: 11.5 }}>
+        <Box flex="1 1 0" minWidth={{ xs: `calc(100% - ${LARGURA_DO_ICONE}px)`, sm: 0 }}>
+          <Stack direction="row" spacing={0.75} alignItems="center" minWidth={0}>
+            <Typography noWrap sx={{ fontWeight: 800, letterSpacing: 0.3, fontSize: 11.5, flexShrink: 0 }}>
               Sessão {numero}
             </Typography>
             {s.online && (
-              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: theme.palette.chips.success }} />
+              <Box
+                sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: theme.palette.chips.success }}
+              />
             )}
             <Typography
               noWrap
@@ -270,12 +280,13 @@ function CartaoDaSessao({
                 size="small"
                 color="primary"
                 label="Esta sessão"
-                sx={{ height: 16, fontSize: 10, '& .MuiChip-label': { px: 0.75 } }}
+                sx={{ height: 16, fontSize: 10, flexShrink: 0, '& .MuiChip-label': { px: 0.75 } }}
               />
             )}
           </Stack>
-          <Stack direction="row" spacing={1} alignItems="baseline" minWidth={0}>
-            <Typography fontSize={14} noWrap sx={{ fontWeight: 700, lineHeight: 1.35 }}>
+          {/* sem espaço, o IP desce em vez de cortar o aparelho e ele ao meio */}
+          <Stack direction="row" flexWrap="wrap" useFlexGap columnGap={1} alignItems="baseline" minWidth={0}>
+            <Typography fontSize={14} noWrap sx={{ fontWeight: 700, lineHeight: 1.35, maxWidth: '100%' }}>
               {nomeDoAparelho(s)}
             </Typography>
             <Typography noWrap sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}>
@@ -292,7 +303,19 @@ function CartaoDaSessao({
             )}
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ alignSelf: 'flex-start', flexShrink: 0 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{
+            alignSelf: { sm: 'flex-start' },
+            flexShrink: 0,
+            // no celular, alinhado com o texto, sob ele
+            ml: { xs: `${LARGURA_DO_ICONE}px`, sm: 0 },
+            width: { xs: `calc(100% - ${LARGURA_DO_ICONE}px)`, sm: 'auto' },
+          }}
+        >
           <Chip
             size="small"
             icon={nivel ? <GppBad /> : <GppGood />}

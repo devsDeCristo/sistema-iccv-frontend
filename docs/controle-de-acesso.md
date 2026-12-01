@@ -12,6 +12,22 @@ todas de uma pessoa, sem esperar o token vencer. As regras de servidor estão no
   API confere o mesmo (`@Roles(Role.DEV)` em `/sessions`).
 - Na régua lateral: **Controle de Acesso**, no grupo Manutenção.
 
+## Pânico (`ModalPanico`)
+
+**Encerrar todas**, em vermelho, fica na barra de filtros da aba Sessões, ao
+lado do "Ao vivo". Só o dev vê o botão. No celular, o "Ao vivo" e o botão
+dividem uma linha, um em cada ponta. O vermelho vem do `sx`, porque o tema
+pinta todo botão cheio com a cor padrão de botão e ignora `color="error"`. É para suspeita de invasão ou de token vazado, quando
+não dá tempo de achar sessão por sessão.
+
+- O modal diz quantas sessões caem: as abertas do painel, menos a sua.
+- O botão só libera depois de digitar **ENCERRAR**. O servidor confere a
+  mesma palavra.
+- Encerra toda sessão em uso no sistema, no site e no app, menos a de quem
+  apertou (`POST /sessions/end-all`).
+- Assim como o encerramento comum, não bloqueia ninguém. Senha vazada se
+  resolve com o bloqueio em Usuários.
+
 ## Régua de abas (`AbasDoControle`)
 
 Sessões · Alertas · Logins · Atividades, com o `NavTabs` do sistema. Cada aba
@@ -26,8 +42,13 @@ nas quatro telas, só para o dev.
 - **Pessoas com sessão:** logadas em algum aparelho.
 - **Alertas:** total, com alto · médio · baixo embaixo.
 
-O painel se atualiza sozinho a cada 30 segundos (`refetchInterval`); a hora da
-última leitura fica na barra de filtros.
+O painel não consulta a API periodicamente. Ele entra na sala do monitor do socket de
+presença e busca de novo a cada aviso `sessoes:mudou`: aba que abre, fecha ou
+troca de tela, login, senha errada, sessão encerrada ou vencida por
+inatividade. Quando o socket cai e volta, busca uma vez o que perdeu. No fim
+da barra de filtros, **Ao vivo** com o ponto pulsando enquanto o socket está
+conectado; sem ele, **Reconectando** em cinza, porque o painel fica parado
+até a conexão voltar. Ao lado, a hora da última leitura.
 
 ## Aba Sessões
 
@@ -42,8 +63,28 @@ Uma linha por pessoa com sessão aberta:
 | Tela atual | o caminho da última tela aberta no site (o app não informa) |
 | Alertas | "N alertas" na cor do mais grave (dica com os títulos), ou "Normal" |
 
-Filtros: busca por nome, **Só online** e **Só com alerta** (no navegador, sobre
-o que veio da API). Clicar na linha abre a gaveta da pessoa.
+Barra de filtros, no navegador e sobre o que veio da API:
+
+- **Busca**: procura no nome, nos IPs, no navegador e sistema do aparelho e
+  nas telas abertas.
+- **Filtro em pílulas** (`NavTabs`): **Todos**, **Online**, **Inativos** e
+  **Com alerta**, cada um com a contagem. As contagens seguem a busca. No
+  celular (`iconesNoCelular`) cada pílula mostra só o ícone e a contagem e as
+  quatro dividem a largura, sem rolar; o nome fica na dica e no leitor de tela.
+
+Clicar na linha abre a gaveta da pessoa.
+
+**Encerrar em massa:** cada linha tem uma caixa de seleção, e clicar nela não
+abre a gaveta. Ao marcar alguém, a barra flutuante (`BarraDeSelecao`) mostra
+quantas pessoas estão marcadas e o botão **Encerrar N sessões**. A ação pede
+confirmação e encerra todas as sessões dessas pessoas pelo `POST
+/sessions/end`, em lotes de 200 (o teto da rota).
+
+- A sessão de quem está vendo nunca entra: para ela existe o Sair, e a API
+  recusa com `400`.
+- Quem só tem essa sessão aberta não pode ser marcado.
+- A busca e o filtro escondem linhas, mas não desmarcam.
+- A contagem só considera quem ainda está no painel.
 
 ## Aba Alertas
 
@@ -67,6 +108,11 @@ abas (`NavTabs`):
   Cadastro), "Rede nova" quando o login veio de rede nunca usada, quando
   entrou e quando vence, IP do login e IP agora, tela atual, IPs e navegadores
   usados (quando mais de um) e os alertas da sessão.
+- **No celular** o cabeçalho do cartão quebra em duas linhas. Em cima ficam o
+  ícone, a sessão e o aparelho; embaixo, alinhados com o texto, o selo de
+  segurança e o **Encerrar**. Numa linha só, os dois espremiam o aparelho e
+  se sobrepunham. O IP desce para a linha de baixo quando não cabe ao lado
+  do aparelho.
 - **Encerrar** em cada cartão; a sessão de quem está vendo mostra "Esta sessão"
   no lugar (para ela existe o Sair).
 - **Encerrar todas as sessões** no fim (ou **Encerrar as outras sessões**, na

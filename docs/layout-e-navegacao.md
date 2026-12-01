@@ -100,6 +100,12 @@ depois do rótulo, na cor da primária na aba ativa (a do módulo aberto) e
 discreto nas outras. Usado com ícone e contagem em Solicitações; Membros ainda
 põe o número no rótulo ("Pedidos (3)").
 
+`iconesNoCelular`: abaixo de `sm`, cada aba mostra só o ícone e a contagem e
+as abas dividem a largura em vez de rolar. O rótulo continua como
+`aria-label` e dica (`title`). Serve para réguas de filtro que com texto não
+cabem no celular, como o filtro do painel de sessões (Todos / Online /
+Inativos / Com alerta). Toda opção precisa de ícone.
+
 ## Cards de resumo (`src/components/statusCards`)
 
 A régua de cards no topo das listagens (Início, Usuários, Eventos, as abas do evento, Logs) é um componente só, `StatusCards`.

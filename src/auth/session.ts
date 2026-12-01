@@ -186,15 +186,16 @@ export function takeContaBloqueada() {
  * A sessão foi encerrada no servidor (painel de sessões, troca de senha): o
  * login diz isso, e não "sua sessão expirou".
  */
-export function marcarSessaoEncerrada() {
-  sessionStorage.setItem(ENCERRADA_KEY, '1');
+/** Guarda o motivo do servidor (`INATIVIDADE`, `ADMIN`...), ou `1` sem ele */
+export function marcarSessaoEncerrada(motivo?: string | null) {
+  sessionStorage.setItem(ENCERRADA_KEY, motivo || '1');
 }
 
 export function takeSessaoEncerrada() {
   const encerrada = sessionStorage.getItem(ENCERRADA_KEY);
   sessionStorage.removeItem(ENCERRADA_KEY);
 
-  return encerrada === '1';
+  return encerrada;
 }
 
 let ending = false;
