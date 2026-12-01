@@ -14,6 +14,8 @@ Arquivos: `src/pages/admin/logs/routes/index.tsx`, `src/pages/admin/logins/route
 
 ## Registro de Atividades (`/admin/atividades`)
 
+Mostra só o que as pessoas fizeram dentro de uma sessão, e o que não devia ter acontecido: alteração sem ninguém logado numa rota que não é pública aparece com o chip vermelho **Fora de sessão** no lugar da ação, e o detalhe abre com o aviso de ataque ou erro. Rotinas, retornos de gateway e fluxos públicos (cadastro, login, esqueci a senha) não entram: são o sistema trabalhando. Regras em `ic-backend/docs/logs-e-auditoria.md`.
+
 Uma linha por **ação** do painel — não por escrita no banco. Uma ação pode gerar várias escritas (inscrever alguém mexe em inscrição, tipo de inscrição e pagamento), e isso vira uma linha só, agrupada por operação.
 
 ### O que aparece na lista
@@ -51,7 +53,7 @@ Arquivos: `src/pages/admin/logs/index.tsx`, `src/features/admin/logs/components/
 
 ## Registro de Login (`/admin/logins`)
 
-Uma linha por tentativa de entrada no sistema, bem-sucedida ou recusada.
+Uma linha por tentativa de entrada no sistema, bem-sucedida ou recusada — login por CPF e senha, pelo Google e conta nova criada pelo cadastro público (que já entra logada: aparece como sucesso, com "Pelo cadastro (conta nova)" embaixo do documento). O cadastro feito pelo super admin no painel não entra aqui: a pessoa cadastrada não entrou.
 
 ### O que aparece na lista
 

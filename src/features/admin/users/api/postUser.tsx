@@ -20,6 +20,25 @@ const postCreateUser = (data: any) =>
 
 type PostCreateUserData = Awaited<ReturnType<typeof postCreateUser>>;
 
+/**
+ * Cadastro pelo painel (`POST /users/panel`, super admin): a conta nasce sem
+ * sessão, e a resposta não traz token. Pelo cadastro público, a conta nova já
+ * entra; daqui, quem foi cadastrado não entrou no sistema.
+ */
+export const usePostCreateUserPeloPainel = ({
+  onSuccess,
+  ...options
+}: MutationOptions<{ user: any }, unknown, any> = {}) =>
+  useMutation({
+    mutationFn: (data: any) =>
+      apiClient
+        .post<{ user: any }>('/users/panel', data)
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    onSuccess: (...args) => onSuccess?.(...args),
+    ...options,
+  });
+
 export const usePostCreateUser = ({
   onSuccess,
   ...options

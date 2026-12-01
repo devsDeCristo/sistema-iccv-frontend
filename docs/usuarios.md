@@ -55,6 +55,10 @@ Arquivo: `src/features/admin/users/components/modalEditRole.tsx`.
 - Mesmo `Form` de dados pessoais do cadastro público, sem a seção de senha (a conta criada pelo admin ainda não tem senha própria).
 - Envia `role: 5` (usuário comum) — o cadastro pelo admin não atribui permissão; isso é feito depois, pelo modal de permissões.
 - Ao salvar, volta para a listagem de usuários.
+- Envia para `POST /users/panel` (`usePostCreateUserPeloPainel`), e não para
+  o cadastro público: a conta nasce sem sessão e a resposta não traz token. Pela
+  rota pública, cada cadastro feito aqui abria uma sessão no nome da pessoa e
+  deixava o token dela no navegador do admin.
 
 Arquivo: `src/pages/admin/users/register/index.tsx`.
 

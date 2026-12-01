@@ -14,6 +14,14 @@ export type LogChange = {
   after: string;
 };
 
+/** A sessão em poucas palavras: a coluna Sessão de Logins e Atividades */
+export type ResumoDaSessao = {
+  id: string;
+  estado: 'ativa' | 'encerrada' | 'expirada';
+  endReason: 'LOGOUT' | 'ADMIN' | 'BLOCKED' | 'PASSWORD_CHANGED' | null;
+  endedAt: string | null;
+};
+
 export type LogPerson = {
   id: string;
   name: string;
@@ -58,6 +66,17 @@ export type LogAction = LogEntry & {
   operationLabel: string | null;
   /** quantas tabelas diferentes a ação tocou */
   tablesCount: number;
+  /**
+   * Escrita sem ninguém logado numa rota que não é fluxo público (cadastro,
+   * login, esqueci a senha): rota sem proteção usada de fora, ou erro.
+   */
+  foraDeSessao: boolean;
+  /** a sessão em que a ação aconteceu; nula no histórico antigo */
+  sessionId: string | null;
+  /** o estado dela; nulo também quando já foi apagada (90 dias) */
+  sessao: ResumoDaSessao | null;
+  /** quem executou; nulo nas rotas públicas */
+  actorId: string | null;
   /** quantas escritas ao todo, contando repetições na mesma tabela */
   entriesCount: number;
   entries: LogEntry[];
@@ -156,7 +175,8 @@ export type LoginAttempt = {
   success: boolean;
   reason: 'USER_NOT_FOUND' | 'WRONG_PASSWORD' | 'BLOCKED' | null;
   /** no Google, `document` é o e-mail da conta Google */
-  method: 'PASSWORD' | 'GOOGLE';
+  /** `SIGNUP`: a conta criada pelo cadastro público, que já entra logada */
+  method: 'PASSWORD' | 'GOOGLE' | 'SIGNUP';
   ip: string | null;
   userAgent: string | null;
   /** o `userAgent` já lido pelo servidor — ver `src/logs/dispositivo.ts` */
@@ -175,6 +195,8 @@ export type LoginAttempt = {
   };
   createdAt: string;
   user: LogPerson | null;
+  /** a sessão que o login abriu; nula nas falhas e nos logins antigos */
+  sessao: ResumoDaSessao | null;
 };
 
 export type LoginAttemptsPage = {

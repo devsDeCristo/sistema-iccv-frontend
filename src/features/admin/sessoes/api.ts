@@ -129,6 +129,38 @@ export const useEncerrarSessoesDaPessoa = () =>
     onSuccess: atualizarPainel,
   });
 
+export type HistoricoDaSessao = {
+  id: string;
+  user: LogPerson;
+  method: Sessao['method'];
+  createdAt: string;
+  expiresAt: string;
+  lastSeenAt: string;
+  endedAt: string | null;
+  endReason: 'LOGOUT' | 'ADMIN' | 'BLOCKED' | 'PASSWORD_CHANGED' | null;
+  endedBy: string | null;
+  estado: 'ativa' | 'encerrada' | 'expirada';
+  ip: string | null;
+  lastIp: string | null;
+  ips: string[];
+  dispositivo: Sessao['dispositivo'];
+  userAgent: string | null;
+  navegadores: string[];
+  eventos: Evento[];
+};
+
+/** Uma sessão só, do login ao fim: aparelho, telas, ações e como terminou */
+export const useGetHistoricoDaSessao = (id: string | null) =>
+  useQuery<HistoricoDaSessao>(
+    ['GET_HISTORICO_DA_SESSAO', id],
+    () =>
+      apiClient
+        .get<HistoricoDaSessao>(`/sessions/${id}/history`)
+        .then((r) => r.data)
+        .catch(handleResponseThrowError()),
+    { enabled: !!id }
+  );
+
 export type TipoDaLinha = 'acessos' | 'paginas' | 'acoes';
 
 export type Evento = {

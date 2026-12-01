@@ -487,27 +487,19 @@ const FILTROS: { valor: TipoDaLinha; rotulo: string }[] = [
   { valor: 'acoes', rotulo: 'Ações' },
 ];
 
-function LinhaDoTempo({
-  userId,
+/**
+ * Eventos agrupados por dia: hora, ícone e cor por tipo. Ação abre o antes e
+ * o depois. A linha do tempo da pessoa e o histórico de uma sessão usam esta
+ * mesma lista.
+ */
+export function EventosPorDia({
+  eventos,
   onAbrirAtividade,
 }: {
-  userId: string;
+  eventos: Evento[];
   onAbrirAtividade: (chave: string) => void;
 }) {
   const theme = useTheme();
-  const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
-    de: new Date(Date.now() - 24 * 60 * 60 * 1000),
-    ate: null,
-  }));
-  const [tipos, setTipos] = useState<TipoDaLinha[]>(['acessos', 'paginas', 'acoes']);
-  const de = intervalo.de ?? new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const { data, isFetching, hasNextPage, fetchNextPage } = useGetLinhaDoTempo(
-    userId,
-    de,
-    intervalo.ate,
-    tipos
-  );
-
   const cor: Record<Evento['tipo'], string> = {
     login: theme.palette.chips.success,
     login_falha: theme.palette.chips.canceled,
@@ -515,14 +507,9 @@ function LinhaDoTempo({
     pagina: theme.palette.chips.info,
     acao: theme.palette.chips.pending,
   };
-
-  // a página seguinte repete o ms do cursor: os repetidos saem pelo id
   const porDia = useMemo(() => {
-    const vistos = new Set<string>();
     const dias = new Map<string, Evento[]>();
-    for (const e of data?.pages.flatMap((p) => p.eventos) ?? []) {
-      if (vistos.has(e.id)) continue;
-      vistos.add(e.id);
+    for (const e of eventos) {
       const dia = new Date(e.em).toLocaleDateString('pt-BR', {
         weekday: 'long',
         day: '2-digit',
@@ -531,40 +518,11 @@ function LinhaDoTempo({
       dias.set(dia, [...(dias.get(dia) ?? []), e]);
     }
     return [...dias];
-  }, [data]);
-
-  const alternar = (valor: TipoDaLinha) =>
-    setTipos((atual) =>
-      atual.includes(valor) ? atual.filter((t) => t !== valor) : [...atual, valor]
-    );
+  }, [eventos]);
 
   return (
-    <Stack spacing={2}>
-      <SeletorDeIntervalo
-        value={intervalo}
-        onChange={setIntervalo}
-        semFim="agora"
-        disableFuture
-      />
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        {FILTROS.map((f) => (
-          <Chip
-            key={f.valor}
-            label={f.rotulo}
-            onClick={() => alternar(f.valor)}
-            color={tipos.includes(f.valor) ? 'primary' : 'default'}
-            variant={tipos.includes(f.valor) ? 'filled' : 'outlined'}
-          />
-        ))}
-      </Stack>
-
-      {!isFetching && !porDia.length && (
-        <Typography color="text.secondary" textAlign="center" py={4}>
-          Nada registrado no período
-        </Typography>
-      )}
-
-      {porDia.map(([dia, eventos]) => (
+    <>
+      {porDia.map(([dia, doDia]) => (
         <Box key={dia}>
           <Typography
             fontSize={11}
@@ -577,7 +535,7 @@ function LinhaDoTempo({
             {dia}
           </Typography>
           <Stack spacing={0.5}>
-            {eventos.map((e) => (
+            {doDia.map((e) => (
               <ButtonBase
                 key={e.id}
                 disabled={!e.logId}
@@ -605,7 +563,7 @@ function LinhaDoTempo({
                   <Box minWidth={0} flex={1}>
                     <Typography
                       fontSize={13}
-                      sx={e.tipo === 'pagina' ? { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 } : {}}
+                      sx={e.tipo === 'pagina' ? { fontFamily: MONO, fontSize: 12 } : {}}
                       noWrap
                       title={e.titulo}
                     >
@@ -623,6 +581,70 @@ function LinhaDoTempo({
           </Stack>
         </Box>
       ))}
+    </>
+  );
+}
+
+function LinhaDoTempo({
+  userId,
+  onAbrirAtividade,
+}: {
+  userId: string;
+  onAbrirAtividade: (chave: string) => void;
+}) {
+  const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
+    de: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    ate: null,
+  }));
+  const [tipos, setTipos] = useState<TipoDaLinha[]>(['acessos', 'paginas', 'acoes']);
+  const de = intervalo.de ?? new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const { data, isFetching, hasNextPage, fetchNextPage } = useGetLinhaDoTempo(
+    userId,
+    de,
+    intervalo.ate,
+    tipos
+  );
+
+  // a página seguinte repete o ms do cursor: os repetidos saem pelo id
+  const eventos = useMemo(() => {
+    const vistos = new Set<string>();
+    return (data?.pages.flatMap((p) => p.eventos) ?? []).filter((e) =>
+      vistos.has(e.id) ? false : (vistos.add(e.id), true)
+    );
+  }, [data]);
+
+  const alternar = (valor: TipoDaLinha) =>
+    setTipos((atual) =>
+      atual.includes(valor) ? atual.filter((t) => t !== valor) : [...atual, valor]
+    );
+
+  return (
+    <Stack spacing={2}>
+      <SeletorDeIntervalo
+        value={intervalo}
+        onChange={setIntervalo}
+        semFim="agora"
+        disableFuture
+      />
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        {FILTROS.map((f) => (
+          <Chip
+            key={f.valor}
+            label={f.rotulo}
+            onClick={() => alternar(f.valor)}
+            color={tipos.includes(f.valor) ? 'primary' : 'default'}
+            variant={tipos.includes(f.valor) ? 'filled' : 'outlined'}
+          />
+        ))}
+      </Stack>
+
+      {!isFetching && !eventos.length && (
+        <Typography color="text.secondary" textAlign="center" py={4}>
+          Nada registrado no período
+        </Typography>
+      )}
+
+      <EventosPorDia eventos={eventos} onAbrirAtividade={onAbrirAtividade} />
 
       {hasNextPage && (
         <Button onClick={() => fetchNextPage()} disabled={isFetching}>

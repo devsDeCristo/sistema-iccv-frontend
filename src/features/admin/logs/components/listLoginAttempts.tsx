@@ -46,7 +46,8 @@ import {
 } from '../constants';
 import { LoginAttempt, useGetLoginAttempts } from '../api/getLogs';
 import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
-import { LogPerson } from '../api/getLogs';
+import { LogPerson, ResumoDaSessao } from '../api/getLogs';
+import { CelulaDaSessao } from './celulaDaSessao';
 import { BotaoDaPessoa } from './botaoDaPessoa';
 
 const PAGE_SIZE = 25;
@@ -249,9 +250,12 @@ function CelulaDoDispositivo({
 
 function ListLoginAttempts({
   onAbrirPessoa,
+  onAbrirSessao,
 }: {
   /** só no controle de acesso do dev: abre a gaveta de quem tentou entrar */
   onAbrirPessoa?: (pessoa: LogPerson) => void;
+  /** a sessão que o login abriu: ativa vai para Sessões, encerrada mostra o histórico */
+  onAbrirSessao?: (sessao: ResumoDaSessao, pessoa: LogPerson | null) => void;
 } = {}) {
   const theme = useTheme();
   // abre nas últimas 24 horas, até agora — como o Registro de Atividades
@@ -344,8 +348,10 @@ function ListLoginAttempts({
       renderCell: ({ row }) => (
         <Box minWidth={0}>
           <Typography fontSize={13} noWrap>{row.document}</Typography>
-          {row.method === 'GOOGLE' && (
-            <Typography fontSize={11} color="text.secondary">Pelo Google</Typography>
+          {row.method !== 'PASSWORD' && (
+            <Typography fontSize={11} color="text.secondary">
+              {row.method === 'GOOGLE' ? 'Pelo Google' : 'Pelo cadastro (conta nova)'}
+            </Typography>
           )}
         </Box>
       ),
@@ -387,6 +393,22 @@ function ListLoginAttempts({
       width: 200,
       sortable: false,
       renderCell: ({ row }) => <CelulaDoDispositivo row={row} />,
+    },
+    {
+      field: 'sessao',
+      headerName: 'Sessão',
+      width: 190,
+      sortable: false,
+      renderCell: ({ row }: { row: LoginAttempt }) => (
+        <CelulaDaSessao
+          sessao={row.sessao}
+          onAbrir={
+            onAbrirSessao && row.sessao
+              ? () => onAbrirSessao(row.sessao!, row.user)
+              : undefined
+          }
+        />
+      ),
     },
     {
       field: 'ip',

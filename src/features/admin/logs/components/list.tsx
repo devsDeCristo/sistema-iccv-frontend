@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -44,6 +45,7 @@ import {
   LogChange,
   LogOperation,
   LogPerson,
+  ResumoDaSessao,
   useGetLogOperations,
   useGetLogs,
 } from '../api/getLogs';
@@ -55,6 +57,7 @@ import {
 } from '../constants';
 import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
 import { BotaoDaPessoa } from './botaoDaPessoa';
+import { CelulaDaSessao } from './celulaDaSessao';
 
 const PAGE_SIZE = 25;
 
@@ -226,6 +229,15 @@ function DetalheDaAtividade({
               </IconButton>
             </Stack>
 
+            {detalhe.foraDeSessao && (
+              <Alert severity="error">
+                <strong>Alteração fora de sessão.</strong> Ninguém estava logado
+                e a rota não é um fluxo público (cadastro, login, esqueci a
+                senha): é uma rota sem proteção sendo usada de fora, ou um erro.
+                Veja a rota acima.
+              </Alert>
+            )}
+
             <Stack direction="row" spacing={1.5} alignItems="center">
               <UserAvatar
                 name={detalhe.actorName}
@@ -357,9 +369,12 @@ function DetalheDaAtividade({
 
 function ListLogs({
   onAbrirPessoa,
+  onAbrirSessao,
 }: {
   /** só no controle de acesso do dev: abre a gaveta de quem fez a ação */
   onAbrirPessoa?: (pessoa: LogPerson) => void;
+  /** a sessão em que a ação aconteceu: ativa vai para Sessões, encerrada mostra o histórico */
+  onAbrirSessao?: (sessao: ResumoDaSessao, pessoa: LogPerson | null) => void;
 } = {}) {
   const theme = useTheme();
 
@@ -481,16 +496,46 @@ function ListLogs({
       ),
     },
     {
+      field: 'sessao',
+      headerName: 'Sessão',
+      width: 180,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <CelulaDaSessao
+          sessao={row.sessao}
+          onAbrir={
+            onAbrirSessao && row.sessao
+              ? () =>
+                  onAbrirSessao(
+                    row.sessao,
+                    row.actorId
+                      ? { id: row.actorId, name: row.actorName, photoUrl: row.actorPhotoUrl }
+                      : null
+                  )
+              : undefined
+          }
+        />
+      ),
+    },
+    {
       field: 'actionLabel',
       headerName: 'Ação',
       width: 145,
-      renderCell: ({ row }) => (
-        <CustomChip
-          label={row.actionLabel}
-          customColor={corDaAcao(row.action, row.noChanges)}
-          size="small"
-        />
-      ),
+      renderCell: ({ row }) =>
+        row.foraDeSessao ? (
+          <CustomChip
+            label="Fora de sessão"
+            title="Alteração sem ninguém logado, numa rota que não é pública: ataque ou erro"
+            customColor={theme.palette.chips.canceled}
+            size="small"
+          />
+        ) : (
+          <CustomChip
+            label={row.actionLabel}
+            customColor={corDaAcao(row.action, row.noChanges)}
+            size="small"
+          />
+        ),
     },
     {
       field: 'operationLabel',

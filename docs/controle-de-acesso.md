@@ -99,3 +99,21 @@ antigos** busca a página seguinte (os repetidos do cursor saem pelo id).
 `src/features/admin/sessoes/components/gavetaDaPessoa.tsx`,
 `src/features/admin/sessoes/components/abasDoControle.tsx`,
 `src/features/admin/sessoes/components/nivel.ts`.
+
+## Coluna Sessão (abas Logins e Atividades)
+
+Logins e Atividades têm a coluna **Sessão** (`CelulaDaSessao`): em Logins, a
+sessão que o login abriu; em Atividades, a sessão em que a ação foi feita:
+
+- **Ativa:** clicar leva para a aba Sessões com a gaveta da pessoa aberta
+  (`navigate` com `state.pessoa`; em Atividades, a pessoa é quem fez a ação).
+- **Encerrada** (com o motivo: saiu, pelo painel, conta bloqueada, senha
+  trocada) ou **Expirada:** clicar abre o histórico daquela sessão
+  (`HistoricoDaSessao`, `GET /sessions/:id/history`): aparelho, como entrou e
+  como terminou, IPs, e os eventos dela (entrada, telas, ações e saída), na
+  mesma lista da linha do tempo (`EventosPorDia`). Ação abre o antes e o
+  depois.
+- Falha de login, ação anterior ao controle de sessões e sessão já apagada
+  (90 dias): "—".
+- O super admin, que só entra em Atividades, vê o estado sem clique: as rotas
+  de sessão são do dev.

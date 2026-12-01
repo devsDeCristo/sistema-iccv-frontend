@@ -14,7 +14,7 @@ import {
 import { consentimentoParaEnvio } from '../../../../features/admin/users/utils';
 import { RegisterUsersFormType } from '../../../../types/user';
 import { removeMask } from '../../../../utils';
-import { usePostCreateUser } from '../../../../features/admin/users/api/postUser';
+import { usePostCreateUserPeloPainel } from '../../../../features/admin/users/api/postUser';
 import { useNavigate } from 'react-router-dom';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
 
@@ -55,7 +55,7 @@ function RegisterUser() {
   });
   const permission = usePermission();
 
-  const { mutate: mutatePostCreateUser } = usePostCreateUser({
+  const { mutate: mutatePostCreateUser } = usePostCreateUserPeloPainel({
     onSuccess: () => {
       queryClient.invalidateQueries(GET_USERS);
       methods.reset(DEFAULT_VALUES);

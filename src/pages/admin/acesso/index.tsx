@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '../../../components/header';
 import { PageStyle } from '../../../components/pageStyle';
 import { useRole } from '../../../hooks/useRole';
-import { LogPerson, useGetLog } from '../../../features/admin/logs/api/getLogs';
+import { LogPerson, ResumoDaSessao, useGetLog } from '../../../features/admin/logs/api/getLogs';
 import { DetalheDaAtividade, ListLogs } from '../../../features/admin/logs/components/list';
 import { ListLoginAttempts } from '../../../features/admin/logs/components/listLoginAttempts';
 import { PessoaComSessao, useGetPainelDeSessoes } from '../../../features/admin/sessoes/api';
@@ -12,6 +13,7 @@ import {
 } from '../../../features/admin/sessoes/components/abasDoControle';
 import { GavetaDaPessoa } from '../../../features/admin/sessoes/components/gavetaDaPessoa';
 import { PainelDeSessoes } from '../../../features/admin/sessoes/components/painelDeSessoes';
+import { HistoricoDaSessao } from '../../../features/admin/sessoes/components/historicoDaSessao';
 
 export type { AbaDoAcesso };
 
@@ -33,7 +35,15 @@ const DESCRICAO: Record<AbaDoAcesso, string> = {
 function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
   const { isDev } = useRole();
   const painel = useGetPainelDeSessoes(isDev);
-  const [aberta, setAberta] = useState<LogPerson | null>(null);
+  const navigate = useNavigate();
+  // a aba Logins manda para Sessões já com a pessoa da sessão ativa aberta
+  const { state } = useLocation() as { state: { pessoa?: LogPerson } | null };
+  const [aberta, setAberta] = useState<LogPerson | null>(state?.pessoa ?? null);
+  const [historico, setHistorico] = useState<string | null>(null);
+  // trocar de aba reaproveita esta mesma página: o estado inicial não roda de novo
+  useEffect(() => {
+    if (state?.pessoa) setAberta(state.pessoa);
+  }, [state]);
   const [atividade, setAtividade] = useState<string | null>(null);
   const { data: detalhe } = useGetLog(atividade);
 
@@ -62,6 +72,21 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
 
   const abrir = isDev ? setAberta : undefined;
 
+  /**
+   * A coluna Sessão de Logins e Atividades: ativa leva para Sessões com a
+   * pessoa aberta; encerrada ou vencida abre o histórico dela. Só o dev (as
+   * rotas de sessão são dele); para o super admin a coluna só mostra o estado.
+   */
+  const abrirSessao = isDev
+    ? (sessao: ResumoDaSessao, pessoa: LogPerson | null) => {
+        if (sessao.estado === 'ativa' && pessoa) {
+          navigate('/admin/acesso/sessoes', { state: { pessoa } });
+        } else {
+          setHistorico(sessao.id);
+        }
+      }
+    : undefined;
+
   return (
     <PageStyle>
       <Header title="Controle de Acesso" description={DESCRICAO[aba]} />
@@ -75,8 +100,12 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
           onAbrir={setAberta}
         />
       )}
-      {aba === 'logins' && <ListLoginAttempts onAbrirPessoa={abrir} />}
-      {aba === 'atividades' && <ListLogs onAbrirPessoa={abrir} />}
+      {aba === 'logins' && (
+        <ListLoginAttempts onAbrirPessoa={abrir} onAbrirSessao={abrirSessao} />
+      )}
+      {aba === 'atividades' && (
+        <ListLogs onAbrirPessoa={abrir} onAbrirSessao={abrirSessao} />
+      )}
 
       {isDev && (
         <GavetaDaPessoa
@@ -86,6 +115,11 @@ function ControleDeAcesso({ aba }: { aba: AbaDoAcesso }) {
           onAbrirAtividade={setAtividade}
         />
       )}
+      <HistoricoDaSessao
+        sessaoId={historico}
+        onClose={() => setHistorico(null)}
+        onAbrirAtividade={setAtividade}
+      />
       {/* por cima da gaveta: o antes e o depois de uma ação da linha do tempo */}
       <DetalheDaAtividade
         detalhe={atividade ? detalhe : null}
