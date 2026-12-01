@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { ResponsiveModal } from '../../../../../components/responsiveModal';
 import { SelectField } from '../../../../../components/selectField';
+import { useFiltroSalvo } from '../../../../../hooks/useFiltroSalvo';
 import { PdfNameCase } from '../../../../../types/pdf';
 import { User } from '../../../../../types/user';
 import { EventDetails } from '../../types';
@@ -64,13 +65,32 @@ function ModalGenerateBadge({
   const [withQrCode, setWithQrCode] = useState(true);
   const [nameCase, setNameCase] = useState<PdfNameCase>('capitalize');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [saved, setSaved] = useFiltroSalvo<{
+    withQrCode?: unknown;
+    nameCase?: unknown;
+  }>(
+    'eventos:pdf-cracha-individual',
+    {},
+    (value): value is object =>
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+  );
 
-  // cada abertura recomeça do padrão, senão sobra a configuração anterior
+  // cada abertura parte da última configuração usada (ao fechar ou gerar)
   useEffect(() => {
     if (!open) return;
-    setWithQrCode(true);
-    setNameCase('capitalize');
+    setWithQrCode(
+      typeof saved.withQrCode === 'boolean' ? saved.withQrCode : true
+    );
+    setNameCase(
+      NAME_CASE_OPTIONS.find((option) => option.value === saved.nameCase)
+        ?.value ?? 'capitalize'
+    );
   }, [open]);
+
+  function closeAndSave() {
+    setSaved({ withQrCode, nameCase });
+    onClose();
+  }
 
   async function onGenerate() {
     if (!user || !event) return;
@@ -90,7 +110,7 @@ function ModalGenerateBadge({
       });
 
       FileSaver.saveAs(blob, nomeArquivo(user.badgeName || user.fullName));
-      onClose();
+      closeAndSave();
     } catch (erro) {
       toast.error((erro as Error).message);
     } finally {
@@ -101,7 +121,7 @@ function ModalGenerateBadge({
   return (
     <ResponsiveModal
       open={open}
-      onClose={onClose}
+      onClose={closeAndSave}
       disableClose={isGenerating}
       mobileMode="bottomSheet"
       maxWidth="sm"
@@ -109,7 +129,7 @@ function ModalGenerateBadge({
       actions={
         <>
           <Button
-            onClick={onClose}
+            onClick={closeAndSave}
             disabled={isGenerating}
             fullWidth={isMobile}
           >

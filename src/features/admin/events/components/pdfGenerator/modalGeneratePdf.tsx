@@ -31,6 +31,7 @@ import PdfEnvelope from '../../../../../components/pdfEnvelope';
 import PdfEnvelopePhoto from '../../../../../components/pdfEnvelopePhoto';
 import { ResponsiveModal } from '../../../../../components/responsiveModal';
 import { SelectField } from '../../../../../components/selectField';
+import { useFiltroSalvo } from '../../../../../hooks/useFiltroSalvo';
 import { PdfNameCase } from '../../../../../types/pdf';
 import { User } from '../../../../../types/user';
 import { EventDetails, Team } from '../../types';
@@ -78,6 +79,36 @@ const GROUP_BY_OPTIONS: { value: PdfGroupBy; label: string }[] = [
   { value: 'team', label: 'Equipe' },
 ];
 
+/** Última configuração usada (ao fechar ou gerar), à parte para crachá e envelope */
+interface SavedPdfConfig {
+  envelopeKind: EnvelopeKind;
+  scope: PdfScope;
+  scopeTeams: string[];
+  scopeGroups: string[];
+  blankCount: number;
+  alphabetical: boolean;
+  groupBy: PdfGroupBy;
+  nameCase: PdfNameCase;
+  withQrCode: boolean;
+}
+
+type SavedPdfConfigs = Partial<Record<PdfDocType, Partial<SavedPdfConfig>>>;
+
+const isObject = (value: unknown): value is SavedPdfConfigs =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const SAVED_SCOPES: PdfScope[] = [
+  'filtered',
+  'all',
+  'teams',
+  'groups',
+  'blank',
+];
+
+/** Mantém só os nomes que ainda existem neste evento */
+const keepKnown = (saved: unknown, known: string[]) =>
+  Array.isArray(saved) ? saved.filter((name) => known.includes(name)) : [];
+
 /** No celular o menu não pode passar da tela */
 const MENU_PROPS = { PaperProps: { sx: { maxHeight: 320 } } };
 
@@ -109,20 +140,11 @@ function ModalGeneratePdf({
   const [nameCase, setNameCase] = useState<PdfNameCase>('capitalize');
   const [withQrCode, setWithQrCode] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
-
-  // cada abertura recomeça do padrão, senão sobra a configuração anterior
-  useEffect(() => {
-    if (!open) return;
-    setEnvelopeKind('letter');
-    setScope(selectedUsers.length > 0 ? 'selected' : 'filtered');
-    setScopeTeams([]);
-    setScopeGroups([]);
-    setBlankCount(1);
-    setAlphabetical(true);
-    setGroupBy('none');
-    setNameCase('capitalize');
-    setWithQrCode(true);
-  }, [open]);
+  const [savedConfigs, setSavedConfigs] = useFiltroSalvo<SavedPdfConfigs>(
+    'eventos:pdf-inscritos',
+    {},
+    isObject
+  );
 
   /** Equipes vêm da query; se ela não carregou, sobra o que os inscritos têm */
   const teamNames = useMemo(() => {
@@ -140,6 +162,70 @@ function ModalGeneratePdf({
     () => (event?.groupRoles ?? []).map((group) => group.name),
     [event]
   );
+
+  /**
+   * Aplica o que foi salvo, campo a campo: o que não existe mais (equipe ou
+   * grupo de outro evento) volta ao padrão. `{}` = tudo no padrão.
+   */
+  function applyConfig(saved: Partial<SavedPdfConfig>) {
+    setEnvelopeKind(saved.envelopeKind === 'photo' ? 'photo' : 'letter');
+    // seleção na grade é intenção do momento: vence o escopo salvo
+    setScope(
+      selectedUsers.length > 0
+        ? 'selected'
+        : saved.scope && SAVED_SCOPES.includes(saved.scope)
+          ? saved.scope
+          : 'filtered'
+    );
+    setScopeTeams(keepKnown(saved.scopeTeams, teamNames));
+    setScopeGroups(keepKnown(saved.scopeGroups, groupNames));
+    setBlankCount(
+      typeof saved.blankCount === 'number' && saved.blankCount >= 1
+        ? saved.blankCount
+        : 1
+    );
+    setAlphabetical(
+      typeof saved.alphabetical === 'boolean' ? saved.alphabetical : true
+    );
+    setGroupBy(
+      GROUP_BY_OPTIONS.find((option) => option.value === saved.groupBy)
+        ?.value ?? 'none'
+    );
+    setNameCase(
+      NAME_CASE_OPTIONS.find((option) => option.value === saved.nameCase)
+        ?.value ?? 'capitalize'
+    );
+    setWithQrCode(
+      typeof saved.withQrCode === 'boolean' ? saved.withQrCode : true
+    );
+  }
+
+  // cada abertura parte da última configuração usada neste tipo de PDF
+  useEffect(() => {
+    if (!open || !type) return;
+    applyConfig(savedConfigs[type] ?? {});
+  }, [open, type]);
+
+  /** Toda saída do modal guarda a configuração: gerando ou não */
+  function closeAndSave() {
+    if (type) {
+      setSavedConfigs((current) => ({
+        ...current,
+        [type]: {
+          envelopeKind,
+          scope,
+          scopeTeams,
+          scopeGroups,
+          blankCount,
+          alphabetical,
+          groupBy,
+          nameCase,
+          withQrCode,
+        },
+      }));
+    }
+    onClose();
+  }
 
   const resolvedUsers = useMemo(() => {
     switch (scope) {
@@ -239,7 +325,7 @@ function ModalGeneratePdf({
         }
 
         FileSaver.saveAs(blob, fileName);
-        onClose();
+        closeAndSave();
       } catch (error) {
         // o crachá traz o motivo do servidor; o envelope, a mensagem de sempre
         toast.error(
@@ -256,14 +342,14 @@ function ModalGeneratePdf({
   return (
     <ResponsiveModal
       open={open}
-      onClose={onClose}
+      onClose={closeAndSave}
       disableClose={isGenerating}
       mobileMode="bottomSheet"
       title={isBadge ? 'PDF Crachás' : 'PDF Envelopes'}
       actions={
         <>
           <Button
-            onClick={onClose}
+            onClick={closeAndSave}
             disabled={isGenerating}
             fullWidth={isMobile}
           >
@@ -282,6 +368,26 @@ function ModalGeneratePdf({
     >
       <ProgressoDoPdf ativo={isGenerating} titulo={tituloDoProgresso}>
         <Stack gap={3}>
+          {type && savedConfigs[type] && (
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              gap={1}
+            >
+              <Typography variant="caption" color="text.secondary">
+                Usando a última configuração usada em {itemLabel}.
+              </Typography>
+              <Button
+                size="small"
+                onClick={() => applyConfig({})}
+                disabled={isGenerating}
+              >
+                Restaurar padrão
+              </Button>
+            </Stack>
+          )}
+
           {!isBadge && (
             <>
               <FormControl>

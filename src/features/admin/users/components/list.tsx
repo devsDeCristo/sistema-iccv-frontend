@@ -59,6 +59,13 @@ import { cardTabelaSx, dataGridSx } from '../../../../components/listPageStyles'
 import { ModalBloqueio } from './modalBloqueio';
 import { ModalExcluirConta } from './modalExcluirConta';
 import { getStoredUser } from '../../../../auth/session';
+import { useLiberarLogin } from '../api/acoesDaConta';
+
+/** Login travado por senha errada: o fim do bloqueio, se ainda não passou */
+const travadoAte = (user?: User | null) => {
+  const ate = user?.loginBloqueadoAte ? new Date(user.loginBloqueadoAte) : null;
+  return ate && ate > new Date() ? ate : null;
+};
 /**
  * Exporta a seleção quando existe e, sem seleção, tudo o que o filtro deixou na
  * tela — mesma regra das listas de evento.
@@ -130,6 +137,7 @@ function List({ search }: { search: string }) {
   const devRowBlocked = rowSelected?.role === Role.DEV && !isDev;
   const theme = useTheme();
   const navigate = useNavigate();
+  const liberarLogin = useLiberarLogin();
   const { isSuperAdmin, isAdmin } = useRole();
   /** marcados na tabela: alimentam a barra flutuante e a exportação */
   const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
@@ -218,6 +226,37 @@ function List({ search }: { search: string }) {
                   label="Bloqueada"
                   size="small"
                   customColor={theme.palette.error.main}
+                />
+              </Box>
+            </Tooltip>
+          )}
+          {params.row.loginExigeRedefinicao && (
+            <Tooltip title="Errou a senha 9 vezes: só entra redefinindo a senha">
+              <Box component="span" sx={{ display: 'inline-flex', mb: 0.5 }}>
+                <CustomChip
+                  label="Login travado · redefinir senha"
+                  size="small"
+                  customColor={theme.palette.error.main}
+                />
+              </Box>
+            </Tooltip>
+          )}
+          {travadoAte(params.row) && (
+            <Tooltip
+              title={`Senha errada demais. Libera às ${travadoAte(
+                params.row
+              )!.toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}`}
+            >
+              <Box component="span" sx={{ display: 'inline-flex', mb: 0.5 }}>
+                <CustomChip
+                  label={`Login travado · ${Math.ceil(
+                    (travadoAte(params.row)!.getTime() - Date.now()) / 60000
+                  )} min`}
+                  size="small"
+                  customColor={theme.palette.chips.alert}
                 />
               </Box>
             </Tooltip>
@@ -622,6 +661,29 @@ function List({ search }: { search: string }) {
             </ListItemText>
           </MenuItem>
         )}
+        {isSuperAdmin &&
+          (travadoAte(rowSelected) || rowSelected?.loginExigeRedefinicao) && (
+            <MenuItem
+              disabled={liberarLogin.isLoading}
+              onClick={(event) => {
+                event.stopPropagation();
+                liberarLogin.mutate(rowSelected!.id, {
+                  onSuccess: () => {
+                    toast.success('Login liberado');
+                  },
+                  onError: () => {
+                    toast.error('Não foi possível liberar o login');
+                  },
+                });
+                handleClose();
+              }}
+            >
+              <ListItemIcon>
+                <LockOpenOutlined fontSize="small" color="warning" />
+              </ListItemIcon>
+              <ListItemText>Liberar login</ListItemText>
+            </MenuItem>
+          )}
         {podeExcluir && (
           <MenuItem
             onClick={(event) => {

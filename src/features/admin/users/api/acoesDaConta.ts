@@ -21,6 +21,14 @@ export const useDesbloquearConta = () =>
     onSuccess: () => queryClient.invalidateQueries(GET_USERS),
   });
 
+/** Solta o login travado por senha errada (`DELETE /users/:id/login-lock`) */
+export const useLiberarLogin = () =>
+  useMutation({
+    mutationFn: (userId: string) =>
+      apiClient.delete(`/users/${userId}/login-lock`),
+    onSuccess: () => queryClient.invalidateQueries(GET_USERS),
+  });
+
 /**
  * Exclui a conta de vez (`DELETE /users/:id`). Só dev, nunca a própria, e só
  * conta sem histórico — com histórico o servidor recusa e diz o que ela tem.

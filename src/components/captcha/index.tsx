@@ -26,9 +26,14 @@ let carregando: Promise<void> | null = null;
 
 /** O script entra uma vez só, na primeira tela que precisar dele. */
 function carregarScript() {
-  carregando ??= new Promise<void>((resolve) => {
+  carregando ??= new Promise<void>((resolve, reject) => {
     window.aoCarregarTurnstile = resolve;
     const script = document.createElement('script');
+    // bloqueado (rede, extensão) ou Cloudflare fora: cai em `onFalha`
+    script.onerror = () => {
+      carregando = null;
+      reject();
+    };
     script.src =
       'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=aoCarregarTurnstile&render=explicit';
     script.async = true;
@@ -40,33 +45,42 @@ function carregarScript() {
 interface CaptchaProps {
   /** token quando a verificação passa; `null` quando ela expira ou falha */
   onToken: (token: string | null) => void;
+  /** o widget não carregou ou deu erro: o login segue sem captcha */
+  onFalha?: () => void;
 }
 
 /**
  * Cada token vale uma tentativa só: para pedir outro, quem usa troca a `key`
  * do componente, que remonta o desafio do zero.
  */
-function Captcha({ onToken }: CaptchaProps) {
+function Captcha({ onToken, onFalha }: CaptchaProps) {
   const caixa = useRef<HTMLDivElement>(null);
   const escuro = useTheme().palette.mode === 'dark';
   const aoToken = useRef(onToken);
   aoToken.current = onToken;
+  const aoFalhar = useRef(onFalha);
+  aoFalhar.current = onFalha;
 
   useEffect(() => {
     if (!CAPTCHA_SITE_KEY) return;
     let ativo = true;
 
-    carregarScript().then(() => {
-      if (!ativo || !caixa.current || !window.turnstile) return;
-      window.turnstile.render(caixa.current, {
-        sitekey: CAPTCHA_SITE_KEY,
-        theme: escuro ? 'dark' : 'light',
-        language: 'pt-br',
-        callback: (token: string) => aoToken.current(token),
-        'expired-callback': () => aoToken.current(null),
-        'error-callback': () => aoToken.current(null),
-      });
-    });
+    carregarScript()
+      .then(() => {
+        if (!ativo || !caixa.current || !window.turnstile) return;
+        window.turnstile.render(caixa.current, {
+          sitekey: CAPTCHA_SITE_KEY,
+          theme: escuro ? 'dark' : 'light',
+          language: 'pt-br',
+          callback: (token: string) => aoToken.current(token),
+          'expired-callback': () => aoToken.current(null),
+          'error-callback': () => {
+            aoToken.current(null);
+            aoFalhar.current?.();
+          },
+        });
+      })
+      .catch(() => ativo && aoFalhar.current?.());
 
     return () => {
       ativo = false;

@@ -91,18 +91,24 @@ function Login() {
 
   /**
    * Freio de senha errada (regra no servidor, `protecao-de-login.ts`): depois
-   * de 2 erros o servidor pede o captcha; com 5, bloqueia o login por um tempo.
+   * de 3 erros bloqueia 30 s e passa a pedir captcha; com 6, 5 min; com 9, só
+   * redefinindo a senha.
    * `versao` remonta o captcha — cada token vale uma tentativa só.
    */
   const [captcha, setCaptcha] = useState({
     pedido: false,
     token: null as string | null,
     versao: 0,
+    /** o widget falhou no aparelho: o servidor dispensa e o bloqueio segura */
+    falhou: false,
   });
   const [bloqueio, setBloqueio] = useState<{
     ate: Date;
     mensagem: string;
   } | null>(null);
+
+  /** 9ª senha errada: o servidor só deixa entrar depois de redefinir */
+  const [redefinir, setRedefinir] = useState<string | null>(null);
 
   // o botão volta sozinho quando o bloqueio acaba
   useEffect(() => {
@@ -117,7 +123,12 @@ function Login() {
   function onSubmitForm(data: LoginFormType) {
     if (bloqueio) return;
 
-    if (captcha.pedido && CAPTCHA_SITE_KEY && !captcha.token) {
+    if (
+      captcha.pedido &&
+      CAPTCHA_SITE_KEY &&
+      !captcha.token &&
+      !captcha.falhou
+    ) {
       toast.warning('Conclua a verificação de segurança para continuar.');
       return;
     }
@@ -125,10 +136,12 @@ function Login() {
     const { cpf, password } = data;
     const cleanedCpf = cpf.replace(/[.\-\s]/g, '');
 
+    setRedefinir(null);
     mutatePostLogin({
       document: cleanedCpf,
       password,
       captchaToken: captcha.token ?? undefined,
+      captchaFalhou: captcha.falhou || undefined,
     });
   }
 
@@ -216,6 +229,11 @@ function Login() {
     onError: (error: any) => {
       const resposta = error.response?.data;
 
+      if (resposta?.code === 'REDEFINIR_SENHA') {
+        setRedefinir(resposta.message);
+        return;
+      }
+
       if (error.response?.status === 429) {
         setBloqueio({
           ate: new Date(resposta?.bloqueadoAte ?? Date.now() + 15 * 60000),
@@ -230,6 +248,7 @@ function Login() {
           pedido: true,
           token: null,
           versao: atual.versao + 1,
+          falhou: false,
         }));
       }
 
@@ -497,7 +516,28 @@ function Login() {
                       onToken={(token) =>
                         setCaptcha((atual) => ({ ...atual, token }))
                       }
+                      onFalha={() =>
+                        setCaptcha((atual) => ({ ...atual, falhou: true }))
+                      }
                     />
+                  )}
+
+                  {redefinir && (
+                    <Alert
+                      severity="error"
+                      sx={{ mt: 2 }}
+                      action={
+                        <Button
+                          color="inherit"
+                          size="small"
+                          onClick={() => navigate('/esqueci-senha')}
+                        >
+                          Redefinir
+                        </Button>
+                      }
+                    >
+                      {redefinir}
+                    </Alert>
                   )}
 
                   {bloqueio && (
@@ -512,7 +552,8 @@ function Login() {
                     fullWidth
                     sx={styles.entrar}
                     type="submit"
-                    disabled={!!bloqueio}
+                    // clique duplo seria uma 2ª tentativa em paralelo (409)
+                    disabled={!!bloqueio || isLoading}
                   >
                     {isLoading ? (
                       <CircularProgress size={20} color="inherit" />
