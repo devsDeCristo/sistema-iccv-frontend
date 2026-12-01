@@ -181,6 +181,10 @@ export interface User {
     blockedAt: string;
     blockedBy: { id: string; fullName: string } | null;
   } | null;
+  /** fim do bloqueio do login por senha errada (só o super admin recebe) */
+  loginBloqueadoAte?: string | null;
+  /** login travado até redefinir a senha (9ª senha errada) */
+  loginExigeRedefinicao?: boolean;
   /** data/hora da inscrição no evento (EventOnUsers.createdAt) */
   registeredAt?: string;
   /** data/hora de entrada na lista de espera (Waitlist.createdAt) */

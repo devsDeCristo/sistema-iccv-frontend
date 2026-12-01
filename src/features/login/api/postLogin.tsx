@@ -12,6 +12,7 @@ const postLogin = (data: any) =>
       document: data.document,
       password: data.password,
       captchaToken: data.captchaToken,
+      captchaFalhou: data.captchaFalhou,
     })
     .then((response) => {
       handleResponseSuccess(
@@ -21,9 +22,13 @@ const postLogin = (data: any) =>
       )();
       return response.data;
     })
-    // bloqueio (429) vira aviso na própria tela, não toast
-    .catch((error: AxiosError) =>
-      handleResponseThrowError(undefined, error.response?.status !== 429)(error)
+    // bloqueio (429) e "redefina a senha" viram aviso na própria tela, não toast
+    .catch((error: AxiosError<any>) =>
+      handleResponseThrowError(
+        undefined,
+        error.response?.status !== 429 &&
+          error.response?.data?.code !== 'REDEFINIR_SENHA'
+      )(error)
     );
 
 type PostLoginData = Awaited<ReturnType<typeof postLogin>>;
