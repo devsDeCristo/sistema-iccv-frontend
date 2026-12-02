@@ -37,7 +37,7 @@ nas quatro telas, só para o dev.
 
 ## Cartões
 
-- **Online agora:** pessoas com requisição nos últimos 5 minutos.
+- **Online agora:** pessoas com aba do site aberta agora (socket de presença) ou, no app, com requisição nos últimos 2 minutos.
 - **Sessões abertas:** aparelhos com login válido.
 - **Pessoas com sessão:** logadas em algum aparelho.
 - **Alertas:** total, com alto · médio · baixo embaixo.
@@ -45,7 +45,13 @@ nas quatro telas, só para o dev.
 O painel não consulta a API periodicamente. Ele entra na sala do monitor do socket de
 presença e busca de novo a cada aviso `sessoes:mudou`: aba que abre, fecha ou
 troca de tela, login, senha errada, sessão encerrada ou vencida por
-inatividade. Quando o socket cai e volta, busca uma vez o que perdeu. No fim
+inatividade. Ao conectar (abrir, recarregar ou o socket voltar de uma
+queda), busca uma vez quando o servidor confirma a entrada no monitor
+(`monitor:entrar` responde `ok`). Nesse momento a própria aba já conta como
+online e já está na sala. Buscar antes, no `connect`, fazia a aba de quem
+recarregou aparecer offline. Cada busca cancela a que estiver em andamento
+(`atualizarPainel`): o react-query 3 devolveria a resposta que já estava a
+caminho, calculada antes da mudança. No fim
 da barra de filtros, **Ao vivo** com o ponto pulsando enquanto o socket está
 conectado; sem ele, **Reconectando** em cinza, porque o painel fica parado
 até a conexão voltar. Ao lado, a hora da última leitura.

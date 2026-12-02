@@ -76,6 +76,17 @@ export type PainelDeSessoes = {
 };
 
 /**
+ * Busca de novo mesmo com uma busca em andamento: o react-query 3 devolveria
+ * a que já está a caminho, que saiu antes da mudança (no recarregar, a busca
+ * da abertura ainda vinha sem a própria aba e engolia o aviso). Cancelar
+ * descarta essa resposta e a invalidação começa outra.
+ */
+const atualizarPainel = () =>
+  queryClient
+    .cancelQueries(GET_PAINEL_DE_SESSOES)
+    .then(() => queryClient.invalidateQueries(GET_PAINEL_DE_SESSOES));
+
+/**
  * O painel em tempo real: a tela entra na sala do monitor do socket de
  * presença e busca de novo a cada aviso (aba abriu, fechou, trocou de tela,
  * login, senha errada, sessão encerrada ou vencida). Sem consulta periódica:
@@ -91,12 +102,18 @@ export const useGetPainelDeSessoes = (enabled = true) => {
     const socket = conectarPresenca(window.location.pathname);
     if (!socket) return;
     const caiu = () => setAoVivo(false);
-    const mudou = () => queryClient.invalidateQueries(GET_PAINEL_DE_SESSOES);
-    const entrar = () => socket.emit('monitor:entrar');
+    const mudou = atualizarPainel;
+    // busca de novo só quando o servidor confirma: aí a aba já está
+    // identificada (conta como online) e na sala, sem perder aviso. Buscar no
+    // `connect` chegava antes disso e, no recarregar, a própria aba aparecia
+    // offline
+    const entrar = () =>
+      socket.emit('monitor:entrar', (r?: { ok?: boolean }) => {
+        if (r?.ok) mudou();
+      });
     const voltou = () => {
       setAoVivo(true);
       entrar();
-      mudou();
     };
     if (socket.connected) {
       setAoVivo(true);
@@ -123,9 +140,6 @@ export const useGetPainelDeSessoes = (enabled = true) => {
   );
   return { ...painel, aoVivo };
 };
-
-const atualizarPainel = () =>
-  queryClient.invalidateQueries(GET_PAINEL_DE_SESSOES);
 
 export const useEncerrarSessoes = () =>
   useMutation({
