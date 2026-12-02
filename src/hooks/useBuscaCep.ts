@@ -15,9 +15,63 @@ export type ResultadoBuscaCep =
   /** CEP incompleto ou consulta superada por outra mais nova: ninguém age. */
   | { status: 'ignorado' };
 
+type Consulta = Exclude<ResultadoBuscaCep, { status: 'ignorado' }>;
+
+async function noViaCep(digitos: string): Promise<Consulta> {
+  try {
+    const resposta = await fetch(`https://viacep.com.br/ws/${digitos}/json/`);
+    if (!resposta.ok) return { status: 'falhou' };
+
+    const dados = await resposta.json();
+
+    // o ViaCEP responde 200 com `{ "erro": true }` para CEP inexistente, e
+    // em parte das respostas o valor vem como a string "true"
+    if (dados?.erro) return { status: 'nao-encontrado' };
+
+    return {
+      status: 'ok',
+      endereco: {
+        // logradouro vem vazio nos municípios de CEP único: lá a rua é
+        // digitada à mão, e é por isso que cada campo é tratado separado
+        street: dados.logradouro || '',
+        neighborhood: dados.bairro || '',
+        city: dados.localidade || '',
+        state: dados.uf || '',
+      },
+    };
+  } catch {
+    return { status: 'falhou' };
+  }
+}
+
+async function naBrasilApi(digitos: string): Promise<Consulta> {
+  try {
+    const resposta = await fetch(
+      `https://brasilapi.com.br/api/cep/v1/${digitos}`
+    );
+    // 404 é "nenhuma das bases conhece este CEP"; outro erro é o serviço
+    if (resposta.status === 404) return { status: 'nao-encontrado' };
+    if (!resposta.ok) return { status: 'falhou' };
+
+    const dados = await resposta.json();
+    return {
+      status: 'ok',
+      endereco: {
+        street: dados.street || '',
+        neighborhood: dados.neighborhood || '',
+        city: dados.city || '',
+        state: dados.state || '',
+      },
+    };
+  } catch {
+    return { status: 'falhou' };
+  }
+}
+
 /**
- * Consulta de endereço por CEP no ViaCEP — serviço público, sem chave e sem
- * cadastro, que é o que já sustenta o formulário de eventos.
+ * Consulta de endereço por CEP no ViaCEP, com a BrasilAPI de reserva — os dois
+ * públicos, sem chave e sem cadastro. Usada no cadastro de pessoas e no de
+ * eventos.
  *
  * Duas coisas que o uso direto do `fetch` não dá e que importam aqui:
  *
@@ -45,33 +99,18 @@ export function useBuscaCep() {
       setBuscando(true);
 
       try {
-        const resposta = await fetch(
-          `https://viacep.com.br/ws/${digitos}/json/`
-        );
+        let resultado = await noViaCep(digitos);
+        // o ViaCEP não tem todos os CEPs: falta parte dos CEPs gerais de
+        // município (ex.: 59280-000, Macaíba/RN), e aí ele diz que não existe.
+        // A BrasilAPI junta outras bases e é a segunda opinião — também quando
+        // o ViaCEP está fora do ar.
+        if (resultado.status !== 'ok') {
+          const reserva = await naBrasilApi(digitos);
+          if (reserva.status !== 'falhou') resultado = reserva;
+        }
 
         if (daVez !== ultimaBusca.current) return { status: 'ignorado' };
-
-        if (!resposta.ok) return { status: 'falhou' };
-
-        const dados = await resposta.json();
-
-        // o ViaCEP responde 200 com `{ "erro": true }` para CEP inexistente, e
-        // em parte das respostas o valor vem como a string "true"
-        if (dados?.erro) return { status: 'nao-encontrado' };
-
-        return {
-          status: 'ok',
-          endereco: {
-            // logradouro vem vazio nos municípios de CEP único: lá a rua é
-            // digitada à mão, e é por isso que cada campo é tratado separado
-            street: dados.logradouro || '',
-            neighborhood: dados.bairro || '',
-            city: dados.localidade || '',
-            state: dados.uf || '',
-          },
-        };
-      } catch {
-        return { status: 'falhou' };
+        return resultado;
       } finally {
         if (daVez === ultimaBusca.current) setBuscando(false);
       }

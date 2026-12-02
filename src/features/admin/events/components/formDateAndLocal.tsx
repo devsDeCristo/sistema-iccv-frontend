@@ -16,6 +16,7 @@ import { CancelOutlined, Clear, Place } from '@mui/icons-material';
 import GoogleMap from '../../../../components/mapWord';
 import { formatZipCode, removeMask } from '../../../../utils';
 import { EventStatus } from '../types';
+import { useBuscaCep } from '../../../../hooks/useBuscaCep';
 interface FormDateAndLocalProps {
   status?: EventStatus;
 }
@@ -33,41 +34,32 @@ function FormDateAndLocal({ status }: FormDateAndLocalProps) {
   const linkMaps = useWatch({ control, name: 'linkMaps' });
   const startDate = useWatch({ control, name: 'startDate' });
   const endDate = useWatch({ control, name: 'endDate' });
+  const { buscar: buscarCep } = useBuscaCep();
   const fetchAddressByCep = async (cep: string) => {
     if (!cep) {
       clearErrors('zipCode');
       return;
     }
-    try {
-      const cleanCep = cep.replace(/\D/g, '');
+    const resultado = await buscarCep(cep);
 
-      if (cleanCep.length !== 8) return;
-
-      const response = await fetch(
-        `https://viacep.com.br/ws/${cleanCep}/json/`
-      );
-
-      const data = await response.json();
-
-      if (data.erro) {
-        setError('zipCode', {
-          type: 'manual',
-          message: 'CEP não encontrado.',
-        });
-        return;
-      }
-
-      setValue('address', data.logradouro || '');
-      setValue('neighborhood', data.bairro || '');
-      setValue('city', data.localidade || '');
-      setValue('state', data.uf || '');
-    } catch (error) {
+    if (resultado.status === 'nao-encontrado') {
+      setError('zipCode', { type: 'manual', message: 'CEP não encontrado.' });
+      return;
+    }
+    if (resultado.status === 'falhou') {
       setError('zipCode', {
         type: 'manual',
         message: 'Falha ao buscar o CEP.',
       });
-      // Toast('error', 'Erro', 'Falha ao buscar o CEP.');
+      return;
     }
+    if (resultado.status !== 'ok') return;
+
+    clearErrors('zipCode');
+    setValue('address', resultado.endereco.street);
+    setValue('neighborhood', resultado.endereco.neighborhood);
+    setValue('city', resultado.endereco.city);
+    setValue('state', resultado.endereco.state);
   };
   const extractGoogleMapsSrc = (input?: string): string | null | undefined => {
     if (!input) return null;

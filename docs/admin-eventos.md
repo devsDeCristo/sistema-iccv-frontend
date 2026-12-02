@@ -98,6 +98,20 @@ Zod; só avança quem passa no `trigger()` do passo atual. Passos: Categoria do
 evento, Informações gerais, Data e Local, Módulos, Logo e capa, Termos,
 Configurações de inscrição, Produtos, Organização.
 
+**Botão Próximo/Finalizar só liberado quando dá para seguir:** as pendências
+do passo aberto são calculadas a cada mudança com o mesmo schema Zod do
+`trigger()` (`pendenciasDoFormulario`, em
+`src/features/admin/events/pendencias.ts`), mais a igreja obrigatória do passo
+2 para quem precisa escolher. Com pendência, o botão fica desabilitado e um
+aviso acima dele (`AvisoDePendencias`) lista o que falta, com o caminho do
+campo ("Produtos › Produto 1 (Camiseta) › Variantes: Adicione pelo menos uma
+variante"). Antes, o botão ficava ativo e o clique falhava calado quando o erro
+estava num campo fora da vista — o caso do produto sem variante, cujo erro mora
+dentro do card do produto. No último passo valem as pendências de
+Configurações de inscrição e de Produtos, que o Finalizar confere de novo. Não
+se usa o `isValid` do react-hook-form: ele só é calculado depois que o
+formulário muda, e travava o passo opcional vazio.
+
 **A régua dos passos (`StepProgress`, `src/components/step`):** no desktop, uma
 coluna de largura igual por passo, o ícone no centro e a linha ligando um ícone
 ao outro — todas do mesmo tamanho, qualquer que seja o rótulo; o rótulo fica
@@ -141,7 +155,8 @@ botão que leva ao passo, com área de toque maior que a barra.
   embaixo do outro. Data passada só é bloqueada
   quando o status é `ACTIVE` — evento inativo ou de teste é rascunho e pode
   levar uma data que já passou. Endereço é opcional, com busca automática por
-  CEP (ViaCEP) preenchendo logradouro, bairro, cidade e UF. O link do Google
+  CEP (ViaCEP, com a BrasilAPI de reserva — `useBuscaCep`, o mesmo do
+  cadastro de pessoas) preenchendo logradouro, bairro, cidade e UF. O link do Google
   Maps aceita link direto ou código de incorporação (embed), e mostra uma
   prévia do mapa.
 - **Módulos (passo 4):** liga/desliga Quartos, Equipes e Transporte — nascem
@@ -216,9 +231,11 @@ Arquivos: `src/pages/admin/events/register/index.tsx`, `src/features/admin/event
 Mesmos formulários do cadastro, exceto a Categoria do evento (fixa depois de
 criado) e reorganizados em abas (`NavTabs`) em vez de passos sequenciais: dá
 para pular direto para qualquer aba. Ao salvar, todas as abas são validadas de
-uma vez (`Promise.all` de `trigger()` em cada formulário); se alguma falhar, a
-edição é recusada com um toast de erro genérico e o console lista os erros por
-formulário.
+uma vez (`Promise.all` de `trigger()` em cada formulário). O "Salvar
+alterações" segue a mesma regra do cadastro: fica desabilitado enquanto alguma
+aba tiver pendência, e o aviso acima dele lista todas, com o nome da aba na
+frente ("Produtos › Produto 1 › Nome: Campo obrigatório"), porque o erro pode
+estar numa aba que não está aberta.
 
 - **Igreja do evento:** o campo é reaproveitado dentro de Informações gerais,
   mas nem sempre altera nada — o backend ignora o `churchId` vindo de quem não

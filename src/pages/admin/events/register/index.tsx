@@ -50,6 +50,8 @@ import {
   certificadoParaEnvio,
 } from '../../../../features/admin/events/api/certificado';
 import { coresParaSalvar } from '../../../../features/admin/events/eventColors';
+import { AvisoDePendencias } from '../../../../features/admin/events/components/avisoDePendencias';
+import { pendenciasDoFormulario } from '../../../../features/admin/events/pendencias';
 import { textoDoTermo } from '../../../../features/admin/events/terms';
 import {
   FormEquipe,
@@ -312,6 +314,7 @@ function Register() {
   const stepMethods = [
     {
       step: 1,
+      schema: CATEGORY_EVENT_SCHEMA,
       formMethods: methodsCategoryEvent,
       onSubmit: categoryEventSubmit,
       component: SelectCategoryEvent,
@@ -319,6 +322,7 @@ function Register() {
     },
     {
       step: 2,
+      schema: GENERAL_INFO_SCHEMA,
       formMethods: methodsGeneralInfo,
       onSubmit: generalInfoSubmit,
       component: FormGeneralInfo,
@@ -326,6 +330,7 @@ function Register() {
     },
     {
       step: 3,
+      schema: DATE_AND_LOCAL_SCHEMA,
       formMethods: methodsDateAndTime,
       onSubmit: dateAndTimeSubmit,
       component: FormDateAndLocal,
@@ -333,6 +338,7 @@ function Register() {
     },
     {
       step: 4,
+      schema: MODULES_SCHEMA,
       formMethods: methodsModules,
       onSubmit: modulesSubmit,
       component: FormEventModules,
@@ -340,6 +346,7 @@ function Register() {
     },
     {
       step: 5,
+      schema: EVENT_LOGO_SCHEMA,
       formMethods: methodsEventLogo,
       onSubmit: eventLogoSubmit,
       component: FormLogoAndCover,
@@ -350,6 +357,7 @@ function Register() {
     },
     {
       step: 6,
+      schema: TERMS_SCHEMA,
       formMethods: methodsTerms,
       onSubmit: termsSubmit,
       component: FormTerms,
@@ -357,6 +365,7 @@ function Register() {
     },
     {
       step: 7,
+      schema: REGISTRATION_SETTINGS_SCHEMA,
       formMethods: methodsRegistrationSettings,
       onSubmit: registrationSettingsSubmit,
       component: FormRegistrationSettings,
@@ -364,6 +373,7 @@ function Register() {
     },
     {
       step: 8,
+      schema: PRODUCTS_SCHEMA,
       formMethods: methodsProducts,
       onSubmit: productsSubmit,
       component: FormProducts,
@@ -377,6 +387,39 @@ function Register() {
       props: { churchId: igrejaDoEvento },
     },
   ];
+
+  /**
+   * O que falta no passo aberto. O "Finalizar" confere de novo os grupos e os
+   * produtos (ver `equipeSubmit`), então no último passo valem os dois.
+   */
+  const passoAtual = stepMethods[currentStep - 1];
+  const pendencias =
+    currentStep === STEPS.length
+      ? [
+          ...pendenciasDoFormulario(
+            REGISTRATION_SETTINGS_SCHEMA,
+            methodsRegistrationSettings.watch(),
+            'Configurações de inscrição'
+          ),
+          ...pendenciasDoFormulario(
+            PRODUCTS_SCHEMA,
+            methodsProducts.watch(),
+            'Produtos'
+          ),
+        ]
+      : passoAtual.schema
+        ? pendenciasDoFormulario(
+            passoAtual.schema,
+            passoAtual.formMethods.watch()
+          )
+        : [];
+  if (
+    currentStep === 2 &&
+    precisaEscolherIgreja &&
+    !methodsGeneralInfo.watch('churchId')
+  ) {
+    pendencias.push('Igreja: Escolha a igreja do evento');
+  }
 
   return (
     <PageStyle>
@@ -405,6 +448,7 @@ function Register() {
               stepMethods[currentStep - 1].component as any,
               stepMethods[currentStep - 1].props as any
             )}
+            <AvisoDePendencias pendencias={pendencias} />
             <Box
               sx={{
                 display: 'flex',
@@ -424,11 +468,12 @@ function Register() {
                 variant="contained"
                 sx={{ marginTop: 2, width: '120px' }}
                 type="submit"
-                // sem trava pelo `isValid`: o react-hook-form só o calcula para
-                // formulário que já mudou, e o passo opcional sem nada preenchido
-                // (produtos, por exemplo) ficava travado. O clique já valida o
-                // passo e mostra os erros
-                disabled={isCreatingEvent}
+                // trava pelas pendências, calculadas com o schema do passo, e
+                // não pelo `isValid` do react-hook-form, que só é calculado
+                // depois de o formulário mudar (o passo opcional vazio, como o de
+                // produtos, ficava travado). Sem a trava, o clique falhava calado
+                // quando o erro estava num campo fora da vista
+                disabled={isCreatingEvent || pendencias.length > 0}
                 endIcon={
                   isCreatingEvent ? (
                     <CircularProgress size={16} color="inherit" />

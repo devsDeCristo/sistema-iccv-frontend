@@ -100,6 +100,7 @@ Arquivo: `src/pages/admin/users/edit/index.tsx`.
 ### Endereço e busca automática de CEP
 
 - Digitar os 8 dígitos do CEP dispara uma consulta ao ViaCEP; a resposta preenche rua, bairro, cidade e estado.
+- **BrasilAPI de reserva (`useBuscaCep`):** o ViaCEP não tem todos os CEPs — falta parte dos CEPs gerais de município, como o 59280-000 (Macaíba/RN), e para eles responde "não existe". Quando o ViaCEP não acha ou está fora do ar, a consulta vai à BrasilAPI (`/api/cep/v1`), que junta outras bases; só é "CEP não encontrado" quando nenhuma das duas acha. O mesmo hook serve o cadastro de eventos.
 - Cada campo preenchido pela consulta é travado individualmente (cadeado, somente leitura) — não o bloco inteiro, porque em municípios de CEP único o ViaCEP devolve a rua vazia, e travar tudo impediria completá-la à mão.
 - Apagar um dígito do CEP destrava tudo de novo.
 - CEP não encontrado ou serviço fora do ar: destrava os campos e mostra erro, mas não bloqueia o cadastro — o endereço pode ser preenchido manualmente. O link "Endereço errado? Editar manualmente" também destrava tudo.

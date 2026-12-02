@@ -48,6 +48,8 @@ import { FormEventModules } from '../../../../features/admin/events/components/f
 import { textoDoTermo } from '../../../../features/admin/events/terms';
 import { moduloAtivo } from '../../../../features/admin/events/eventModules';
 import { coresParaSalvar } from '../../../../features/admin/events/eventColors';
+import { AvisoDePendencias } from '../../../../features/admin/events/components/avisoDePendencias';
+import { pendenciasDoFormulario } from '../../../../features/admin/events/pendencias';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGetEvents } from '../../../../features/admin/events/api/getEvents';
 import {
@@ -461,6 +463,24 @@ function Edit() {
       props: { churchId: event?.churchId ?? null },
     },
   ];
+  /**
+   * O "Salvar alterações" confere todas as abas de uma vez, então a trava e o
+   * aviso também valem para todas — com o nome da aba, já que o erro pode
+   * estar numa que não está aberta
+   */
+  const pendencias = (
+    [
+      [GENERAL_INFO_SCHEMA, methodsGeneralInfo],
+      [DATE_AND_LOCAL_SCHEMA, methodsDateAndTime],
+      [MODULES_SCHEMA, methodsModules],
+      [EVENT_LOGO_SCHEMA, methodsEventLogo],
+      [TERMS_SCHEMA, methodsTerms],
+      [REGISTRATION_SETTINGS_SCHEMA, methodsRegistrationSettings],
+      [PRODUCTS_SCHEMA, methodsProducts],
+    ] as const
+  ).flatMap(([schema, metodos], i) =>
+    pendenciasDoFormulario(schema, metodos.watch(), PANELS[i].label)
+  );
   function onError(errors: any) {
     const firstError = JSON.stringify(errors);
     console.log(firstError);
@@ -505,6 +525,7 @@ function Edit() {
                 panelsMethods[currentStep - 1].component as any,
                 panelsMethods[currentStep - 1].props as any
               )}
+              <AvisoDePendencias pendencias={pendencias} />
               <Box
                 sx={{
                   display: 'flex',
@@ -522,8 +543,7 @@ function Edit() {
                   variant="contained"
                   sx={{ marginTop: 2, width: '200px' }}
                   type="submit"
-                  disabled={isLoadingEdit}
-                  // disabled={!canProceedToNextStep()}
+                  disabled={isLoadingEdit || pendencias.length > 0}
                   endIcon={<Check />}
                 >
                   Salvar alterações
