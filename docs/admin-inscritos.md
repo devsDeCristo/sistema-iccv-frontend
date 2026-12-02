@@ -117,6 +117,17 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   pessoas já cadastradas no sistema, direto no grupo/regra da aba aberta —
   não cria cadastro novo, só a vincula ao evento. Envia uma inscrição de cada
   vez, em sequência.
+  - **Busca de pessoas:** sem acento e sem diferença de maiúsculas. Vêm
+    primeiro os nomes que começam pelo que foi digitado, depois os que têm um
+    nome do meio ou sobrenome começando por ele (cada palavra digitada vale
+    como começo de uma palavra do nome: "ana sil" acha "Ana Lima Silva"), e
+    por último os que só o contêm; ordem alfabética dentro de cada grupo. Só
+    números busca pelo CPF.
+  - **Homônimos:** cada opção mostra o CPF pela metade (`***.456.789-**`, o
+    mesmo formato da busca de membros), e a chave da opção é o id da pessoa.
+    Com a chave padrão do `Autocomplete` (o nome), dois cadastros com o mesmo
+    nome faziam o React reaproveitar itens errados ao filtrar, e a lista
+    mostrava nomes que não batiam com o digitado, fora de ordem.
 - **Ações por linha** (menu de três pontos):
   - **Ver detalhes do usuário** (só quem administra): abre o cadastro da
     pessoa.
@@ -186,11 +197,11 @@ Arquivos: `src/features/admin/events/components/listUsersWaitList.tsx`, `modalSe
 
 ## Ponto encontrado, fora do escopo desta tarefa
 
-- Em `src/features/admin/events/components/listUsers.tsx` (linhas ~543-548) e
-  em `modalAddUser.tsx` (bloco `<Select ... />` dentro do `Autocomplete`) há
-  trechos de JSX comentados — funcionalidade desligada em silêncio (edição de
-  "trabalho"/cargo pela lista, e um seletor alternativo de participantes).
-  Vale conferir com quem mantém o código se ainda são necessários.
+- Em `src/features/admin/events/components/listUsers.tsx` (linhas ~543-548)
+  há trecho de JSX comentado — funcionalidade desligada em silêncio (edição de
+  "trabalho"/cargo pela lista). Vale conferir com quem mantém o código se ainda
+  é necessário. (O `<Select>` comentado do `modalAddUser.tsx`, um seletor
+  antigo substituído pelo `Autocomplete`, foi removido.)
 
 ## Exportação CSV sem fórmula (30/11/2026)
 

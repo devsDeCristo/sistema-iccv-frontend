@@ -13,7 +13,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { formatCPF, formatCurrency } from '../../../../utils';
+import { formatCPF, formatCurrency, semAcento } from '../../../../utils';
 import {
   DataGrid,
   GridApi,
@@ -389,7 +389,7 @@ function ListPayments({
   const filteredData = (paymentsData: PaymentResponse[]) => {
     let filtered = paymentsData.filter(
       (payment) =>
-        payment.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+        semAcento(payment.fullName).includes(semAcento(search)) ||
         payment.cpf?.includes(search) ||
         payment.email?.toLowerCase().includes(search.toLowerCase()) ||
         // id exato do usuário: é o que a bipagem do QR do crachá joga no campo

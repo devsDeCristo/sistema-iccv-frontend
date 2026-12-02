@@ -32,6 +32,7 @@ import { useDeleteTransport } from '../api/deleteTransport';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
 import { useGridPagination } from '../../../../hooks/useGridPagination';
+import { semAcento } from '../../../../utils';
 
 function ListTransports({
   search,
@@ -82,7 +83,7 @@ function ListTransports({
   const filteredData = (transportsData: Transport[]) =>
     transportsData
       .filter((transport) =>
-        transport.name?.toLowerCase().includes(search.toLowerCase())
+        semAcento(transport.name).includes(semAcento(search))
       )
       .sort((a, b) =>
         (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR', {

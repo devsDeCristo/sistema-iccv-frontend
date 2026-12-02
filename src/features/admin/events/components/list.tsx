@@ -26,8 +26,9 @@ import {
 } from '@mui/x-data-grid';
 import { useNavigate } from 'react-router-dom';
 import { useGetEvents } from '../api/getEvents';
-import { formatDate } from '../../../../utils';
+import { formatDate, semAcento } from '../../../../utils';
 import {
+  ContentCopyOutlined,
   DeleteOutline,
   EditNoteOutlined,
   PublishedWithChangesOutlined,
@@ -57,6 +58,7 @@ import {
 } from '../../../../components/listPageStyles';
 import { EventoParaApagar, ModalDeleteEvent } from './modalDeleteEvent';
 import { ModalStatusEmMassa } from './modalStatusEmMassa';
+import { EventoParaClonar, ModalClonarEvento } from './modalClonarEvento';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 
 type AcaoDoEvento = {
@@ -166,11 +168,12 @@ function List({
   const [statusAberto, setStatusAberto] = useState(false);
   const [eventoParaApagar, setEventoParaApagar] =
     useState<EventoParaApagar | null>(null);
+  const [eventoParaClonar, setEventoParaClonar] =
+    useState<EventoParaClonar | null>(null);
   const { data: eventData, isLoading } = useGetEvents({ painel: true });
   const events = Array.isArray(eventData) ? eventData : [];
   const filteredData = events.filter((event: any) => {
-    const searchLower = search.toLowerCase();
-    const matchesSearch = event.name.toLowerCase().includes(searchLower);
+    const matchesSearch = semAcento(event.name).includes(semAcento(search));
     const matchesStatus =
       !status.length ||
       status.some((opcao) => event.status === STATUS_DO_FILTRO[opcao]);
@@ -347,6 +350,10 @@ function List({
           isSuperAdmin ||
           perfilNaIgreja(params.row.church?.id) === Role.ADMIN ||
           adminDoEvento(params.row.id);
+        // clonar cria evento: só quem administra a igreja dele, como no
+        // cadastro — o admin só deste evento edita, mas não cria
+        const podeClonar =
+          isSuperAdmin || perfilNaIgreja(params.row.church?.id) === Role.ADMIN;
 
         return (
           <AcoesDoEvento
@@ -366,6 +373,20 @@ function List({
                       cor: theme.palette.chips.alert,
                       aoClicar: () =>
                         navigate(`/admin/eventos/${params.row.id}/editar`),
+                    },
+                  ]
+                : []),
+              ...(podeClonar
+                ? [
+                    {
+                      rotulo: 'Clonar',
+                      icone: <ContentCopyOutlined fontSize="small" />,
+                      cor: theme.palette.chips.pending,
+                      aoClicar: () =>
+                        setEventoParaClonar({
+                          id: params.row.id,
+                          name: params.row.name,
+                        }),
                     },
                   ]
                 : []),
@@ -475,6 +496,10 @@ function List({
       <ModalDeleteEvent
         evento={eventoParaApagar}
         onFechar={() => setEventoParaApagar(null)}
+      />
+      <ModalClonarEvento
+        evento={eventoParaClonar}
+        onFechar={() => setEventoParaClonar(null)}
       />
     </Card>
   );

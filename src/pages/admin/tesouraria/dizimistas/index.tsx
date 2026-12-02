@@ -25,7 +25,7 @@ import {
   barraLarguraCheiaNoCelularSx,
   superficieSx,
 } from '../../../../components/listPageStyles';
-import { formatCurrency } from '../../../../utils';
+import { formatCurrency, semAcento } from '../../../../utils';
 import { ABAS_DA_ADMINISTRATIVA } from '../../../../features/admin/tesouraria/constants';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
 import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
@@ -78,7 +78,7 @@ function Dizimistas() {
       (d) =>
         (noAno === 'todos' || (noAno === 'com') === d.totalNoAno > 0) &&
         (!termo ||
-          d.fullName.toLowerCase().includes(termo) ||
+          semAcento(d.fullName).includes(semAcento(termo)) ||
           (digitos.length >= 3 && d.cpf.includes(digitos)))
     );
   }, [data, noAno, busca]);

@@ -25,6 +25,7 @@ import { ModalTeam } from './modalTeam';
 import { useDeleteTeam } from '../api/deleteTeam';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { useGridPagination } from '../../../../hooks/useGridPagination';
+import { semAcento } from '../../../../utils';
 
 function ListTeams({ search }: { search: string }) {
   const { id: eventId = '' } = useParams();
@@ -72,7 +73,7 @@ function ListTeams({ search }: { search: string }) {
   };
   const filteredData = (teamsData: Team[]) =>
     teamsData.filter((team) =>
-      team.name?.toLowerCase().includes(search.toLowerCase())
+      semAcento(team.name).includes(semAcento(search))
     ).sort((a, b) =>
       (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR', {
         sensitivity: 'base',

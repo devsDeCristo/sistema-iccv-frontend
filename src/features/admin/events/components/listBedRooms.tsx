@@ -26,6 +26,7 @@ import { useDeleteBedroom } from '../api/deleteBedroom';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
 import { useGridPagination } from '../../../../hooks/useGridPagination';
+import { semAcento } from '../../../../utils';
 
 function ListBedRooms({
   search,
@@ -73,7 +74,7 @@ function ListBedRooms({
   const filteredData = (bedroomsData: Bedroom[]) =>
     bedroomsData
       .filter((bedroom) =>
-        bedroom.name?.toLowerCase().includes(search.toLowerCase())
+        semAcento(bedroom.name).includes(semAcento(search))
       )
       .sort((a, b) =>
         (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR', {

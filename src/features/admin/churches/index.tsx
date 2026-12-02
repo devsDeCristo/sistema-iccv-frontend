@@ -57,6 +57,7 @@ import {
   CHURCH_STATUS_OPTIONS,
   ChurchStatus,
 } from './constants';
+import { semAcento } from '../../../utils';
 
 const contarEventos = (church: Church) => church._count?.events ?? 0;
 const contarAdmins = (church: Church) => church._count?.users ?? 0;
@@ -393,9 +394,9 @@ export function Churches() {
     );
   };
 
-  const termo = busca.trim().toLowerCase();
+  const termo = semAcento(busca.trim());
   const linhas = (data ?? []).filter(
-    (church) => !termo || church.name.toLowerCase().includes(termo)
+    (church) => !termo || semAcento(church.name).includes(termo)
   );
 
   const styles = {

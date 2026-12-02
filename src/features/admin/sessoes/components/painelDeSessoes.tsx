@@ -53,7 +53,7 @@ import {
 } from '../../../../components/listPageStyles';
 import { StatusCard, StatusCards } from '../../../../components/statusCards';
 import { UserAvatar } from '../../../../components/userAvatar';
-import { tempoRelativo } from '../../../../utils';
+import { tempoRelativo, semAcento } from '../../../../utils';
 import { handleResponseThrowError } from '../../../../utils/service';
 import { LogPerson } from '../../logs/api/getLogs';
 import { Nivel, PainelDeSessoes as Painel, PessoaComSessao, Sessao, useEncerrarSessoes } from '../api';
@@ -105,8 +105,8 @@ const textoDaBusca = (u: PessoaComSessao) =>
     ]),
   ]
     .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+    .map(semAcento)
+    .join(' ');
 
 const nomeDoAparelho = (s: Sessao) =>
   [s.dispositivo.navegador, s.dispositivo.sistema].filter(Boolean).join(' / ') ||
@@ -294,7 +294,7 @@ function PainelDeSessoes({
 
   // as contagens das pílulas seguem a busca: "Online 3" são os 3 que ela achou
   const achados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = semAcento(busca.trim());
     return (data?.usuarios ?? []).filter((u) => !termo || textoDaBusca(u).includes(termo));
   }, [data, busca]);
   const usuarios = useMemo(() => achados.filter(NO_FILTRO[filtro]), [achados, filtro]);

@@ -71,12 +71,20 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
   - **Acessar:** vai para o painel de inscritos do evento.
   - **Editar:** só aparece para quem administra a igreja do evento, administra
     este evento ou é super admin.
+  - **Clonar:** só para quem administra a igreja do evento ou é super admin
+    (o admin só deste evento edita, mas não cria evento). Abre uma janela que
+    pede o nome (vem "<nome> (cópia)") e o período do evento novo; o botão só
+    libera com os dois preenchidos. O evento novo nasce **inativo**, com as
+    configurações do original e sem inscrições, lista de espera, pagamentos nem
+    equipe do evento (admins e tesoureiros — entrar nela manda e-mail),
+    e a tela vai direto para a edição dele, para revisar e ativar. O que é
+    copiado está em `docs/eventos.md` do backend ("Clonar evento").
   - **Página oficial:** a página pública do evento, em nova aba.
   - **Excluir:** só aparece para o perfil de desenvolvimento (`isDev`); por
     último, longe das outras.
 - **Novo evento:** botão "Novo Evento", visível para admin, leva ao cadastro.
 
-Arquivos: `src/pages/admin/events/index.tsx`, `src/features/admin/events/components/list.tsx`, `src/features/admin/events/components/cardsStatus.tsx`, `src/features/admin/events/utils/eventStatus.ts`, `src/features/admin/events/components/modalStatusEmMassa.tsx`, `src/features/admin/events/api/putStatusEmMassa.ts`.
+Arquivos: `src/pages/admin/events/index.tsx`, `src/features/admin/events/components/list.tsx`, `src/features/admin/events/components/cardsStatus.tsx`, `src/features/admin/events/utils/eventStatus.ts`, `src/features/admin/events/components/modalStatusEmMassa.tsx`, `src/features/admin/events/api/putStatusEmMassa.ts`, `src/features/admin/events/components/modalClonarEvento.tsx`, `src/features/admin/events/api/postClonarEvento.ts`.
 
 ## Status do evento
 

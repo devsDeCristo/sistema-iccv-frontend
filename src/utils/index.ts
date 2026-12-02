@@ -191,6 +191,14 @@ export const formatCurrency = (value?: number | null): string =>
     currency: 'BRL',
   }).format(value || 0);
 
+/**
+ * Texto para comparar em buscas: sem acento e em minúsculas ("Félix" →
+ * "felix"). Os dois lados da comparação passam por aqui, para quem digita
+ * "felix" achar "Félix" e vice-versa.
+ */
+export const semAcento = (texto?: string | null): string =>
+  (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export const removeMask = (value: string): string => {
   return value.replace(/\D/g, '');
 };

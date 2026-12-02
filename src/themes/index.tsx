@@ -1,4 +1,5 @@
 import { alpha, createTheme } from '@mui/material/styles';
+import type {} from '@mui/x-data-grid/themeAugmentation';
 
 /**
  * Sombra das superfícies (Paper, Card, tabela). Substitui a borda de 1px: é uma
@@ -187,6 +188,13 @@ export const myTheme = (
             backgroundColor: alpha(colorMode ? '#EBEBEB' : '#111B21', 0.35),
           },
         },
+      },
+      /**
+       * Filtro e busca rápida das tabelas sem acento: "felix" acha "Félix".
+       * Vale para todo DataGrid do sistema, sem precisar repetir em cada um.
+       */
+      MuiDataGrid: {
+        defaultProps: { ignoreDiacritics: true },
       },
       MuiButton: {
         styleOverrides: {

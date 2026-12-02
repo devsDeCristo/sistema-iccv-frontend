@@ -8,7 +8,12 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { formatCPF, formatDate, formatDateTime } from '../../../../utils';
+import {
+  formatCPF,
+  formatDate,
+  formatDateTime,
+  semAcento,
+} from '../../../../utils';
 import {
   DataGrid,
   GridApi,
@@ -296,9 +301,9 @@ function ListUsersWaitList({
   const filteredData = (usersData: User[]) => {
     let filtered = usersData.filter(
       (user) =>
-        user.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+        semAcento(user.fullName).includes(semAcento(search)) ||
         user.cpf?.includes(search) ||
-        user.badgeName?.toLowerCase().includes(search.toLowerCase())
+        semAcento(user.badgeName).includes(semAcento(search))
     );
     filtered = filteredByGroup(filtered);
     return filtered;

@@ -48,6 +48,7 @@ import { ModalPermissaoEmMassa } from '../../../features/admin/users/components/
 import { useRole } from '../../../hooks/useRole';
 import { Role } from '../../../constants/roles';
 import { propsDeSelectDeFiltro } from '../../../components/filtroDeLista';
+import { semAcento } from '../../../utils';
 
 type Confirmacao =
   { tipo: 'remover'; membro: Membro } | { tipo: 'desfazer'; familia: Familia };
@@ -109,8 +110,8 @@ function Membros() {
         (filtroFamilia === 'todos' ||
           (filtroFamilia === 'com') === !!m.family) &&
         (!termo ||
-          m.fullName.toLowerCase().includes(termo) ||
-          m.family?.name.toLowerCase().includes(termo) ||
+          semAcento(m.fullName).includes(semAcento(termo)) ||
+          semAcento(m.family?.name).includes(semAcento(termo)) ||
           (digitos.length >= 3 && m.cpf.includes(digitos)))
     );
   }, [membros, busca, filtroFamilia]);

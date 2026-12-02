@@ -42,6 +42,7 @@ import {
   salvarIgreja,
   TODAS_AS_IGREJAS,
 } from '../utils';
+import { semAcento } from '../../../utils';
 
 /** Como o usuário aparece neste evento, se aparecer. */
 type MinhaSituacao = 'inscrito' | 'espera' | null;
@@ -621,9 +622,9 @@ function FiltroDeIgreja({
   const escolhida = igrejas.find((igreja) => igreja.id === valor);
   const filtrando = !!escolhida;
 
-  const termo = busca.trim().toLowerCase();
+  const termo = semAcento(busca.trim());
   const visiveis = termo
-    ? igrejas.filter((igreja) => igreja.nome.toLowerCase().includes(termo))
+    ? igrejas.filter((igreja) => semAcento(igreja.nome).includes(termo))
     : igrejas;
 
   const fechar = () => {

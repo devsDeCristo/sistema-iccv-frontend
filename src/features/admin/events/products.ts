@@ -1,6 +1,6 @@
 import { PaymentResponse } from '../../../types/user';
 import { EventProduct, PaymentProductItem } from './types';
-import { formatCPF, formatDateTime } from '../../../utils';
+import { formatCPF, formatDateTime, semAcento } from '../../../utils';
 import { ColunaDoRelatorio, LinhaDoRelatorio } from './pdfDoEvento';
 
 /**
@@ -198,18 +198,18 @@ export function filtrarPedidos(
   pedidos: PedidoDeProduto[],
   { search, produtoId, status }: FiltrosDosPedidos
 ): PedidoDeProduto[] {
-  const busca = search.trim().toLowerCase();
+  const busca = semAcento(search.trim());
 
   return pedidos.filter((pedido) => {
     const combinaBusca =
       !busca ||
-      pedido.fullName?.toLowerCase().includes(busca) ||
+      semAcento(pedido.fullName).includes(busca) ||
       pedido.cpf?.includes(search.trim()) ||
       pedido.email?.toLowerCase().includes(busca) ||
       pedido.itens.some(
         (item) =>
-          item.produto.toLowerCase().includes(busca) ||
-          item.opcao.toLowerCase().includes(busca)
+          semAcento(item.produto).includes(busca) ||
+          semAcento(item.opcao).includes(busca)
       );
 
     // a compra entra inteira quando tem o produto filtrado: o pagamento é um

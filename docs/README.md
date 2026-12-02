@@ -59,6 +59,7 @@ também vale lá.
 - **Abrir aba no iPhone:** o Safari do iPhone só deixa `window.open` (e `navigator.clipboard`) rodar dentro do clique, antes de qualquer `await`. Depois de uma chamada à API, a aba é bloqueada em silêncio: no computador funciona e no iPhone não abre nada. Link que vem da API: reserve a aba no clique e navegue nela quando a resposta chegar, ou use `irParaOCheckout` (em `src/features/events/components/escolhaDaForma.tsx`), que cai para a própria aba quando não há aba reservada e o navegador bloqueia. Ver [pagamento-pix.md](pagamento-pix.md).
 - **`beforeunload` não dispara no iPhone:** fechar ou recarregar a aba no Safari do iPhone não mostra aviso de saída. Proteção que importa tem que valer também na navegação interna, pelo router.
 - **Data do evento na inscrição:** a rota `/users/:id/payments` (`paymentsWithRoles`) não traz a data do evento. Quem precisa dela cruza com o catálogo (`useGetEvents({})`, mesma consulta em cache) pelo `eventId`.
+- **Busca por nome ignora acento:** filtro feito no navegador compara os dois lados com `semAcento` (em `src/utils/index.ts`): "felix" acha "Félix" e o contrário. Tabelas (DataGrid) já fazem isso sozinhas, pelo `ignoreDiacritics` ligado no tema (`src/themes/index.tsx`), no painel "Filtros" e na busca rápida. CPF e e-mail seguem como estão. Busca feita no servidor não entra aqui.
 
 ## Manter atualizado
 

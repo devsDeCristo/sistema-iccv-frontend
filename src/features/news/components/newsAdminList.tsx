@@ -23,6 +23,7 @@ import { useResendNews } from '../api/resendNews';
 import { useWhatsappConectado } from '../../settings/whatsapp/useWhatsappConectado';
 import { News } from '../types';
 import { dataDaNoticia, destinosDaNoticia } from '../utils';
+import { semAcento } from '../../../utils';
 
 function NewsAdminList({
   search,
@@ -326,12 +327,12 @@ function NewsAdminList({
     },
   ];
 
-  const busca = search.trim().toLowerCase();
+  const busca = semAcento(search.trim());
   const linhas = (Array.isArray(data) ? data : []).filter(
     (news) =>
       !busca ||
-      news.title.toLowerCase().includes(busca) ||
-      (news.summary || '').toLowerCase().includes(busca)
+      semAcento(news.title).includes(busca) ||
+      semAcento(news.summary).includes(busca)
   );
 
   return (

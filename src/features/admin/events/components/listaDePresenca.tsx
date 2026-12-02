@@ -47,6 +47,7 @@ import {
   useGetPresenca,
 } from '../api/certificado';
 import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
+import { semAcento } from '../../../../utils';
 
 /** Os três pontinhos da linha, como na lista de eventos */
 function AcoesDaLinha({
@@ -204,12 +205,12 @@ export function ListaDePresenca({ eventId }: { eventId: string }) {
   /** o `userId` que está gerando, ou "marcados" */
   const [gerando, setGerando] = useState<string | null>(null);
 
-  const termo = busca.trim().toLowerCase();
+  const termo = semAcento(busca.trim());
   const visiveis = linhas.filter(
     (l) =>
       (!termo ||
-        l.nome.toLowerCase().includes(termo) ||
-        !!l.nomeNoCracha?.toLowerCase().includes(termo)) &&
+        semAcento(l.nome).includes(termo) ||
+        semAcento(l.nomeNoCracha).includes(termo)) &&
       (!presenca || (presenca === 'presentes') === !!l.chegada)
   );
 

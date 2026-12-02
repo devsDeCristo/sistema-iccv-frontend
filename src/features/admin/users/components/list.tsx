@@ -33,6 +33,7 @@ import {
   formatDate,
   formatDateTime,
   formatPhoneNumber,
+  semAcento,
 } from '../../../../utils';
 // import { useNavigate } from 'react-router-dom';
 import {
@@ -503,8 +504,8 @@ function List({ search }: { search: string }) {
   const filteredData = (usersData: User[]) =>
     usersData.filter(
       (user) =>
-        user.fullName?.toLowerCase().includes(search.toLowerCase()) ||
-        user.badgeName?.toLowerCase().includes(search.toLowerCase()) ||
+        semAcento(user.fullName).includes(semAcento(search)) ||
+        semAcento(user.badgeName).includes(semAcento(search)) ||
         user.cpf?.includes(search)
     );
 

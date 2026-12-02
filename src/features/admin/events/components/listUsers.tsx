@@ -17,6 +17,7 @@ import {
   formatCPF,
   formatDate,
   formatDateTime,
+  semAcento,
 } from '../../../../utils';
 import {
   DataGrid,
@@ -566,9 +567,9 @@ function ListUsers({
   const filteredData = (usersData: User[]) => {
     let filtered = usersData.filter(
       (user) =>
-        user.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+        semAcento(user.fullName).includes(semAcento(search)) ||
         user.cpf?.includes(search) ||
-        user.badgeName?.toLowerCase().includes(search.toLowerCase()) ||
+        semAcento(user.badgeName).includes(semAcento(search)) ||
         // id exato: é o que a bipagem do QR do crachá joga no campo de busca
         user.id?.toLowerCase() === search.toLowerCase()
     );
