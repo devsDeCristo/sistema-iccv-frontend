@@ -1260,6 +1260,7 @@ function Details() {
         handleClose={() => setOpenModalAddUser(false)}
         eventId={id || ''}
         usersAdded={users || []}
+        churchId={event?.churchId}
       />
 
       <ModalTeam

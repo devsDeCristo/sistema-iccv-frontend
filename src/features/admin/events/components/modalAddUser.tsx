@@ -13,56 +13,13 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
 import { GET_EVENT_USERS } from '../constants';
-import { useGetUsers } from '../../users/api/getUsers';
 import { User } from '../../../../types/user';
 import { usePostRegisterUserInEvent } from '../api/postRegisterUserInEvent';
 import Swal from 'sweetalert2';
 import { comSelo } from '../../../../components/temaDosAlertas/comSelo';
-import { useState } from 'react';
-import { semAcento } from '../../../../utils';
-
-interface Opcao {
-  value: string;
-  label: string;
-  cpf: string;
-}
-
-/** Mesmo formato da busca de membros no servidor (`cpfMascarado`) */
-const cpfPelaMetade = (cpf = '') =>
-  cpf.length === 11 ? `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : '';
-
-/**
- * Quem começa pelo que foi digitado vem primeiro, depois quem tem um nome do
- * meio ou sobrenome começando por ele, e por último quem só o contém; em
- * ordem alfabética dentro de cada grupo. Só números busca pelo CPF.
- */
-function filtrarPessoas(opcoes: Opcao[], digitado: string): Opcao[] {
-  const termo = semAcento(digitado.trim());
-  const alfabetica = (a: Opcao, b: Opcao) =>
-    a.label.localeCompare(b.label, 'pt-BR');
-  if (!termo) return [...opcoes].sort(alfabetica);
-
-  const digitos = termo.replace(/\D/g, '');
-  if (/^[\d.\-\s]+$/.test(termo)) {
-    return opcoes.filter((o) => o.cpf.includes(digitos)).sort(alfabetica);
-  }
-
-  const pedacos = termo.split(/\s+/);
-  const posicao = (o: Opcao) => {
-    const nome = semAcento(o.label);
-    if (nome.startsWith(termo)) return 0;
-    const palavras = nome.split(/\s+/);
-    if (pedacos.every((p) => palavras.some((w) => w.startsWith(p)))) return 1;
-    if (nome.includes(termo)) return 2;
-    return -1;
-  };
-  return opcoes
-    .map((o) => ({ o, p: posicao(o) }))
-    .filter(({ p }) => p >= 0)
-    .sort((a, b) => a.p - b.p || alfabetica(a.o, b.o))
-    .map(({ o }) => o);
-}
-
+import { useEffect, useState } from 'react';
+import { buscaValida, useBuscarPessoas } from '../../membros/api';
+import { PessoaEncontrada } from '../../membros/types';
 
 interface ModalAddUserProps {
   open: boolean;
@@ -71,7 +28,16 @@ interface ModalAddUserProps {
   usersAdded: User[];
   roleRegistrationId?: string;
   roleName?: string;
+  /** a igreja do evento: a busca de pessoas é a de Membros, por igreja */
+  churchId?: string | null;
 }
+
+/**
+ * Inscreve pessoas pelo painel. A busca é a mesma de Membros, no servidor:
+ * CPF completo ou nome e sobrenome, até 20 por vez e CPF pela metade. Nada é
+ * listado antes — carregar o cadastro inteiro deixaria qualquer admin
+ * folheando todo mundo, com CPF completo.
+ */
 
 function ModalAddUserOnEvent({
   open,
@@ -80,8 +46,8 @@ function ModalAddUserOnEvent({
   usersAdded = [],
   roleRegistrationId,
   roleName,
+  churchId = null,
 }: ModalAddUserProps) {
- 
   const [loading, setLoading] = useState(false);
   const style = {
     position: 'absolute' as 'absolute',
@@ -96,12 +62,28 @@ function ModalAddUserOnEvent({
   };
   const { control, reset, handleSubmit } = useForm();
 
-  const { data: users } = useGetUsers(
-    {},
-    {
-      enabled: !!open,
-    }
+  const [busca, setBusca] = useState('');
+  const [enviada, setEnviada] = useState('');
+
+  // a busca vai ao servidor: espera a pessoa parar de digitar
+  useEffect(() => {
+    const id = setTimeout(() => setEnviada(busca), 300);
+    return () => clearTimeout(id);
+  }, [busca]);
+
+  useEffect(() => {
+    if (open) return;
+    setBusca('');
+    setEnviada('');
+  }, [open]);
+
+  const { data: encontradas = [], isFetching } = useBuscarPessoas(
+    open ? churchId : null,
+    enviada
   );
+  const opcoes = buscaValida(enviada) ? encontradas : [];
+  const jaInscrito = (p: PessoaEncontrada) =>
+    usersAdded.some((u) => u.id === p.id);
 
   const { mutate: mutateRegisterUserInEvent } =
     usePostRegisterUserInEvent({
@@ -127,18 +109,8 @@ function ModalAddUserOnEvent({
       },
     });
 
-  const options: Opcao[] = Array.isArray(users)
-    ? users
-        .filter((user) => !usersAdded.some((u) => u.id === user.id))
-        .map((user) => ({
-          value: user.id,
-          label: user.fullName,
-          cpf: user.cpf ?? '',
-        }))
-    : [];
-
   const onSubimitAddUserOnEvent = async (data: any) => {
-    const users = data.user || [];
+    const users: PessoaEncontrada[] = data.user || [];
     setLoading(true);
 
 
@@ -147,7 +119,7 @@ function ModalAddUserOnEvent({
         mutateRegisterUserInEvent(
           {
             eventId,
-            userId: user.value,
+            userId: user.id,
             data: {
               roleId: roleRegistrationId ? [roleRegistrationId] : [],
             },
@@ -205,40 +177,52 @@ function ModalAddUserOnEvent({
                     <Autocomplete
                       multiple
                       size="small"
-                      options={options}
-                      isOptionEqualToValue={(option, value) =>
-                        option.value === value.value
+                      options={opcoes}
+                      value={value || []}
+                      inputValue={busca}
+                      onInputChange={(_, valor, motivo) =>
+                        motivo !== 'reset' && setBusca(valor)
                       }
-                      getOptionLabel={(option) => option.label}
-                      // a chave padrão é o nome, e há homônimos: com chave
-                      // repetida o React reaproveitava itens errados ao filtrar
-                      getOptionKey={(option) => option.value}
-                      filterOptions={(opcoes, { inputValue }) =>
-                        filtrarPessoas(opcoes, inputValue)
+                      onChange={(_, escolhidas) => {
+                        onChange(escolhidas);
+                        setBusca('');
+                      }}
+                      // o filtro é o do servidor
+                      filterOptions={(x) => x}
+                      loading={isFetching}
+                      isOptionEqualToValue={(o, v) => o.id === v.id}
+                      getOptionLabel={(o) => o.fullName}
+                      // há homônimos: a chave é o id, não o nome
+                      getOptionKey={(o) => o.id}
+                      getOptionDisabled={jaInscrito}
+                      noOptionsText={
+                        buscaValida(busca)
+                          ? 'Ninguém encontrado'
+                          : 'Digite o CPF completo ou nome e sobrenome'
                       }
-                      renderOption={(props, option) => (
-                        <li {...props} key={option.value}>
+                      loadingText="Buscando…"
+                      renderOption={(props, o) => (
+                        <li {...props} key={o.id}>
                           <Box>
                             <Typography variant="body2">
-                              {option.label}
+                              {o.fullName}
                             </Typography>
-                            {option.cpf && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                CPF {cpfPelaMetade(option.cpf)}
-                              </Typography>
-                            )}
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              CPF {o.cpf}
+                              {jaInscrito(o) ? ' · já inscrito' : ''}
+                            </Typography>
                           </Box>
                         </li>
                       )}
-                      onChange={(_, newValue) => {
-                        onChange(newValue); // agora é um array
-                      }}
-                      value={value || []}
                       renderInput={(params) => (
-                        <TextField {...params} placeholder="Participantes" />
+                        <TextField
+                          {...params}
+                          placeholder="CPF ou nome e sobrenome"
+                          helperText="CPF completo ou nome e sobrenome"
+                        />
                       )}
                     />
                   )}

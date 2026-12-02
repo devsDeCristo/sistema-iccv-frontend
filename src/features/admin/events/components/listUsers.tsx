@@ -655,6 +655,7 @@ function ListUsers({
           usersAdded={filteredByGroup(usersData)}
           roleRegistrationId={groupsRulesIds[panel]}
           roleName={panel}
+          churchId={event?.churchId}
         />
         <ModalGuardianApproval
           open={!!guardianReviewUser}

@@ -117,17 +117,18 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   pessoas já cadastradas no sistema, direto no grupo/regra da aba aberta —
   não cria cadastro novo, só a vincula ao evento. Envia uma inscrição de cada
   vez, em sequência.
-  - **Busca de pessoas:** sem acento e sem diferença de maiúsculas. Vêm
-    primeiro os nomes que começam pelo que foi digitado, depois os que têm um
-    nome do meio ou sobrenome começando por ele (cada palavra digitada vale
-    como começo de uma palavra do nome: "ana sil" acha "Ana Lima Silva"), e
-    por último os que só o contêm; ordem alfabética dentro de cada grupo. Só
-    números busca pelo CPF.
-  - **Homônimos:** cada opção mostra o CPF pela metade (`***.456.789-**`, o
-    mesmo formato da busca de membros), e a chave da opção é o id da pessoa.
-    Com a chave padrão do `Autocomplete` (o nome), dois cadastros com o mesmo
-    nome faziam o React reaproveitar itens errados ao filtrar, e a lista
-    mostrava nomes que não batiam com o digitado, fora de ordem.
+  - **Busca de pessoas — a mesma de Membros** (`GET
+    /churches/:churchId/membros/busca`, com a igreja do evento): nada é
+    listado ao abrir; a busca vai ao servidor com o **CPF completo** ou **nome
+    e sobrenome** (dois nomes de 2+ letras, sem acento: "livia ribeiro" acha
+    "Lívia Ribeiro Machado"), volta no máximo 20, com o **CPF pela metade**
+    (`***.456.789-**`). Antes, o modal baixava todos os usuários que o admin
+    alcançava, com CPF completo, e filtrava no navegador — qualquer admin
+    folheava o cadastro inteiro. Quem já está inscrito aparece desabilitado
+    ("já inscrito"). O admin só do evento também usa a busca (a rota aceita
+    admin de evento da igreja).
+  - **Homônimos:** a chave da opção é o id da pessoa, não o nome — com nomes
+    repetidos o React reaproveitava itens errados.
 - **Ações por linha** (menu de três pontos):
   - **Ver detalhes do usuário** (só quem administra): abre o cadastro da
     pessoa.
@@ -202,6 +203,9 @@ Arquivos: `src/features/admin/events/components/listUsersWaitList.tsx`, `modalSe
   "trabalho"/cargo pela lista). Vale conferir com quem mantém o código se ainda
   é necessário. (O `<Select>` comentado do `modalAddUser.tsx`, um seletor
   antigo substituído pelo `Autocomplete`, foi removido.)
+- O modal **Nova Inscrição** da página de detalhes (`pages/admin/events/details`)
+  e o da lista de inscritos são o mesmo componente: os dois passaram para a
+  busca de Membros.
 
 ## Exportação CSV sem fórmula (30/11/2026)
 
