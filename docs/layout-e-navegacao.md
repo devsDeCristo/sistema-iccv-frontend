@@ -348,10 +348,10 @@ igreja" para super admin ou dev.
   uma que não tem o módulo da tela, o `RequireRole` (com `modulo`) mostra o
   aviso `ForaDoPlano` — "<igreja> não tem o módulo <X>", com o seletor no
   topo para trocar e o botão "Ver planos" (Meus planos) ou, para dev e super
-  admin, "Mudar o plano" (Igrejas). **Não vale para dev e super admin**, que
-  são soberanos: o plano não os barra, como na API (o `ModuloGuard` e os
-  services liberam os dois). De 13/10 a 30/11/2026 o aviso valia para eles
-  também. Até 13/10/2026 Eventos e Notícias tinham "Todas as igrejas", e o
+  admin, "Mudar o plano" (Igrejas). **Vale para dev e super admin também**:
+  a tela aberta daria a falsa ideia de que a igreja tem o módulo. É só o
+  aviso da tela; na API o `ModuloGuard` e os services continuam liberando os
+  dois. De 30/11 a 06/12/2026 o aviso não valia para eles. Até 13/10/2026 Eventos e Notícias tinham "Todas as igrejas", e o
   seletor das outras telas só oferecia as igrejas com o módulo.
 - **Componente `SeletorDeIgreja`** (`src/components/seletorDeIgreja`): só da
   home. Por dentro é o mesmo `ChurchScopeBar`, com a opção **DEV** (`'all'`,
