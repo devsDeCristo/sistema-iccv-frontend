@@ -34,6 +34,13 @@ com o desconto) aparece nos dois postos.
   fecha** (`onSalvo`): a aba salva some, o próximo abre e um aviso diz
   quantos faltam. Antes fechava depois do primeiro, e parecia que todos
   tinham recebido baixa. Só fecha quando não sobra nada.
+- **A cobrança não aparece?** Se o "Dar baixa" não acha a cobrança na lista
+  já carregada (ela nasceu depois, como a diferença de uma troca de grupo),
+  busca a lista de novo antes de desistir; só então avisa para conferir na
+  aba Pagamentos.
+- **Cartão recusado no gateway** também aceita baixa: a cobrança do gateway
+  sem dinheiro (aguardando ou recusada) não fica mais travada no modal (ver
+  `admin-pagamentos.md`).
 - **A baixa é a liberação:** não há botão nem status de "liberado". Quem não
   deve nada (pagou online, ou já teve a baixa) mostra "Quitado", em verde com
   check, e vai direto para a recepção.
@@ -85,6 +92,11 @@ Fluxo de três passos, feito para dois monitores: o do operador e um segundo
   chamar de novo fica bloqueado enquanto há alguém em atendimento.
 - **"Devolver à fila"** desfaz só o passo do posto de foto (`QUEUED`), sem
   mexer na entrega do crachá.
+- **Mudou de etapa em outro posto:** se a pessoa em atendimento sai da fila
+  e do atendimento por fora (a recepção reverteu o crachá, outro operador
+  concluiu ou devolveu), o posto solta o atendimento e avisa. Antes ela
+  continuava na tela, com "Concluir" e "Devolver" recusados e "Chamar
+  próximo" bloqueado, até recarregar a página.
 - **Espera longa:** quem está na fila há 15 minutos ou mais ganha destaque
   visual (contagem em minutos desde a entrega do crachá).
 - **Tela do participante:** some do ar se o operador sair da aba/tela de

@@ -238,3 +238,7 @@ No modal de pagamento, com método **Dinheiro** e status Pago, o campo de recibo
 
 `ModalPayment` aceita `onSalvo(pagamentoId)`: com ele, salvar não fecha o modal, e quem abriu decide o que vem depois. O financeiro do check-in usa para seguir no próximo pagamento em aberto da pessoa (`docs/checkin.md`); na tesouraria, salvar continua fechando.
 
+## Cobrança do gateway sem dinheiro aceita baixa (08/12/2026)
+
+O modal trava a edição do que veio do gateway (`receivedFrom` `SYSTEM`), para não criar uma verdade paralela à dele. A trava agora vale só enquanto há dinheiro na história: cobrança do gateway **aguardando** ou **recusada** (cartão recusado, Pix expirado) aceita baixa manual. Sem isso, quem teve o cartão recusado e chegou para pagar em mãos no financeiro do check-in nunca recebia o crachá. A baixa desativa os checkouts ativos da cobrança (`updatePaymentStatus`).
+

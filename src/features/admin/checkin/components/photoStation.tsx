@@ -265,6 +265,27 @@ function PhotoStation({
     fecharWebcam();
   };
 
+  /**
+   * A pessoa em atendimento pode mudar de etapa em outro posto: a recepção
+   * reverte o crachá, outro operador conclui ou devolve à fila. Aqui ela
+   * continuaria na tela, com "Concluir" e "Devolver à fila" recusados pelo
+   * servidor e "Chamar próximo" bloqueado — o posto travado até recarregar a
+   * página. Saiu da fila e do atendimento, o posto solta e avisa.
+   */
+  useEffect(() => {
+    if (!emAtendimento || !fila || salvando) return;
+    const naFila = [...fila.waiting, ...fila.inProgress].some(
+      (p) => p.userId === emAtendimento.userId
+    );
+    if (naFila) return;
+    toast.info(
+      `${emAtendimento.fullName} mudou de etapa em outro posto e saiu deste atendimento.`
+    );
+    limparAtendimento();
+    // limparAtendimento só troca estado: entrar nas dependências refaria o efeito a cada render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fila, emAtendimento, salvando]);
+
   const iniciarAtendimento = (participante: CheckinParticipant) => {
     setEmAtendimento(participante);
     setObservacoes(participante.notes || '');

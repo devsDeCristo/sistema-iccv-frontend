@@ -105,27 +105,39 @@ function ReceptionStation({ eventId, posto, grupo }: ReceptionStationProps) {
    * A baixa é a do painel de pagamentos, no mesmo modal, sem sair do
    * check-in.
    */
-  const { data: pagamentosDoEvento } = useGetPayments(
-    { eventId },
-    { enabled: !!eventId && noFinanceiro }
-  );
+  const { data: pagamentosDoEvento, refetch: buscarPagamentos } =
+    useGetPayments({ eventId }, { enabled: !!eventId && noFinanceiro });
   /** As cobranças em aberto de quem está no balcão, uma aba para cada */
   const [aReceber, setAReceber] = useState<PaymentResponse[]>([]);
   const [pagamentoAberto, setPagamentoAberto] =
     useState<PaymentResponse | null>(null);
 
-  const darBaixa = (participante: CheckinParticipant) => {
-    const abertos = (pagamentosDoEvento || []).filter(
-      (pagamento) =>
-        pagamento.userId === participante.userId &&
-        EM_ABERTO.includes(pagamento.status)
-    );
+  const darBaixa = async (participante: CheckinParticipant) => {
+    const emAbertoDe = (pagamentos?: PaymentResponse[]) =>
+      (pagamentos || []).filter(
+        (pagamento) =>
+          pagamento.userId === participante.userId &&
+          EM_ABERTO.includes(pagamento.status)
+      );
+    let abertos = emAbertoDe(pagamentosDoEvento);
+    // a cobrança pode ter nascido depois que a lista carregou (diferença de
+    // troca de grupo, compra nova): busca de novo antes de desistir
+    if (!abertos.length) abertos = emAbertoDe((await buscarPagamentos()).data);
     if (!abertos.length) {
-      toast.info('As cobranças ainda estão carregando. Tente de novo.');
+      toast.error(
+        'Não encontrei as cobranças em aberto. Confira na aba Pagamentos do evento.'
+      );
       return;
     }
     setAReceber(abertos);
     setPagamentoAberto(abertos[0]);
+  };
+
+  const fecharPagamento = () => {
+    setPagamentoAberto(null);
+    setAReceber([]);
+    // o valor em aberto da linha vem da lista do check-in
+    queryClient.invalidateQueries(GET_CHECKIN_SEARCH);
   };
 
   /**
@@ -148,12 +160,6 @@ function ReceptionStation({ eventId, posto, grupo }: ReceptionStationProps) {
     );
   };
 
-  const fecharPagamento = () => {
-    setPagamentoAberto(null);
-    setAReceber([]);
-    // o valor em aberto da linha vem da lista do check-in
-    queryClient.invalidateQueries(GET_CHECKIN_SEARCH);
-  };
 
   // a lista vem inteira de uma vez e o filtro roda no cliente — sem ida ao
   // servidor a cada tecla, o resultado aparece instantâneo no balcão
