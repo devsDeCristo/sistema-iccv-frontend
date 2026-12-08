@@ -55,10 +55,35 @@ Arquivo: `src/components/appBar/index.tsx`.
 
 Só com símbolos cristãos — nada de Papai Noel, rena ou gorro — e com as cores tradicionais de Natal (vermelho, verde, dourado), não as do tema. Aparece do **1º de dezembro ao Dia de Reis (6/1)**, pela data do navegador; fora disso os componentes não desenham nada, sem precisar mexer em código nem em configuração.
 
-- **Pisca-pisca** (`FioDePisca`): no alto da barra do topo, de ponta a ponta. Um fio duplo e trançado (dois cabos pretos que se afastam no meio do vão e se juntam nos apoios), caindo em vãos de 52px, e lâmpadas âmbar pequenas (três tons bem próximos, para o fio não parecer carimbado). Cada lâmpada é uma C9 desenhada em SVG: argolinha prateada, soquete preto com anel na cor da luz e vidro em gota com miolo claro (o filamento), borda escura e reflexo. Ela se prende num ponto diferente do vão e acompanha a inclinação do fio, com a gravidade puxando para baixo. São dois circuitos que se alternam; apagada, a lâmpada escurece mas continua visível. Os degradês do vidro ficam num `<defs>` único (`natal-vidro-*`). O fio vem antes do `Toolbar` no DOM, então logo e botões ficam sempre por cima das lâmpadas.
-- **Estrela de Belém** (`EstrelaDeBelem`): dourada, cintilando sobre a logo. O tooltip traz a frase do tempo litúrgico: Advento até 24/12 (Mc 1,3), Natal de 25 a 30/12 (Lc 2,11), Ano Novo em 31/12 e 1/1 (Nm 6,24), Epifania até 6/1 (Mt 2,2).
-- **Neve e estrela-guia** (`NeveDeNatal`, no `Layout`): flocos de neve desenhados em SVG (seis braços com galhos, contorno azulado para aparecer também no tema claro), girando enquanto caem por cima da tela inteira e, a cada 30 s, a estrela dos Magos cruzando o alto da tela. A camada fica acima da régua lateral (z-index 1250) e abaixo dos modais (1300), e não pega clique (`pointer-events: none`).
+- **Pisca-pisca** (`FioDePisca`): no alto da barra do topo, de ponta a ponta. Um fio duplo e trançado (dois cabos pretos que se afastam no meio do vão e se juntam nos apoios) e lâmpadas âmbar pequenas (três tons bem próximos). Cada lâmpada é uma C9 desenhada em SVG: argolinha prateada, soquete preto com anel na cor da luz e vidro em gota com miolo claro (o filamento), borda escura e reflexo.
+  - **Disposição sorteada:** cada vão e sua lâmpada são sorteados uma vez (`PISCAS`, semente fixa, então a barra sai igual em todo carregamento): largura (44–62px) e caimento do vão, ponto onde a lâmpada se prende, inclinação e tom. A lâmpada acompanha a inclinação do fio, com a gravidade puxando para baixo.
+  - **Piscar com programa**, como o controlador de um pisca de verdade (`PROGRAMA_DO_PISCA`): dois circuitos de lâmpadas intercaladas repetem uma sequência de 20s — pisca alternado seco trocando a cada meio segundo (0–6s), os dois acendendo e apagando juntos devagar (6–11s), ondas com um subindo enquanto o outro desce (11–16s) e aceso fixo com duas piscadinhas no fim (16–20s). Cada ponto do programa é `[segundo, circuito A, circuito B]`; ponto colado no anterior é troca seca, ponto afastado é fade. As pontas "acesa" e "apagada" usam as mesmas funções de `filter`, senão o navegador não interpola e o fade vira salto. Apagada, a lâmpada escurece mas continua visível.
+  - Os degradês do vidro ficam num `<defs>` único (`natal-vidro-*`). O fio vem antes do `Toolbar` no DOM, então logo e botões ficam sempre por cima das lâmpadas.
+- **Festão verde** (`FestaoDeNatal`): preso no alto da barra do topo, caindo em ondas de 104px (dois vãos do pisca), por trás do pisca-pisca e dos botões. É desenhado agulha por agulha em SVG: um miolo verde-escuro na forma da onda e, por cima, quatro camadas de risquinhos soltos (`AGULHAS_DO_FESTAO`), do verde-escuro comprido, que dá volume, às pontas claras e curtas, que dão brilho. Cada agulha nasce perto do miolo e sai para qualquer lado. O sorteio usa semente fixa, então o festão sai igual em toda tela; é calculado uma vez (2700px de largura, o resto o overflow corta) e não anima. Uma sombra leve embaixo o descola da barra. **Laços vermelhos** (`LacosDeNatal`) pequenos (~17px) ficam nos pontos de apoio do festão, pulando uma onda (um a cada 208px). Cada laço é montado com três peças desenhadas uma vez em `<defs>` e espelhadas para a direita: alça (a fita dobrada, com o oco escuro e o brilho do cetim no alto), fita (torcida no meio, ponta cortada em V) e nó (com as dobras do aperto). A cor vem de quem usa a peça, então o corpo delas não tem `fill`; só sombras e brilhos têm cor própria. Para parecerem amarrados à mão, os laços são sorteados uma vez (`LACOS`, semente fixa): posição levemente fora do apoio, inclinação de até 14°, tamanho de 85% a 112%, comprimento de cada fita e um de três tons de vermelho (`TONS_DO_LACO`). São uma camada à parte, desenhada depois do pisca-pisca, para o laço ficar por cima dos fios (ordem na barra: festão, pisca, laços, `Toolbar`). Ficam cerca de 9,5px abaixo do apoio, senão a borda de cima da barra cortaria as alças.
+- **Estrela de Belém** (`EstrelaDeBelem`): dourada, cintilando no fim de "Eventos" na marca da barra, pequena e um pouco acima da linha, como um sobrescrito. O tooltip traz a frase do tempo litúrgico: Advento até 24/12 (Mc 1,3), Natal de 25 a 30/12 (Lc 2,11), Ano Novo em 31/12 e 1/1 (Nm 6,24), Epifania até 6/1 (Mt 2,2).
+- **Neve e estrela-guia** (`NeveDeNatal`, no `Layout`): flocos de neve desenhados em SVG (seis braços com galhos, contorno azulado para aparecer também no tema claro), girando enquanto caem por cima da tela inteira — 36 flocos em telas a partir de 900px; abaixo disso (celular, tablet em pé) eles lotavam a tela, então a conta vira cerca de um floco a cada 55px de largura (7 num celular de 375px, mínimo 6) e, a cada 30 s, a estrela dos Magos cruzando o alto da tela. A camada fica acima da régua lateral (z-index 1250) e abaixo dos modais (1300), e não pega clique (`pointer-events: none`).
 - Quem pede menos movimento no sistema (`prefers-reduced-motion`) não vê a neve nem a estrela-guia, e as luzes e a estrela da logo ficam paradas.
+
+### Desempenho da decoração
+
+A decoração anima o tempo todo, então ela tem que ser barata em celular fraco. Regras que valem para qualquer mudança nela:
+
+- **Animar só `opacity` e `transform`.** O navegador anima essas duas sem redesenhar a página. Animar `filter` (brilho, `drop-shadow`) redesenha tudo a cada quadro: a primeira versão do pisca fazia isso e derrubava a barra para 42 quadros por segundo até no computador.
+- **Lâmpada em duas camadas:** o vidro apagado (com `filter` fixo) fica sempre por baixo; por cima, a camada acesa (vidro claro + halo feito com degradê, não com sombra) só muda de opacidade. A estrela da marca segue a mesma regra: brilho fixo, só escala e opacidade animam.
+- **Festão como imagem:** as ~20 mil agulhas viram um SVG montado uma vez por sessão e mostrado num `<img>` (URL de `Blob`, não liberada de propósito enquanto a aba estiver aberta). Como SVG solto na página eram ~430 KB de desenho no DOM, redesenhados junto com a barra.
+- **Só as lâmpadas que cabem:** o fio usa os vãos sorteados até cobrir a largura do monitor (`screen.width`), não os 80 sempre — num full HD são 38.
+
+Medido no Chrome do computador, com uma página de teste com a barra e a neve:
+
+| | Antes | Depois |
+|---|---|---|
+| Quadros por segundo | 42 | 100 (o mesmo que sem decoração) |
+| Pior quadro | 41 ms | 11 ms |
+| Desenho do festão no DOM | ~430 KB | 0 (vira imagem) |
+| Lâmpadas animando (full HD) | 80 | 38 |
+| Processador, aparelho 6× mais lento | — | ~44 ms/s (~4%) |
+
+O que sobra de custo é quase todo da neve (~18 ms/s no computador).
 
 ## Cabeçalho das páginas (`src/components/header`)
 

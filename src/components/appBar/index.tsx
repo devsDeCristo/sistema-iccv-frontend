@@ -33,7 +33,12 @@ import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
 import { Sininho } from '../sininho';
-import { EstrelaDeBelem, FioDePisca } from '../natal';
+import {
+  EstrelaDeBelem,
+  FestaoDeNatal,
+  FioDePisca,
+  LacosDeNatal,
+} from '../natal';
 
 export default function MenuAppBar({
   setOpenDrawer,
@@ -178,7 +183,9 @@ export default function MenuAppBar({
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar sx={styles.barra} position="static" elevation={0}>
+        <FestaoDeNatal />
         <FioDePisca />
+        <LacosDeNatal />
         <Toolbar sx={{ gap: 1 }}>
           <IconButton
             size="large"
@@ -195,7 +202,6 @@ export default function MenuAppBar({
             onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
           >
             <Logo style={{ height: '38px', width: 'auto', fill: 'white' }} />
-            <EstrelaDeBelem />
             <Typography component="div" sx={styles.nomeDoSistema}>
               ICCV{' '}
               <Box
@@ -204,6 +210,7 @@ export default function MenuAppBar({
               >
                 Eventos
               </Box>
+              <EstrelaDeBelem />
             </Typography>
           </ButtonBase>
 
