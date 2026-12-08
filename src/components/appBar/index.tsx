@@ -33,6 +33,7 @@ import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
 import { Sininho } from '../sininho';
+import { EstrelaDeBelem, FioDePisca } from '../natal';
 
 export default function MenuAppBar({
   setOpenDrawer,
@@ -101,6 +102,8 @@ export default function MenuAppBar({
         ? theme.palette.background.paperSecondary
         : theme.palette.primary.main,
       borderBottom: `1px solid ${alpha('#fff', 0.1)}`,
+      // ancora o pisca-pisca de Natal, que fica no alto da barra
+      position: 'relative',
     },
     /** a marca vira botão: clicar nela é o caminho mais curto para a home */
     marca: {
@@ -175,6 +178,7 @@ export default function MenuAppBar({
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar sx={styles.barra} position="static" elevation={0}>
+        <FioDePisca />
         <Toolbar sx={{ gap: 1 }}>
           <IconButton
             size="large"
@@ -191,6 +195,7 @@ export default function MenuAppBar({
             onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
           >
             <Logo style={{ height: '38px', width: 'auto', fill: 'white' }} />
+            <EstrelaDeBelem />
             <Typography component="div" sx={styles.nomeDoSistema}>
               ICCV{' '}
               <Box

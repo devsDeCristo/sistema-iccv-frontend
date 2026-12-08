@@ -9,6 +9,7 @@ import { TermsGate } from '../../features/terms/termsGate';
 import { apiClient } from '../../config/lib/axios/api-client';
 import { conectarPresenca, presenca } from '../../config/lib/presenca';
 import { hasSession } from '../../auth/session';
+import { NeveDeNatal } from '../../components/natal';
 
 /** Altura da barra do topo (src/components/appBar) */
 const ALTURA_APPBAR = 70;
@@ -104,6 +105,7 @@ export const Layout = ({
     <Stack sx={{ width: '100%', direction: 'column' }}>
       {/* o aceite dos termos vale para as três áreas logadas */}
       <TermsGate />
+      <NeveDeNatal />
       <MenuAppBar setOpenDrawer={setOpenDrawer} openDrawer={openDrawer} />
       <Stack direction={'row'}>
         <SideBar

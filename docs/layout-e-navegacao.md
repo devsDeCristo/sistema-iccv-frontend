@@ -51,6 +51,15 @@ Uma só para o sistema inteiro, no tema (`MuiCssBaseline` em `src/themes/index.t
 
 Arquivo: `src/components/appBar/index.tsx`.
 
+## Decoração de Natal (`src/components/natal`)
+
+Só com símbolos cristãos — nada de Papai Noel, rena ou gorro — e com as cores tradicionais de Natal (vermelho, verde, dourado), não as do tema. Aparece do **1º de dezembro ao Dia de Reis (6/1)**, pela data do navegador; fora disso os componentes não desenham nada, sem precisar mexer em código nem em configuração.
+
+- **Pisca-pisca** (`FioDePisca`): no alto da barra do topo, de ponta a ponta. Um fio duplo e trançado (dois cabos pretos que se afastam no meio do vão e se juntam nos apoios), caindo em vãos de 52px, e lâmpadas âmbar pequenas (três tons bem próximos, para o fio não parecer carimbado). Cada lâmpada é uma C9 desenhada em SVG: argolinha prateada, soquete preto com anel na cor da luz e vidro em gota com miolo claro (o filamento), borda escura e reflexo. Ela se prende num ponto diferente do vão e acompanha a inclinação do fio, com a gravidade puxando para baixo. São dois circuitos que se alternam; apagada, a lâmpada escurece mas continua visível. Os degradês do vidro ficam num `<defs>` único (`natal-vidro-*`). O fio vem antes do `Toolbar` no DOM, então logo e botões ficam sempre por cima das lâmpadas.
+- **Estrela de Belém** (`EstrelaDeBelem`): dourada, cintilando sobre a logo. O tooltip traz a frase do tempo litúrgico: Advento até 24/12 (Mc 1,3), Natal de 25 a 30/12 (Lc 2,11), Ano Novo em 31/12 e 1/1 (Nm 6,24), Epifania até 6/1 (Mt 2,2).
+- **Neve e estrela-guia** (`NeveDeNatal`, no `Layout`): flocos de neve desenhados em SVG (seis braços com galhos, contorno azulado para aparecer também no tema claro), girando enquanto caem por cima da tela inteira e, a cada 30 s, a estrela dos Magos cruzando o alto da tela. A camada fica acima da régua lateral (z-index 1250) e abaixo dos modais (1300), e não pega clique (`pointer-events: none`).
+- Quem pede menos movimento no sistema (`prefers-reduced-motion`) não vê a neve nem a estrela-guia, e as luzes e a estrela da logo ficam paradas.
+
 ## Cabeçalho das páginas (`src/components/header`)
 
 - **Identidade do módulo (`modulo`):** nas telas principais de Membros,
