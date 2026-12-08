@@ -49,3 +49,8 @@ Arquivo: `src/features/events/components/productOffer.tsx`, `src/features/events
 - **Falha no item** (ex.: variante esgotou entre a escolha e o envio): o servidor recusa e a tela recarrega o evento para atualizar o estoque, sem perder a seleção da sacola que ainda for válida.
 
 Arquivos: `src/features/admin/events/api/postBuyEventProducts.tsx`, `src/features/admin/events/api/postCreateCheckoutEvent.tsx`. Regras de estoque e de quem pode comprar no servidor: `ic-backend`, `docs/loja-e-produtos.md`.
+
+## Revisão do fluxo de inscrição (08/12/2026)
+
+- **Compra gratuita:** com `compra.amount === 0` a tela mostra "Compra registrada! Os itens são gratuitos: não há nada a pagar." e volta ao evento, sem abrir checkout (que dava 400 numa cobrança já quitada).
+- **iPhone:** checkout aberto na própria aba não navega depois (`irParaOCheckout` devolve `true`).

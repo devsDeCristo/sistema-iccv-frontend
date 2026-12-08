@@ -174,8 +174,9 @@ export function ModalPayment({
       data: {
         status: data.status,
         method: data.method,
-        // compra avulsa de produto não tem desconto: o campo nem vai
-        ...(payment?.purchaseType !== 'PRODUCTS' && {
+        // só a inscrição tem desconto: compra avulsa e diferença de troca
+        // (que já vem com o desconto do ingresso) não levam o campo
+        ...(payment?.purchaseType === 'REGISTRATION' && {
           discountPercent: lerPercentual(data.discountPercent) ?? 0,
         }),
       },
@@ -423,8 +424,8 @@ export function ModalPayment({
                   )}
                 />
               </Grid>
-              {/* desconto é da inscrição: a compra avulsa de produto não tem */}
-              {payment?.purchaseType !== 'PRODUCTS' && (
+              {/* desconto é da inscrição: a compra avulsa e a diferença não têm */}
+              {payment?.purchaseType === 'REGISTRATION' && (
                 <Grid item xs={12} md={4}>
                   <Controller
                     name="discountPercent"

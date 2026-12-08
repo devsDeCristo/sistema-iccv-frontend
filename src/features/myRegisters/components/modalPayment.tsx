@@ -40,8 +40,10 @@ interface ItemDePagamento {
   key: string;
   /** ingresso: vai para o checkout pela regra */
   roleId?: string;
-  /** compra avulsa de produto: vai para o checkout pelo id do pagamento */
+  /** compra avulsa ou diferença: vai para o checkout pelo id do pagamento */
   paymentId?: string;
+  /** diferença de troca de ingresso: o que falta do ingresso novo */
+  diferenca?: boolean;
   method: string;
   tipo: 'WAITLIST' | 'REGISTERED';
   status: string;
@@ -290,7 +292,9 @@ export function ModalPayment({
                 .filter(Boolean)
                 .join(' — ');
               const linhas: { texto: string; valor?: number }[] = [
-                ...(item.paymentId
+                ...(item.diferenca
+                  ? [{ texto: ingresso, valor: Number(item.amount) }]
+                  : item.paymentId
                   ? []
                   : [
                       {
@@ -410,7 +414,11 @@ export function ModalPayment({
                       {item.paymentId && (
                         <CustomChip
                           size="small"
-                          label="Compra avulsa"
+                          label={
+                            item.diferenca
+                              ? 'Troca de ingresso'
+                              : 'Compra avulsa'
+                          }
                           customColor={theme.palette.info.main}
                         />
                       )}

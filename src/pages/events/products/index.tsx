@@ -72,8 +72,9 @@ function EventProducts() {
 
   const { mutate: abrirCheckout } = usePostCreateCheckoutEvent({
     onSuccess: (data: any) => {
-      // quitado pelo desconto não tem link
-      irParaOCheckout(data.link);
+      // quitado pelo desconto não tem link; na própria aba (iPhone), a página
+      // já está saindo para o gateway
+      if (irParaOCheckout(data.link)) return;
       voltarAoEvento();
     },
     // a compra já existe: o pagamento continua disponível em Minhas Inscrições
@@ -101,6 +102,17 @@ function EventProducts() {
 
   const { mutate: comprar, isLoading: comprando } = usePostBuyEventProducts({
     onSuccess: (compra) => {
+      // produto grátis nasce pago: abrir o checkout dava 400
+      if (compra.amount === 0) {
+        Swal.fire({
+          title: 'Compra registrada!',
+          text: 'Os itens são gratuitos: não há nada a pagar.',
+          icon: 'success',
+          confirmButtonText: 'OK',
+        }).then(voltarAoEvento);
+        return;
+      }
+
       if (modulePayment) {
         setAbrindoPagamento(true);
         abrirCheckout({

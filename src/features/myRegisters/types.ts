@@ -52,5 +52,7 @@ export interface ProductPurchase {
     amount: number;
     createdAt: string;
     productItems: PaymentProductItemSummary[];
+    /** diferença de troca de ingresso: o ingresso novo; nulo na compra da loja */
+    difference?: { group: string; description: string } | null;
 }
 export type PaymentProductItemSummary = NonNullable<RegisteredRole['products']>[number];

@@ -313,7 +313,11 @@ function ModalIngresso({
   const emAberto = pagamentosEmAberto(payment);
   const quantoFalta = valorEmAberto(payment);
   const [baixandoCertificado, setBaixandoCertificado] = useState(false);
-  const compras = payment.productPurchases ?? [];
+  // a diferença de uma troca de ingresso vem junto das compras, mas não é loja
+  const compras = (payment.productPurchases ?? []).filter((c) => !c.difference);
+  const diferencas = (payment.productPurchases ?? []).filter(
+    (c) => c.difference
+  );
   const podePagar = payment.modulePayment && emAberto > 0;
   const pendencias = pendenciasDa(payment, emAberto, onAnexarTermo);
 
@@ -593,6 +597,29 @@ function ModalIngresso({
                         customColor={theme.palette.chips.info}
                       />
                     }
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
+
+          {diferencas.length > 0 && (
+            <Box>
+              <Rotulo>TROCA DE INGRESSO</Rotulo>
+              <Stack gap={1.5}>
+                {diferencas.map((diferenca) => (
+                  <Item
+                    key={diferenca.id}
+                    icone={<PaymentsOutlined fontSize="small" />}
+                    titulo={`Diferença para ${diferenca.difference!.group} · ${diferenca.difference!.description}`}
+                    detalhe="Você foi para um ingresso mais caro: falta pagar a diferença"
+                    valor={formatCurrency(Number(diferenca.amount))}
+                    cor={PAYMENT_STATUS_COLOR(
+                      (diferenca.status || 'WAITING') as never,
+                      theme
+                    )}
+                    produtos={[]}
+                    status={<Status status={diferenca.status || 'WAITING'} />}
                   />
                 ))}
               </Stack>

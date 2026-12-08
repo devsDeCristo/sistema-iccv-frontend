@@ -59,10 +59,14 @@ export interface PaymentResponse {
   /**
    * `REGISTRATION`: o pagamento de uma inscrição (e dos produtos que foram
    * junto). `PRODUCTS`: compra avulsa de produto, sem grupo nem regra.
+   * `DIFFERENCE`: o que falta de uma troca de grupo para um ingresso mais caro,
+   * de quem já tinha pago; vem com o grupo e a regra do ingresso novo.
    */
-  purchaseType?: 'REGISTRATION' | 'PRODUCTS';
+  purchaseType?: 'REGISTRATION' | 'PRODUCTS' | 'DIFFERENCE';
   /** descrição da regra de inscrição; só nas linhas de inscrição */
   roleName?: string;
+  /** preço cheio do ingresso; só nas linhas de inscrição */
+  rolePrice?: number;
   /** quando os produtos desta compra foram entregues; null é "ainda não" */
   productsDeliveredAt?: string | null;
   /** produtos comprados junto deste ingresso */

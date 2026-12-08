@@ -118,6 +118,7 @@ export { ehPagamentoForaDoSite };
 
 export const usePostCreateCheckoutEvent = ({
   onSuccess,
+  onError,
   ...options
 }: MutationOptions<PostCreateCheckoutEventData, unknown, any> = {}) => {
   return useMutation({
@@ -126,6 +127,12 @@ export const usePostCreateCheckoutEvent = ({
       // quitado pelo desconto: Minhas Inscrições já mostra como pago
       if (args[0]?.paid) queryClient.invalidateQueries(GET_PAYMENTS_USER);
       onSuccess?.(...args);
+    },
+    // a recusa mais comum ("atualize a página") vem de o servidor ter achado o
+    // pagamento já feito e gravado: a lista se atualiza sozinha
+    onError: (...args) => {
+      queryClient.invalidateQueries(GET_PAYMENTS_USER);
+      onError?.(...args);
     },
     ...options,
   });

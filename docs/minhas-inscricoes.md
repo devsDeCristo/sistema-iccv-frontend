@@ -18,3 +18,11 @@ por vir.
 - **Grade:** quantos couberem, com mínimo de 400px cada, a largura de que o ingresso horizontal precisa. Dá 2 por linha em 1440px, 3 em 1920px e 1 no celular, onde o ingresso fica vertical.
 
 Arquivos: `src/pages/myRegisters/index.tsx` e `src/features/myRegisters/components/cards.tsx` (`Cards`).
+
+## Revisão do fluxo de inscrição (08/12/2026)
+
+- **Cobrança cancelada volta a ser pagável:** `STATUS_RESOLVIDOS` (em `utils.ts`) é só pago, em análise e estornado. Com `CANCELED` ali, a cobrança cancelada no gateway (Pix vencido, por exemplo) sumia das pendências e o "Pagar" não aparecia mais — a pessoa ficava sem como pagar.
+- **Lista atualiza ao voltar para a aba** (`refetchOnWindowFocus` só nesta chamada de `useGetPayments`): quem paga na aba do gateway e volta vê o status novo sem recarregar. Se a criação do checkout falhar, a lista também recarrega (`postCreateCheckoutEvent` invalida `GET_PAYMENTS_USER` no erro).
+- **Evento de igreja que não cobra pelo site** mostra "Pague direto à organização" (o servidor agora manda `modulePayment` por igreja).
+- **Diferença de troca de ingresso:** quando o admin troca o grupo de quem já pagou e o ingresso novo custa mais, o servidor cria uma cobrança só da diferença. Ela vem em `productPurchases` com `difference: { group, description }`, mas não é loja: no ingresso aparece numa seção própria, "TROCA DE INGRESSO" (`modalIngresso.tsx`), e no modal de pagamento com o chip "Troca de ingresso" e a linha do ingresso novo (`modalPayment.tsx`). Conta como pendência e vai ao checkout pelo id do pagamento, como a compra avulsa.
+

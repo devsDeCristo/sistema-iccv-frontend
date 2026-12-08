@@ -38,6 +38,7 @@ import {
 import { PaymentResponse } from '../../../../types/user';
 import { useMemo, useState } from 'react';
 import CustomChip from '../../../../components/customChip';
+import { formatarPercentual } from '../../../events/taxaDeServico';
 import { ABA_COMPRAS_DE_PRODUTOS, itensDoPagamento } from '../products';
 import {
   PAYMENT_METHODS,
@@ -309,9 +310,56 @@ function ListPayments({
     {
       field: 'amount',
       headerName: 'Valor',
-      width: 100,
-      renderCell: (params) =>
-        renderCellWithCopy(formatCurrency(params.value as number)),
+      // o valor já vem com o desconto (o servidor grava assim); o chip diz
+      // quanto foi, para ninguém achar que o preço do ingresso está errado
+      width: 175,
+      renderCell: (params) => {
+        const linha = params.row as Linha;
+        const comDesconto = (linha.pagamentos ?? [linha]).filter(
+          (p) => (p.discountPercent ?? 0) > 0
+        );
+        // em reais, com o arredondamento do servidor (`valorDoIngresso`)
+        const desconto =
+          comDesconto.reduce(
+            (soma, p) =>
+              soma + Math.round((p.rolePrice ?? 0) * (p.discountPercent ?? 0)),
+            0
+          ) / 100;
+        const percentuais = [
+          ...new Set(comDesconto.map((p) => p.discountPercent!)),
+        ];
+
+        return (
+          <Stack direction="row" alignItems="center" gap={0.75}>
+            {renderCellWithCopy(formatCurrency(params.value as number))}
+            {comDesconto.length > 0 && (
+              <Tooltip
+                title={
+                  <>
+                    Valor real:{' '}
+                    {formatCurrency(Number(params.value) + desconto)}
+                    <br />
+                    Desconto: {formatCurrency(desconto)} (
+                    {percentuais.map(formatarPercentual).join(', ')})
+                  </>
+                }
+              >
+                <span>
+                  <CustomChip
+                    size="small"
+                    label={
+                      percentuais.length === 1
+                        ? `-${formatarPercentual(percentuais[0])}`
+                        : 'Desconto'
+                    }
+                    customColor={theme.palette.chips.success}
+                  />
+                </span>
+              </Tooltip>
+            )}
+          </Stack>
+        );
+      },
     },
     {
       // ingresso e produtos na mesma coluna: cada linha é uma compra, e o

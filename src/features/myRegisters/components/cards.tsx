@@ -218,8 +218,11 @@ function EventCard({
       method: compra.method || '',
       tipo: 'REGISTERED' as const,
       status: compra.status || 'WAITING',
-      name: 'Compra de produtos',
-      groupName: '',
+      name: compra.difference
+        ? `Diferença da troca — ${compra.difference.description}`
+        : 'Compra de produtos',
+      groupName: compra.difference?.group ?? '',
+      diferenca: !!compra.difference,
       products: compra.productItems,
       amount: compra.amount,
     }));
@@ -603,7 +606,12 @@ const SEM_DATA = 'Sem data';
  */
 function Cards() {
   const { id } = JSON.parse(localStorage.getItem('user') || '{}');
-  const { data = [] } = useGetPayments({ userId: id || '' });
+  // o pagamento acontece em outra aba (o gateway): voltar para esta precisa
+  // mostrar o status de agora, e não o de antes de pagar
+  const { data = [] } = useGetPayments(
+    { userId: id || '' },
+    { refetchOnWindowFocus: true }
+  );
   const { data: catalogo } = useGetEvents({});
 
   const porAno = React.useMemo(() => {

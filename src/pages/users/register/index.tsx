@@ -9,7 +9,11 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from 'react-query';
 import { apiClient } from '../../../config/lib/axios/api-client';
-import { iniciarSessao } from '../../../auth/session';
+import {
+  iniciarSessao,
+  isAdminPath,
+  takeRememberedRoute,
+} from '../../../auth/session';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 import {
@@ -286,7 +290,14 @@ function RegisterUser() {
         text: 'Tudo certo! Agora você já pode se inscrever nos eventos.',
         icon: 'success',
         confirmButtonText: 'Continuar',
-      }).then(() => navigate('/home'));
+      }).then(() => {
+        // quem chegou pelo link de um evento volta para ele, como no login.
+        // Conta nova não é de painel: rota de admin guardada não vale
+        const rotaGuardada = takeRememberedRoute();
+        navigate(
+          rotaGuardada && !isAdminPath(rotaGuardada) ? rotaGuardada : '/home'
+        );
+      });
     },
     onError: (error: any) => {
       Swal.fire({

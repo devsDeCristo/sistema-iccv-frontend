@@ -231,8 +231,9 @@ function Subscribe() {
     onSuccess: (data: any) => {
       const link = data.link;
 
-      // quitado pelo desconto não tem link
-      irParaOCheckout(link);
+      // quitado pelo desconto não tem link; na própria aba (iPhone), a página
+      // já está saindo para o gateway
+      if (irParaOCheckout(link)) return;
       setLoadingPayment(false);
       navigate('/eventos/' + id);
     },
@@ -289,6 +290,27 @@ function Subscribe() {
       return;
     }
 
+    // ingresso grátis sem produto: perguntar "deseja pagar?" levava a um 400
+    // ("pagamentos em andamento"), porque a inscrição já nasce paga
+    const precoDosIngressos = (event?.groupRoles ?? [])
+      .flatMap((grupo) => grupo.roles ?? [])
+      .filter((role) => role.id && roleId.includes(role.id))
+      .reduce((soma, role) => soma + (role.price ?? 0), 0);
+
+    if (!pagarAgora && paymentIds.length === 0 && precoDosIngressos === 0) {
+      Swal.fire({
+        title: comSelo('Inscrito!', 'Inscrição(ões) realizada(s) com sucesso!'),
+        text: allRegistered
+          ? 'Seu ingresso é gratuito: não há nada a pagar.'
+          : 'Algumas inscrições ficaram na lista de espera. As confirmadas são gratuitas: não há nada a pagar.',
+        icon: 'success',
+        confirmButtonText: 'OK',
+      }).then(() => {
+        navigate('/eventos/' + id);
+      });
+      return;
+    }
+
     const abrirCheckout = () => {
       setLoadingPayment(true);
       mutateCreateCheckoutEvent({
@@ -337,7 +359,10 @@ function Subscribe() {
         }
 
         const payload = data as any[];
-        const roleId = payload.map((i) => i.roleId);
+        // só as confirmadas: lista de espera não tem o que pagar
+        const roleId = payload
+          .filter((i) => i.type === 'REGISTERED')
+          .map((i) => i.roleId);
         const allRegistered = payload.every((i) => i.type === 'REGISTERED');
         const allWaitlist = payload.every((i) => i.type === 'WAITLIST');
 
@@ -368,14 +393,11 @@ function Subscribe() {
         seguirParaPagamento(roleId, allRegistered);
       },
 
+      // a mensagem do servidor ("inscrições encerradas", "já inscrito"…) já
+      // sai em toast; o alerta genérico por cima dizia "tente novamente" até
+      // quando tentar de novo não adianta
       onError: () => {
         setInscricaoAguardandoTermo(null);
-        Swal.fire({
-          title: 'Erro!',
-          text: 'Ocorreu um erro ao realizar a inscrição, tente novamente.',
-          icon: 'error',
-          confirmButtonText: 'OK',
-        });
       },
     });
 
@@ -385,6 +407,14 @@ function Subscribe() {
         if (!ofertaDeProdutos) return;
         // o id vai sempre: se os produtos entraram no ingresso ele é o do
         // próprio ingresso, e o servidor não cobra duas vezes a mesma linha
+        // ingresso e produtos grátis: nada a cobrar, cai no aviso de grátis
+        if (compra.amount === 0) {
+          seguirParaPagamento(
+            ofertaDeProdutos.roleId,
+            ofertaDeProdutos.allRegistered
+          );
+          return;
+        }
         seguirParaPagamento(
           ofertaDeProdutos.roleId,
           ofertaDeProdutos.allRegistered,

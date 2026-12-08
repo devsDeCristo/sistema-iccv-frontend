@@ -112,3 +112,9 @@ pessoa anda (ver `docs/controle-de-acesso.md`).
 entrasse em seguida na mesma aba via por um instante os dados que a pessoa
 anterior tinha aberto. O cadastro feito pelo admin não pré-preenche mais o
 CPF de uma tentativa de login na mesma aba.
+
+## Revisão do fluxo de inscrição (08/12/2026)
+
+- **Volta ao evento depois do cadastro:** quem chegou ao cadastro vindo de uma rota protegida (ex.: a inscrição de um evento) volta para ela ao terminar (`takeRememberedRoute`), e não para `/home`. Rota de admin nunca é destino (`isAdminPath`).
+- **Nascimento obrigatório:** o campo tem `required` e a regra do zod não aceita mais `null` (o `.nullable()` depois do `.refine` deixava passar vazio, e o servidor gravava 01/01/1970). O servidor também recusa.
+- **Toast de erro:** mensagens de validação em lista saem uma por toast, sem repetir; erro sem resposta (queda de rede) diz "Não foi possível falar com o servidor…" em vez de um toast vazio (`src/utils/service.ts`).

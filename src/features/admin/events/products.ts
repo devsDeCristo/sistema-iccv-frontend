@@ -86,7 +86,11 @@ export function itensDoPagamento(pagamento: PaymentResponse): string[] {
   const ingresso =
     pagamento.purchaseType !== 'PRODUCTS' && pagamento.groupName
       ? [
-          `Ingresso ${pagamento.groupName}${
+          `${
+            pagamento.purchaseType === 'DIFFERENCE'
+              ? 'Diferença da troca para o ingresso'
+              : 'Ingresso'
+          } ${pagamento.groupName}${
             pagamento.roleName ? ` — ${pagamento.roleName}` : ''
           }`,
         ]
@@ -498,4 +502,6 @@ export function resumoDeProdutos(pedidos: PedidoDeProduto[]): ResumoDeProdutos {
 export const descreverPagamento = (pagamento: PaymentResponse) =>
   pagamento.purchaseType === 'PRODUCTS'
     ? 'Compra avulsa'
+    : pagamento.purchaseType === 'DIFFERENCE'
+    ? 'Diferença da troca'
     : `Inscrição${pagamento.groupName ? ` ${pagamento.groupName}` : ''}`;

@@ -14,10 +14,15 @@ export const handleResponseThrowError = (
 
     if (showToast) {
       if (Array.isArray(errorMessage)) {
-        errorMessage.map((message) => toast.error(message));
+        // erro de validação: uma mensagem por campo, sem repetir todas juntas
+        errorMessage.forEach((message) => toast.error(message));
+      } else {
+        // queda de rede não traz resposta: sem isto o toast saía vazio
+        toast.error(
+          errorMessage ||
+            'Não foi possível falar com o servidor. Confira sua conexão e tente de novo.'
+        );
       }
-
-      toast.error(errorMessage);
     }
 
     throw error;

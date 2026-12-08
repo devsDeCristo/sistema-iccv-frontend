@@ -59,20 +59,27 @@ export const fecharAbaReservada = () => {
  * Leva ao checkout: na aba reservada, se houver; senão numa nova; e, se o
  * navegador bloquear (iPhone sem clique por perto), na própria aba. Sem link
  * (quitado pelo desconto) só fecha a reservada.
+ *
+ * Devolve `true` quando foi na própria aba: a página está saindo, e quem
+ * chamou não deve navegar depois (o `navigate` competia com o redirect).
  */
-export const irParaOCheckout = (link?: string) => {
+export const irParaOCheckout = (link?: string): boolean => {
   const aba = abaReservada && !abaReservada.closed ? abaReservada : null;
   abaReservada = null;
-  if (!link) return aba?.close();
+  if (!link) {
+    aba?.close();
+    return false;
+  }
 
   // sem `noopener` no open, que faria ele devolver null sempre
   const destino = aba ?? window.open('', '_blank');
   if (!destino) {
     window.location.href = link;
-    return;
+    return true;
   }
   destino.opener = null;
   destino.location.href = link;
+  return false;
 };
 
 /** O verde do Pix */

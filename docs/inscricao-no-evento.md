@@ -81,3 +81,10 @@ Arquivos: `src/features/events/components/productOffer.tsx`, `src/features/event
 - **Igreja que cobra pelo PayPal com Pix ligado:** antes de abrir o link, `usePostCreateCheckoutEvent` pergunta se a pessoa quer pagar por Pix (QR Code numa tela do sistema) ou por cartão/conta PayPal (site do PayPal). A pergunta mora na função de API, então esta tela não mudou. Ver [pagamento-pix.md](pagamento-pix.md).
 
 Arquivo: `src/features/admin/events/api/postCreateCheckoutEvent.tsx`. Regras de gateway no servidor: repositório `ic-backend`, `docs/pagamentos.md`.
+
+## Revisão do fluxo de inscrição (08/12/2026)
+
+- **Ingresso gratuito:** quando a soma dos ingressos escolhidos é zero (e não há produto pago junto), a tela não pergunta "pagar agora?": mostra "Seu ingresso é gratuito: não há nada a pagar." e volta ao evento. Produto grátis comprado na oferta (`compra.amount === 0`) segue pelo mesmo caminho. Antes, abrir o checkout de cobrança já quitada dava 400.
+- **Só o que foi inscrito vai para o pagamento:** quem caiu na lista de espera não entra nos `roleId` do checkout.
+- **Erro na inscrição:** sai só o toast com a mensagem do servidor; o modal genérico que vinha junto foi removido.
+- **iPhone:** quando o checkout abre na própria aba (navegador bloqueou a nova), `irParaOCheckout` devolve `true` e a tela não navega depois — o `navigate` competia com o redirecionamento para o gateway.

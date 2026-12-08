@@ -366,6 +366,7 @@ function Form({
                 render={({ field: { onChange, value } }) => (
                   <InputDatePicker
                     label="Data de nascimento"
+                    required
                     value={value as unknown as Date}
                     onChange={onChange}
                     errorMessage={errors.birthday?.message}

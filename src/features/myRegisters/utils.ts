@@ -2,10 +2,14 @@ import { paymentsWithRoles } from './types';
 
 /**
  * Status que não esperam mais nada de quem se inscreveu: pago, em análise (já
- * pagou, falta a confirmação), cancelado e estornado. É a mesma régua que o
- * modal de pagamentos usa para decidir o que ainda dá para levar ao checkout.
+ * pagou, falta a confirmação) e estornado. É a mesma régua que o modal de
+ * pagamentos usa para decidir o que ainda dá para levar ao checkout.
+ *
+ * Cancelado fica de fora: é o Pix ou o boleto que venceu sem pagar, e a API
+ * aceita cobrar de novo. Contado como resolvido, o ingresso dizia "Tudo pago"
+ * e escondia o botão Pagar de quem nunca pagou.
  */
-const STATUS_RESOLVIDOS = ['PAID', 'IN_ANALYSIS', 'CANCELED', 'REFUNDED'];
+const STATUS_RESOLVIDOS = ['PAID', 'IN_ANALYSIS', 'REFUNDED'];
 
 /**
  * Quantos pagamentos do evento ainda esperam a pessoa.

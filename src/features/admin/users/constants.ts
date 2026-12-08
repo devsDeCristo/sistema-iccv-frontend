@@ -54,10 +54,13 @@ export const REGISTER_USERS_SCHEMA = z.object({
       required_error: DEFAULT_MESSAGE,
     })
     .nullable()
-    .refine((value) => value !== null, {
+    // sem `.nullable()` depois do refine: ele deixa o null passar direto, e o
+    // cadastro saía com 01/01/1970 (adulto, sem termo do responsável). O
+    // `: boolean` mantém o tipo do formulário em `Date | null` (o valor
+    // inicial é vazio)
+    .refine((value): boolean => value !== null, {
       message: DEFAULT_MESSAGE,
-    })
-    .nullable(),
+    }),
   emergencyContact: z
     .string({
       required_error: DEFAULT_MESSAGE,

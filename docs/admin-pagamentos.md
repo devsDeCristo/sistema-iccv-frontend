@@ -217,3 +217,12 @@ leva adiante o último gateway conhecido — da criação do link ou da própria
 cobrança. Para passos de antes desse campo existir, vale o gateway gravado hoje
 na cobrança. Até 11/11/2026 o rótulo estava fixo como "Retorno do PagBank" e
 mentia nas cobranças pagas pelos outros quatro gateways.
+
+## Diferença de troca de ingresso (08/12/2026)
+
+Pagamento com `purchaseType: 'DIFFERENCE'`: o que falta de quem já tinha pago e foi trocado para um ingresso mais caro (regra no servidor: `ic-backend`, `docs/inscricoes.md`, "Troca de grupo"). Vem com o grupo e a regra do ingresso novo, então fica na aba do grupo. Na coluna de itens sai "Diferença da troca para o ingresso <grupo> — <regra>" (`itensDoPagamento`), e nas abas dos modais, "Diferença da troca" (`descreverPagamento`). O campo de desconto só aparece em pagamento de inscrição: a diferença já vem com o desconto do ingresso.
+
+## Valor com desconto (08/12/2026)
+
+Dar desconto no modal de edição muda o **Valor** da linha, os cards de totais e o dashboard: o servidor passou a gravar o valor do pagamento já com o desconto (regra em `ic-backend`, `docs/pagamentos.md`, "Desconto da inscrição"). Antes o valor seguia cheio e só a cobrança abatia o desconto. Ao salvar, a lista é buscada de novo (`putPayment` invalida `GET_PAYMENTS_EVENT`). Ao lado do valor, um chip verde diz o desconto ("-12,5%"; na aba "Todos", com descontos diferentes nos pagamentos da pessoa, "Desconto"), e o tooltip mostra o valor real (sem desconto) e o desconto em reais, com o percentual: "Valor real: R$ 230,00 / Desconto: R$ 25,00 (12,5%)". O desconto em reais sai do preço da regra (`rolePrice`, que o servidor manda nas linhas de inscrição) com o mesmo arredondamento do servidor; na aba "Todos" soma os pagamentos da pessoa. Sem desconto, não aparece.
+
