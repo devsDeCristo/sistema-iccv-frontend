@@ -18,6 +18,7 @@ import {
   CloudDone,
   CloudOff,
   HowToReg,
+  Paid,
   PhotoCamera,
 } from '@mui/icons-material';
 import { ConfirmModal } from '../../../components/ConfirmModal';
@@ -40,12 +41,13 @@ import {
 } from '../../../features/admin/checkin/utils';
 import { iconeDeFiltro } from '../../../components/filtroDeLista';
 
-type Posto = 'recepcao' | 'foto';
+/** Na ordem em que a pessoa passa por eles */
+type Posto = 'financeiro' | 'recepcao' | 'foto';
 
 function Checkin() {
   const { id: eventId = '' } = useParams();
   const navigate = useNavigate();
-  const [posto, setPosto] = useState<Posto>('recepcao');
+  const [posto, setPosto] = useState<Posto>('financeiro');
   const [grupo, setGrupo] = useState(TODOS_OS_GRUPOS);
   const [painelAberto, setPainelAberto] = useState(false);
   // trocar de aba não é navegação, então tem estado próprio
@@ -152,13 +154,13 @@ function Checkin() {
         {/* os controles do cabeçalho também ficam sobre superfície: soltos,
             eram os únicos campos da tela sem paper */}
         <Paper
-          sx={{ ...superficieSx, p: 1.5 }}
+          sx={{ ...superficieSx, px: 1, py: 0.75 }}
           component={Stack}
           direction="row"
           alignItems="center"
-          spacing={1.5}
+          spacing={1}
         >
-          <Box sx={{ minWidth: 220 }}>
+          <Box sx={{ width: 190 }}>
             <InputSelect
               label="Grupo"
               size="small"
@@ -198,7 +200,9 @@ function Checkin() {
       <NavTabs
         value={posto}
         onChange={(valor) => trocarPosto(valor as Posto)}
+        fullWidth
         options={[
+          { value: 'financeiro', label: 'Financeiro', icon: <Paid /> },
           {
             value: 'recepcao',
             label: 'Recepção e crachá',
@@ -209,8 +213,14 @@ function Checkin() {
         sx={{ mb: 2 }}
       />
 
-      {posto === 'recepcao' ? (
-        <ReceptionStation eventId={eventId} grupo={grupo} />
+      {posto !== 'foto' ? (
+        // `key`: cada posto tem os próprios filtros e modais
+        <ReceptionStation
+          key={posto}
+          eventId={eventId}
+          posto={posto}
+          grupo={grupo}
+        />
       ) : (
         <PhotoStation
           eventId={eventId}

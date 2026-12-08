@@ -229,3 +229,12 @@ Dar desconto no modal de edição muda o **Valor** da linha, os cards de totais 
 ## Filtro e ordenação das colunas (08/12/2026)
 
 Colunas Método de pagamento, Status e Origem (aba de pagamentos) e Status do pagamento (pedidos de produtos). O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.
+
+## Dinheiro sem comprovante (08/12/2026)
+
+No modal de pagamento, com método **Dinheiro** e status Pago, o campo de recibo não é pedido. No lugar dele aparece o aviso de que, ao salvar, o sistema gera o termo de recebimento com os dados de quem está dando baixa, que declara ter recebido o valor e se responsabiliza por ele. Depois de salvo, o termo (PDF) aparece no recibo como qualquer comprovante anexado. Se a pessoa quiser anexar um comprovante mesmo assim, basta trocar o método; e um comprovante que já existia não é substituído. Arquivo: `src/features/admin/events/components/modalPayments.tsx`; o termo é gerado na API (`docs/pagamentos.md` do backend).
+
+## Depois de salvar (08/12/2026)
+
+`ModalPayment` aceita `onSalvo(pagamentoId)`: com ele, salvar não fecha o modal, e quem abriu decide o que vem depois. O financeiro do check-in usa para seguir no próximo pagamento em aberto da pessoa (`docs/checkin.md`); na tesouraria, salvar continua fechando.
+

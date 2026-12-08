@@ -1,8 +1,9 @@
 # Check-in do evento (`/admin/eventos/:id/checkin`)
 
-Tela de dois postos para o dia do evento: recepção (entrega do crachá) e foto
-(conferência dos dados e da foto do inscrito). Atualiza em tempo real por
-WebSocket, com um refetch periódico como rede de segurança.
+Tela de três postos para o dia do evento, na ordem em que a pessoa passa:
+financeiro (baixa do que está em aberto), recepção (entrega do crachá) e foto
+(conferência dos dados e da foto do inscrito). A tela abre no financeiro.
+Atualiza em tempo real por WebSocket, com um refetch periódico como rede de segurança.
 
 ## Etapas do check-in
 
@@ -20,14 +21,36 @@ sem depender só do WebSocket.
 
 Arquivos: `src/features/admin/checkin/types.ts`, `src/features/admin/checkin/api/postCheckin.tsx`.
 
-## Posto 1 — Recepção (`ReceptionStation`)
+## Posto 1 — Financeiro (`ReceptionStation` com `posto="financeiro"`)
+
+A mesma lista, busca e filtros da recepção; muda a ação da linha. A coluna
+**Em aberto** (o `amountDue` do servidor: cobranças aguardando ou recusadas,
+com o desconto) aparece nos dois postos.
+
+- **Em aberto acima de zero:** botão "Dar baixa R$ X", que abre o modal de
+  pagamento do painel (`ModalPayment`) com as cobranças em aberto da pessoa,
+  uma aba para cada. A baixa é **um pagamento por vez** (cada um com o seu
+  método e comprovante). Salvo um, se sobra outro em aberto, o modal **não
+  fecha** (`onSalvo`): a aba salva some, o próximo abre e um aviso diz
+  quantos faltam. Antes fechava depois do primeiro, e parecia que todos
+  tinham recebido baixa. Só fecha quando não sobra nada.
+- **A baixa é a liberação:** não há botão nem status de "liberado". Quem não
+  deve nada (pagou online, ou já teve a baixa) mostra "Quitado", em verde com
+  check, e vai direto para a recepção.
+- **Desfazer uma baixa** é o estorno da aba de pagamentos, não uma ação do
+  check-in.
+
+## Posto 2 — Recepção (`ReceptionStation`)
 
 - **Lista inteira em tela:** a busca (nome, crachá, CPF ou nº de inscrição) e
   o filtro por situação recortam localmente uma lista já carregada por
   inteiro — sem ida ao servidor a cada tecla.
 - **Recorte por grupo:** o seletor "Grupo" no cabeçalho da página filtra
   quem aparece nos dois postos e nos contadores.
-- **Entregar crachá:** só aparece para quem está `PENDING`. Ao confirmar, o
+- **Entregar crachá:** só aparece para quem está `PENDING`, e só fica ligado
+  para quem não tem nada em aberto. Com débito, o botão aparece desligado com
+  a dica "R$ X em aberto: o participante passa primeiro no financeiro" — e o
+  servidor também recusa. Ao confirmar, o
   quarto é alocado automaticamente (quando o evento tem o módulo de quartos
   ligado) e o resultado abre em modal, não em toast — o operador precisa ler
   o nome do quarto em voz alta para a pessoa no balcão.
@@ -43,7 +66,7 @@ Arquivos: `src/features/admin/checkin/types.ts`, `src/features/admin/checkin/api
 Arquivos: `src/features/admin/checkin/components/receptionStation.tsx`,
 `src/features/admin/checkin/components/badgeDeliveredModal.tsx`.
 
-## Posto 2 — Foto e conferência (`PhotoStation`)
+## Posto 3 — Foto e conferência (`PhotoStation`)
 
 Fluxo de três passos, feito para dois monitores: o do operador e um segundo
 (`ExternalWindow`, uma janela separada do navegador) virado para o inscrito.
@@ -108,6 +131,22 @@ canônico do inscrito.
 Arquivos: `src/utils/qrcode.ts` (`buildBadgeCode`, `parseBadgeCode`),
 `src/pages/admin/events/details/index.tsx` (`handleQrRead`),
 `src/components/qrScanner/index.tsx`.
+
+## Financeiro como primeira etapa (08/12/2026)
+
+Antes o check-in começava pela recepção. A aba **Financeiro** veio antes dela
+e é só baixa de pagamento: a baixa é a liberação para o crachá, sem etapa ou
+status próprio. A régua dos três postos ocupa a largura inteira
+(`NavTabs` com `fullWidth`; no celular continua rolando). A recepção ganhou a coluna Em aberto e a trava do crachá para
+quem deve. Arquivos: `src/pages/admin/checkin/index.tsx`,
+`src/features/admin/checkin/components/receptionStation.tsx`,
+`src/features/admin/checkin/types.ts` (`amountDue`).
+
+## Números do topo (08/12/2026)
+
+Os contadores (`CheckinStats`) ficam numa faixa baixa, para não tirar altura da lista: inscritos, não chegaram, na fila, em atendimento, concluídos e o % concluído, cada um com o número grande e o rótulo pequeno embaixo, separados por divisórias (três por linha no celular). As cores das etapas são as dos chips de situação da tabela (`corDoStatusCheckin`). No rodapé, uma barra fina de progresso com trilho neutro (antes o trilho era verde-escuro e a barra vazia parecia cheia). Os números seguem o recorte de grupo do cabeçalho.
+
+O cabeçalho (seletor Grupo e o chip Ao vivo) também ficou mais justo: menos espaço interno na superfície e o seletor com 190px.
 
 ## Filtro e ordenação das colunas (08/12/2026)
 

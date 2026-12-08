@@ -12,10 +12,13 @@ import {
   useTheme,
 } from '@mui/material';
 import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
-import { HowToReg, Search, Undo } from '@mui/icons-material';
+import { CheckCircle, HowToReg, Paid, Search, Undo } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import { useSearchCheckin } from '../api/getCheckin';
 import { useDeliverBadge, useUndoBadgeDelivery } from '../api/postCheckin';
+import { useGetPayments } from '../../events/api/getPayments';
+import { ModalPayment } from '../../events/components/modalPayments';
+import { PaymentResponse } from '../../../../types/user';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { InputSelect } from '../../../../components/inputSelect';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
@@ -27,9 +30,11 @@ import CustomChip from '../../../../components/customChip';
 import {
   superficieSx,
 } from '../../../../components/listPageStyles';
-import { formatCPF } from '../../../../utils';
+import { formatCPF, formatCurrency } from '../../../../utils';
+import { queryClient } from '../../../../config/lib/react-query/query-client';
 import {
   CHECKIN_REFETCH_MS,
+  GET_CHECKIN_SEARCH,
   corDoStatusCheckin,
   CHECKIN_STATUS_LABEL,
   CHECKIN_STATUS_ORDER,
@@ -46,6 +51,12 @@ import { iconeDeFiltro } from '../../../../components/filtroDeLista';
 
 interface ReceptionStationProps {
   eventId: string;
+  /**
+   * O financeiro é o mesmo balcão com outra ação na linha: dá baixa no que a
+   * pessoa deve, e a baixa é a liberação. A recepção só entrega o crachá a
+   * quem não tem nada em aberto.
+   */
+  posto: 'financeiro' | 'recepcao';
   /** Recorte escolhido pelo operador; vazio mostra o evento inteiro */
   grupo: string;
 }
@@ -57,14 +68,18 @@ const normalizar = (valor?: string | null) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
+/** Cobrança que o financeiro ainda tem a receber, como no servidor */
+const EM_ABERTO = ['WAITING', 'DECLINED'];
+
 /**
- * Posto 1 — reconhecimento e entrega do crachá.
+ * Posto 1 — financeiro; posto 2 — reconhecimento e entrega do crachá.
  *
  * A lista inteira do evento fica na tela e o campo apenas filtra, como no resto
  * do sistema: a recepção precisa enxergar quem ainda não chegou sem depender de
  * lembrar o nome exato de quem está no balcão.
  */
-function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
+function ReceptionStation({ eventId, posto, grupo }: ReceptionStationProps) {
+  const noFinanceiro = posto === 'financeiro';
   /**
    * Evento sem o módulo de quartos não aloca ninguém — o modal da entrega não
    * pode mandar o recepcionista "definir o quarto na aba Quartos", que nem
@@ -85,6 +100,60 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
   const campoFiltro = useRef<HTMLInputElement>(null);
   const theme = useTheme();
   const coresDeStatus = corDoStatusCheckin(theme);
+
+  /**
+   * A baixa é a do painel de pagamentos, no mesmo modal, sem sair do
+   * check-in.
+   */
+  const { data: pagamentosDoEvento } = useGetPayments(
+    { eventId },
+    { enabled: !!eventId && noFinanceiro }
+  );
+  /** As cobranças em aberto de quem está no balcão, uma aba para cada */
+  const [aReceber, setAReceber] = useState<PaymentResponse[]>([]);
+  const [pagamentoAberto, setPagamentoAberto] =
+    useState<PaymentResponse | null>(null);
+
+  const darBaixa = (participante: CheckinParticipant) => {
+    const abertos = (pagamentosDoEvento || []).filter(
+      (pagamento) =>
+        pagamento.userId === participante.userId &&
+        EM_ABERTO.includes(pagamento.status)
+    );
+    if (!abertos.length) {
+      toast.info('As cobranças ainda estão carregando. Tente de novo.');
+      return;
+    }
+    setAReceber(abertos);
+    setPagamentoAberto(abertos[0]);
+  };
+
+  /**
+   * Baixa é um pagamento por vez. Sobrando outro em aberto, o modal segue
+   * nele em vez de fechar, que dava a impressão de que todos tinham ido.
+   */
+  const aposBaixa = (pagamentoId: string) => {
+    const restantes = aReceber.filter((p) => p.id !== pagamentoId);
+    if (!restantes.length) {
+      fecharPagamento();
+      return;
+    }
+    setAReceber(restantes);
+    setPagamentoAberto(restantes[0]);
+    queryClient.invalidateQueries(GET_CHECKIN_SEARCH);
+    toast.info(
+      restantes.length === 1
+        ? 'Falta dar baixa em mais 1 pagamento.'
+        : `Faltam dar baixa em mais ${restantes.length} pagamentos.`
+    );
+  };
+
+  const fecharPagamento = () => {
+    setPagamentoAberto(null);
+    setAReceber([]);
+    // o valor em aberto da linha vem da lista do check-in
+    queryClient.invalidateQueries(GET_CHECKIN_SEARCH);
+  };
 
   // a lista vem inteira de uma vez e o filtro roda no cliente — sem ida ao
   // servidor a cada tecla, o resultado aparece instantâneo no balcão
@@ -155,12 +224,62 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
       onError: () => setRevertendo(null),
     });
 
+  /** Financeiro: a baixa é a liberação; sem nada em aberto, não há o que fazer */
+  const acaoDoFinanceiro = (participante: CheckinParticipant) =>
+    participante.amountDue > 0 ? (
+      <Button
+        size="small"
+        variant="contained"
+        color="warning"
+        startIcon={<Paid />}
+        onClick={() => darBaixa(participante)}
+      >
+        Dar baixa {formatCurrency(participante.amountDue)}
+      </Button>
+    ) : (
+      <Stack
+        direction="row"
+        alignItems="center"
+        spacing={0.5}
+        sx={{ color: 'success.main' }}
+      >
+        <CheckCircle fontSize="small" />
+        <Typography variant="body2" fontWeight={600}>
+          Quitado
+        </Typography>
+      </Stack>
+    );
+
   /**
    * Entregou por engano? A mesma linha que entregou o crachá reverte. Quem já
    * passou da fila da foto pede confirmação antes: reverter ali descarta o
    * atendimento que o outro posto já fez.
    */
   const acaoDoParticipante = (participante: CheckinParticipant) => {
+    if (noFinanceiro) return acaoDoFinanceiro(participante);
+
+    // o servidor também recusa: a baixa no financeiro vem antes do crachá
+    if (participante.status === 'PENDING' && participante.amountDue > 0) {
+      return (
+        <Tooltip
+          title={`${formatCurrency(
+            participante.amountDue
+          )} em aberto: o participante passa primeiro no financeiro`}
+        >
+          <span>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<HowToReg />}
+              disabled
+            >
+              Entregar crachá
+            </Button>
+          </span>
+        </Tooltip>
+      );
+    }
+
     if (participante.status === 'PENDING') {
       return (
         <Button
@@ -264,6 +383,13 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
           .join(', ') || '—',
     },
     {
+      field: 'amountDue',
+      headerName: 'Em aberto',
+      width: 130,
+      type: 'number',
+      valueFormatter: ({ value }) => (value > 0 ? formatCurrency(value) : '—'),
+    },
+    {
       field: 'status',
       headerName: 'Situação',
       width: 160,
@@ -325,7 +451,11 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
                 ? `${lista.length} de ${todos.length} inscritos`
                 : `${todos.length} inscritos ${
                     grupo === TODOS_OS_GRUPOS ? 'no evento' : `em ${grupo}`
-                  } — o participante é encaminhado ao posto de foto após a entrega`
+                  } — ${
+                    noFinanceiro
+                      ? 'com a baixa, o participante segue para a recepção pegar o crachá'
+                      : 'o participante é encaminhado ao posto de foto após a entrega'
+                  }`
             }
             sx={{ flex: 1 }}
           />
@@ -389,6 +519,17 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
           revertendo && reverterEntrega({ eventId, userId: revertendo.userId })
         }
       />
+
+      {pagamentoAberto && (
+        <ModalPayment
+          open
+          handleClose={fecharPagamento}
+          payment={pagamentoAberto}
+          pagamentos={aReceber}
+          onTrocarPagamento={setPagamentoAberto}
+          onSalvo={aposBaixa}
+        />
+      )}
     </Stack>
   );
 }

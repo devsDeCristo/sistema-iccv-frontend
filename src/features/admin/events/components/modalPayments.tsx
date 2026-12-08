@@ -34,6 +34,12 @@ interface ModalPaymentProps {
   /** os pagamentos da pessoa (aba "Todos"): com mais de um, viram abas */
   pagamentos?: PaymentResponse[];
   onTrocarPagamento?: (pagamento: PaymentResponse) => void;
+  /**
+   * No lugar de fechar ao salvar: quem abriu decide. O financeiro do check-in
+   * passa para o próximo pagamento em aberto — fechar depois do primeiro dava
+   * a impressão de que todos tinham recebido baixa.
+   */
+  onSalvo?: (pagamentoId: string) => void;
 }
 
 // O `accept` do input é só uma sugestão na caixa de diálogo do SO, e o
@@ -79,6 +85,7 @@ export function ModalPayment({
   payment,
   pagamentos,
   onTrocarPagamento,
+  onSalvo,
 }: ModalPaymentProps) {
   const theme = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -87,6 +94,11 @@ export function ModalPayment({
   const status = useWatch({ control, name: 'status' });
   const codeTransaction = useWatch({ control, name: 'codeTransaction' });
   const receiptFile = useWatch({ control, name: 'receiptFile' });
+  /**
+   * Dinheiro não tem comprovante: na baixa, o servidor gera o termo de
+   * recebimento em nome de quem deu baixa, e ele vira o recibo do pagamento.
+   */
+  const emDinheiro = useWatch({ control, name: 'method' }) === 'CASH';
 
   const [isDragging, setIsDragging] = useState(false);
   const [openReceiptPreview, setOpenReceiptPreview] = useState(false);
@@ -119,6 +131,9 @@ export function ModalPayment({
     payment?.payload?.comprovanteFilePath ||
     payment?.payload?.comprovanteFileUrl
   );
+  // em dinheiro, sem recibo ainda, quem ocupa o lugar é o aviso do termo
+  const mostraRecibo =
+    (status === 'PAID' || temComprovante) && !(emDinheiro && !temComprovante);
   const existingReceiptUrl = useComprovante(
     temComprovante ? payment?.id : null
   );
@@ -137,9 +152,10 @@ export function ModalPayment({
   };
 
   const { mutate: putUpdatePayment } = usePutUpdatePayment({
-    onSuccess: () => {
+    onSuccess: (_, { id }) => {
       reset();
-      handleClose();
+      if (onSalvo) onSalvo(id);
+      else handleClose();
     },
   });
 
@@ -495,7 +511,19 @@ export function ModalPayment({
                 </Grid>
               )}
 
-              {(status === 'PAID' || temComprovante) && (
+              {status === 'PAID' && emDinheiro && !temComprovante && (
+                <Grid item xs={12}>
+                  <Title title="Recibo" />
+                  <Typography fontSize={14} color="text.secondary">
+                    Pagamento em dinheiro não precisa de comprovante. Ao salvar,
+                    o sistema gera o termo de recebimento com os seus dados,
+                    declarando que você recebeu o valor e se responsabiliza por
+                    ele.
+                  </Typography>
+                </Grid>
+              )}
+
+              {mostraRecibo && (
                 <Grid item xs={12}>
                   <Title title="Recibo" />
 
@@ -506,6 +534,7 @@ export function ModalPayment({
                       validate: (file) => {
                         if (
                           status === 'PAID' &&
+                          !emDinheiro &&
                           !file &&
                           !codeTransaction &&
                           !temComprovante
@@ -726,6 +755,7 @@ export function ModalPayment({
                 sx={{ mt: 3 }}
                 disabled={
                   status === 'PAID' &&
+                  !emDinheiro &&
                   !receiptFile &&
                   !codeTransaction &&
                   !temComprovante

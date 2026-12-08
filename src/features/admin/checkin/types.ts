@@ -16,6 +16,11 @@ export interface CheckinParticipant {
   bedroom: string | null;
   teams: { name: string; role: 'LEADER' | 'MEMBER' }[];
   status: CheckinStatus;
+  /**
+   * O que falta pagar no evento, em reais: cobranças aguardando ou recusadas.
+   * Acima de zero, o crachá só sai depois da baixa no financeiro.
+   */
+  amountDue: number;
   badgeDeliveredAt: string | null;
   calledAt: string | null;
   doneAt: string | null;
