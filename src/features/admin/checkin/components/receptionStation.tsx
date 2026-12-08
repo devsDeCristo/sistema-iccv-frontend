@@ -267,14 +267,13 @@ function ReceptionStation({ eventId, grupo }: ReceptionStationProps) {
       field: 'status',
       headerName: 'Situação',
       width: 160,
+      // o rótulo, que é o que o filtro e a ordenação comparam
+      valueGetter: (params) =>
+        CHECKIN_STATUS_LABEL[params.row.status as CheckinParticipant['status']],
       renderCell: (params) => (
         <CustomChip
           size="small"
-          label={
-            CHECKIN_STATUS_LABEL[
-              params.row.status as CheckinParticipant['status']
-            ]
-          }
+          label={params.value}
           customColor={
             coresDeStatus[params.row.status as CheckinParticipant['status']]
           }

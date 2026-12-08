@@ -223,3 +223,7 @@ Arquivos: `src/features/news/types.ts`, `src/features/news/api/getNews.tsx`,
 `src/features/news/api/getWhatsappGroups.tsx`,
 `src/features/news/api/saveNews.tsx`, `src/features/news/api/resendNews.tsx`,
 `src/features/news/api/deleteNews.tsx`.
+
+## Filtro e ordenação das colunas (08/12/2026)
+
+Lista de notícias: coluna Situação (Publicada, Agendada, Rascunho). O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

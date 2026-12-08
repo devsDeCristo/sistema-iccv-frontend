@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import {
   formatCPF,
-  formatDate,
+  dataDoCalendario,
   formatDateTime,
   semAcento,
 } from '../../../../utils';
@@ -196,7 +196,10 @@ function ListUsersWaitList({
       field: 'birthday',
       headerName: 'Nascimento',
       width: 130,
-      valueGetter: (params) => formatDate(params.row.birthday),
+      type: 'date',
+      valueGetter: (params) => dataDoCalendario(params.row.birthday),
+      valueFormatter: (params) =>
+        params.value ? (params.value as Date).toLocaleDateString('pt-BR') : '',
     },
     {
       field: 'city',
@@ -220,10 +223,18 @@ function ListUsersWaitList({
       field: 'groupsRegistration',
       headerName: 'Ingresso',
       width: 150,
+      // o texto da célula: a lista de grupos é objeto, e o filtro não a lia
+      valueGetter: (params) =>
+        (params.row.groupsRegistration ?? [])
+          .flatMap(
+            (group: { name: string; roles: { description: string }[] }) =>
+              group.roles.map((role) => `${group.name} - ${role.description}`)
+          )
+          .join(', '),
       renderCell: (params) => (
         <Stack direction="column" gap={1} sx={{ p: 0.5 }}>
-          {Array.isArray(params.value) &&
-            params.value.map((group: any) =>
+          {Array.isArray(params.row.groupsRegistration) &&
+            params.row.groupsRegistration.map((group: any) =>
               group.roles.map((role: any) => (
                 <Typography
                   key={role.id}

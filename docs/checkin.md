@@ -108,3 +108,7 @@ canônico do inscrito.
 Arquivos: `src/utils/qrcode.ts` (`buildBadgeCode`, `parseBadgeCode`),
 `src/pages/admin/events/details/index.tsx` (`handleQrRead`),
 `src/components/qrScanner/index.tsx`.
+
+## Filtro e ordenação das colunas (08/12/2026)
+
+Recepção: coluna Situação. O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

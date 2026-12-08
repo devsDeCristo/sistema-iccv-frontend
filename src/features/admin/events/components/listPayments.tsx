@@ -220,15 +220,15 @@ function ListPayments({
       field: 'method',
       headerName: 'Método de Pagamento',
       width: 180,
+      // o rótulo, e não o código: é com ele que o filtro e a ordenação do
+      // cabeçalho comparam (com `PIX` no valor, filtrar "Pix" não achava nada)
       valueGetter: (params) =>
         distintos(params.row as Linha, 'method').length > 1
           ? 'Vários'
-          : params.row.method,
+          : PAYMENT_METHODS(params.row.method),
       renderCell: (params) => (
         <CustomChip
-          label={
-            params.value === 'Vários' ? 'Vários' : PAYMENT_METHODS(params.value)
-          }
+          label={params.value}
           customColor={theme.palette.chips.info}
         />
       ),
@@ -241,22 +241,22 @@ function ListPayments({
       // pessoa com pagamentos em situações diferentes: "1 de 2 pagos"
       valueGetter: (params) => {
         const linha = params.row as Linha;
-        if (distintos(linha, 'status').length <= 1) return linha.status;
+        if (distintos(linha, 'status').length <= 1) {
+          return PAYMENT_STATUS(linha.status);
+        }
         const pagamentos = linha.pagamentos ?? [];
         const pagos = pagamentos.filter((p) => p.status === 'PAID').length;
         return `${pagos} de ${pagamentos.length} pagos`;
       },
       renderCell: (params) => {
-        const resumo =
-          !!(params.row as Linha).pagamentos &&
-          params.value !== params.row.status;
+        const resumo = distintos(params.row as Linha, 'status').length > 1;
         return (
           <CustomChip
-            label={resumo ? params.value : PAYMENT_STATUS(params.value)}
+            label={params.value}
             customColor={
               resumo
                 ? theme.palette.chips.alert
-                : PAYMENT_STATUS_COLOR(params.value, theme)
+                : PAYMENT_STATUS_COLOR(params.row.status, theme)
             }
           />
         );
@@ -274,12 +274,10 @@ function ListPayments({
       valueGetter: (params) =>
         distintos(params.row as Linha, 'receivedFrom').length > 1
           ? 'Várias'
-          : params.row.receivedFrom,
+          : PAYMENT_ORIGIN(params.row.receivedFrom),
       renderCell: (params) => (
         <CustomChip
-          label={
-            params.value === 'Várias' ? 'Várias' : PAYMENT_ORIGIN(params.value)
-          }
+          label={params.value}
           customColor={theme.palette.info.main}
         />
       ),

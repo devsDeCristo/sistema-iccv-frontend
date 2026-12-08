@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import {
   formatCPF,
-  formatDate,
+  dataDoCalendario,
   formatDateTime,
   semAcento,
 } from '../../../../utils';
@@ -77,6 +77,14 @@ const getSelectedRowsToExport = ({
   }
   return gridFilteredSortedRowIdsSelector(apiRef);
 };
+/** A palavra da liberação de menor, uma por estado: a coluna é estreita */
+const LIBERACAO: Record<string, string> = {
+  NOT_REQUIRED: 'Liberado',
+  PENDING: 'Aguardando',
+  APPROVED: 'Autorizado',
+  REJECTED: 'Recusado',
+};
+
 const renderCellWithCopy = (value: string | number) => {
   const handleCopy = () => {
     navigator.clipboard.writeText(String(value));
@@ -259,7 +267,10 @@ function ListUsers({
       field: 'birthday',
       headerName: 'Nascimento',
       width: 130,
-      valueGetter: (params) => formatDate(params.row.birthday),
+      type: 'date',
+      valueGetter: (params) => dataDoCalendario(params.row.birthday),
+      valueFormatter: (params) =>
+        params.value ? (params.value as Date).toLocaleDateString('pt-BR') : '',
       // a idade embaixo é a do primeiro dia do evento, e não a de hoje: é ela
       // que decide se a pessoa é menor e precisa de liberação
       renderCell: (params) => {
@@ -267,7 +278,7 @@ function ListUsers({
         return (
           <Stack sx={{ py: 1 }}>
             <Typography variant="body2" noWrap>
-              {params.value}
+              {params.formattedValue}
             </Typography>
             {idade !== null && (
               <Typography variant="caption" color="text.secondary" noWrap>
@@ -283,6 +294,9 @@ function ListUsers({
       headerName: 'Liberação',
       width: 120,
       sortable: false,
+      // a palavra do chip, para o filtro achar "Aguardando"
+      valueGetter: (params) =>
+        LIBERACAO[params.row.minorApprovalStatus || 'NOT_REQUIRED'],
       renderCell: (params) => {
         const status = params.row.minorApprovalStatus || 'NOT_REQUIRED';
         // a pergunta da coluna é "pode participar?": maior de idade já está
@@ -290,19 +304,19 @@ function ListUsers({
         // chip neutro de antes não dizia nada. Aguardando em laranja, a cor
         // de atenção do sistema. Uma palavra por estado, para a coluna ser
         // estreita.
-        const config: Record<string, { label: string; color: string }> = {
-          NOT_REQUIRED: { label: 'Liberado', color: theme.palette.chips.success },
-          PENDING: { label: 'Aguardando', color: theme.palette.chips.alert },
-          APPROVED: { label: 'Autorizado', color: theme.palette.chips.success },
-          REJECTED: { label: 'Recusado', color: theme.palette.chips.canceled },
+        const color: Record<string, string> = {
+          NOT_REQUIRED: theme.palette.chips.success,
+          PENDING: theme.palette.chips.alert,
+          APPROVED: theme.palette.chips.success,
+          REJECTED: theme.palette.chips.canceled,
         };
-        const { label, color } = config[status];
+        const label = params.value;
         const clickable = status !== 'NOT_REQUIRED' && isAdminDoEvento;
 
         return (
           <CustomChip
             label={label}
-            customColor={color}
+            customColor={color[status]}
             size="small"
             onClick={
               clickable
@@ -318,9 +332,12 @@ function ListUsers({
       field: 'city',
       headerName: 'Endereço',
       width: 170,
+      // cidade e bairro: o filtro acha pelos dois
+      valueGetter: (params) =>
+        [params.row.city, params.row.neighborhood].filter(Boolean).join(' · '),
       renderCell: (params) => (
         <Stack direction="column" gap={1} sx={{ p: 0.5 }}>
-          <Typography>{params.value}</Typography>
+          <Typography>{params.row.city}</Typography>
           <Typography sx={{ mt: -1.5, fontWeight: 300, fontSize: '0.85rem' }}>
             {params.row.neighborhood}
           </Typography>
@@ -413,6 +430,11 @@ function ListUsers({
       field: 'bedrooms',
       headerName: 'Quartos',
       width: 200,
+      // os nomes, e não a lista de objetos: é o que o filtro compara
+      valueGetter: (params) =>
+        (params.row.bedrooms ?? [])
+          .map((b: { name: string }) => b.name)
+          .join(', '),
       renderCell: (params) => (
         <Stack
           direction="row"
@@ -435,6 +457,10 @@ function ListUsers({
       field: 'teams',
       headerName: 'Equipes',
       width: 200,
+      valueGetter: (params) =>
+        (params.row.teams ?? [])
+          .map((t: { name: string }) => t.name)
+          .join(', '),
       renderCell: (params) => (
         <Stack
           direction="row"

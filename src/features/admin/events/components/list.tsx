@@ -192,14 +192,17 @@ function List({
       width: 124,
       align: 'center',
       headerAlign: 'center',
+      // o nome do tipo, que é o que o filtro e a ordenação comparam
+      valueGetter: (params) =>
+        EVENT_TYPE_LABELS[params.row.type as EventType] ?? 'Cursilho',
       renderCell: (params) => {
         // sem tipo (eventos antigos) vale o Cursilho
-        const tipo: EventType = params.value ?? 'CURSILHO';
+        const tipo: EventType = params.row.type ?? 'CURSILHO';
         const Icone = ICONE_DO_TIPO[tipo] ?? ICONE_DO_TIPO.CURSILHO;
         return (
           <Chip
             icon={<Icone />}
-            label={EVENT_TYPE_LABELS[tipo] ?? 'Cursilho'}
+            label={params.value}
             size="small"
             color="secondary"
             // o small encosta o ícone na borda (4px); 8px dá respiro
@@ -321,14 +324,16 @@ function List({
       width: 100,
       align: 'center',
       headerAlign: 'center',
+      valueGetter: (params) =>
+        EVENT_STATUS_LABELS[params.row.status] || 'Inativo',
       renderCell: (params) => (
         <CustomChip
-          label={EVENT_STATUS_LABELS[params.value] || 'Inativo'}
+          label={params.value}
           // teste em cor de atenção: é um evento que existe mas não está no ar
           customColor={
-            params.value === 'ACTIVE'
+            params.row.status === 'ACTIVE'
               ? theme.palette.chips.success
-              : params.value === 'TEST'
+              : params.row.status === 'TEST'
                 ? theme.palette.chips.alert
                 : theme.palette.chips.canceled
           }

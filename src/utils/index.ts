@@ -58,6 +58,18 @@ export function formatDate(date: Date) {
 }
 
 /**
+ * Data de calendário (nascimento) como data local, para coluna `type: 'date'`
+ * do grid: ele ordena e filtra pelo `Date`, no fuso local, e a meia-noite UTC
+ * gravada cairia no dia anterior. Com o texto "dd/mm/aaaa" no valor, ordenar
+ * punha 01/12 antes de 31/01 e o filtro de data não existia.
+ */
+export function dataDoCalendario(data?: string | Date | null): Date | null {
+  if (!data) return null;
+  const d = new Date(data);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/**
  * Idade completa (anos) que `birthday` tem em `atDate`. Sem padrão para
  * `atDate` de propósito: quem chama decide se a base é hoje (cadastro do
  * usuário) ou a data de um evento (elegibilidade de menor de idade para

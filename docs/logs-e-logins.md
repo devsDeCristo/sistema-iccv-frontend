@@ -79,3 +79,8 @@ Uma linha por tentativa de entrada no sistema, bem-sucedida ou recusada — logi
 Total de tentativas no período, logins aceitos e falhas — no mesmo filtro da listagem.
 
 Arquivos: `src/pages/admin/logins/index.tsx`, `src/features/admin/logs/components/listLoginAttempts.tsx`, `src/features/admin/logs/api/getLogs.tsx` (tipos `LoginAttempt`, `useGetLoginAttempts`).
+
+## Sem filtro e ordenação no cabeçalho (08/12/2026)
+
+As tabelas de atividades e de tentativas de login são paginadas no servidor (25 por página, de milhares): o filtro e a ordenação do cabeçalho do grid mexiam só na página aberta e pareciam valer para tudo. Estão desligados (`disableColumnFilter` e colunas sem `sortable`); quem filtra são os campos acima da tabela, que consultam o servidor.
+

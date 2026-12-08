@@ -218,3 +218,7 @@ XLSX não precisa: lá a célula já é texto.
 A lista de inscritos não traz mais a ficha de cuidado (saúde, religião,
 emergência, termo do menor) para a tesouraria: ver `docs/inscricoes.md` do
 backend.
+
+## Filtro e ordenação das colunas (08/12/2026)
+
+Inscritos: Nascimento vira data de verdade (`type: 'date'`, `dataDoCalendario`; antes era o texto "dd/mm/aaaa" e ordenar punha 01/12 antes de 31/01), Liberação, Endereço (cidade e bairro), Quartos e Equipes. Lista de espera: Nascimento e Ingresso. O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

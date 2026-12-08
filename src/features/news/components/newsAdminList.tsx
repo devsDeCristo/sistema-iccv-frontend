@@ -173,21 +173,27 @@ function NewsAdminList({
       field: 'isPublished',
       headerName: 'Situação',
       width: 120,
+      // a palavra do chip: com o booleano no valor, o filtro não tinha o que
+      // comparar com "Rascunho"
+      valueGetter: (params) =>
+        params.row.isPublished
+          ? (params.row as News).publishedAt
+            ? 'Publicada'
+            : 'Agendada'
+          : 'Rascunho',
       renderCell: (params) => {
         // publicada sem data = agendada: entra no mural no primeiro horário
-        const agendada = params.value && !(params.row as News).publishedAt;
+        const agendada = params.value === 'Agendada';
 
         return (
           <Stack alignItems="flex-start" gap={0.25}>
             <CustomChip
               size="small"
-              label={
-                agendada ? 'Agendada' : params.value ? 'Publicada' : 'Rascunho'
-              }
+              label={params.value}
               customColor={
                 agendada
                   ? theme.palette.chips.info
-                  : params.value
+                  : params.row.isPublished
                     ? theme.palette.chips.success
                     : theme.palette.chips.pending
               }

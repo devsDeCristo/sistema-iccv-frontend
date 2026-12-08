@@ -30,7 +30,7 @@ import { Role, ROLE_LABELS } from '../../../../constants/roles';
 import { useRole } from '../../../../hooks/useRole';
 import {
   formatCPF,
-  formatDate,
+  dataDoCalendario,
   formatDateTime,
   formatPhoneNumber,
   semAcento,
@@ -96,6 +96,11 @@ const naoTerminou = (endDate?: string) => {
     String(agora.getDate()).padStart(2, '0'),
   ].join('-');
   return endDate.slice(0, 10) >= hoje;
+};
+
+/** Um evento da pessoa, como vem na lista de usuários */
+type EventoDaPessoa = {
+  event: { status: string; endDate: string; name: string };
 };
 
 const renderCellWithCopy = (value: string | number) => {
@@ -287,13 +292,22 @@ function List({ search }: { search: string }) {
       headerName: 'Data de nascimento',
       flex: 1,
       minWidth: 120,
-      valueGetter: (params) => formatDate(params.row.birthday),
+      type: 'date',
+      valueGetter: (params) => dataDoCalendario(params.row.birthday),
+      valueFormatter: (params) =>
+        params.value ? (params.value as Date).toLocaleDateString('pt-BR') : '',
     },
     {
       field: 'contato',
       headerName: 'Contato',
       flex: 1,
       minWidth: 250,
+      // a linha não tem `contato`: sem isto o filtro e a ordenação da coluna
+      // não tinham o que comparar
+      valueGetter: (params) =>
+        [formatPhoneNumber(params.row.cellphone), params.row.email]
+          .filter(Boolean)
+          .join(' · '),
       renderCell: (params) => {
         return (
           <Box
@@ -343,6 +357,16 @@ function List({ search }: { search: string }) {
       headerName: 'Eventos',
       minWidth: 240,
       flex: 3,
+      // os nomes dos eventos que aparecem nos chips (a lista vem com objetos)
+      valueGetter: (params) =>
+        ((params.row.events || []) as EventoDaPessoa[])
+          .filter(
+            (event) =>
+              event?.event?.status === 'ACTIVE' &&
+              naoTerminou(event.event.endDate)
+          )
+          .map((event) => event.event.name)
+          .join(', '),
       renderCell: (params) => {
         return (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -377,6 +401,23 @@ function List({ search }: { search: string }) {
       // cabe "Admin · " mais um nome curto de igreja; o que passar disso corta
       // com reticências e aparece inteiro na dica
       minWidth: 200,
+      // o texto dos chips: com o número do perfil no valor, filtrar "Admin"
+      // não achava ninguém, e ordenar seguia o número
+      valueGetter: (params) => {
+        const label =
+          ROLE_LABELS[Number(params.row.role)] ?? ROLE_LABELS[Role.USER];
+        const vinculos = isSuperAdmin
+          ? (params.row as User).churchRoles ?? []
+          : [];
+        return vinculos.length
+          ? vinculos
+              .map(
+                (vinculo) =>
+                  `${ROLE_LABELS[vinculo.role] ?? label} · ${vinculo.church.name}`
+              )
+              .join(', ')
+          : label;
+      },
       renderCell: (params: GridCellParams) => {
         // perfil desconhecido cai em Usuário, como antes
         const role = Number(params.row.role);

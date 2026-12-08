@@ -281,3 +281,7 @@ Arquivos: `src/pages/admin/events/edit/index.tsx`, `src/features/admin/events/ap
   desfazer um evento criado errado, não para uso rotineiro.
 
 Arquivos: `src/features/admin/events/components/modalDeleteEvent.tsx`, `src/features/admin/events/api/deleteEvent.tsx`.
+
+## Filtro e ordenação das colunas (08/12/2026)
+
+Lista de eventos: colunas Tipo e Status. O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

@@ -139,3 +139,7 @@ inscrição no evento (ver `docs/inscricao-no-evento.md`), não por esta tela.
 - `src/pages/users/edit/index.tsx` não é referenciado por nenhuma rota encontrada no código — parece ser uma versão anterior da edição pelo admin, hoje substituída por `src/pages/admin/users/edit/index.tsx`.
 - `src/pages/admin/users/utils.ts` e `src/pages/users/utils.ts` (`getRole`) não têm nenhum import ativo encontrado no código.
 - As regras de servidor (campos aceitos, vínculos por igreja, o que cada perfil edita) estão no `ic-backend`, em `docs/usuarios.md`.
+
+## Filtro e ordenação das colunas (08/12/2026)
+
+Lista de usuários: Data de nascimento vira data de verdade (`type: 'date'`), Contato (celular e e-mail; a linha não tem o campo `contato`, e a coluna não filtrava nada), Eventos (os nomes dos chips) e Permissão (o texto dos chips, com a igreja para o super admin). O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

@@ -174,6 +174,8 @@ function ListProductOrders({
       field: 'status',
       headerName: 'Status do pagamento',
       width: 160,
+      // o rótulo: com o código no valor, filtrar "Pago" não achava nada
+      valueGetter: (params) => PAYMENT_STATUS(params.row.status),
       renderCell: (params) => (
         <Tooltip title="Ver na aba de pagamentos">
           <Box
@@ -181,8 +183,8 @@ function ListProductOrders({
             sx={{ cursor: 'pointer' }}
           >
             <CustomChip
-              label={PAYMENT_STATUS(params.value)}
-              customColor={PAYMENT_STATUS_COLOR(params.value, theme)}
+              label={params.value}
+              customColor={PAYMENT_STATUS_COLOR(params.row.status, theme)}
               clickable
             />
           </Box>

@@ -464,13 +464,17 @@ function ListLoginAttempts({
       <Card sx={cardTabelaSx}>
         <DataGrid
           rows={items}
-          columns={columns}
+          columns={columns.map((coluna) => ({ ...coluna, sortable: false }))}
           loading={isFetching}
           getRowId={(row) => row.id}
           rowHeight={72}
           disableRowSelectionOnClick
           localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
           sx={dataGridSx(theme)}
+          // a página tem só 25 de milhares: ordenar ou filtrar pelo cabeçalho
+          // mexia só nelas e parecia valer para tudo. Quem filtra são os
+          // campos acima, no servidor
+          disableColumnFilter
           paginationMode="server"
           rowCount={data?.total ?? 0}
           paginationModel={{ page, pageSize: PAGE_SIZE }}
