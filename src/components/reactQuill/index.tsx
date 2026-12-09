@@ -1,28 +1,11 @@
 import { memo } from 'react';
 import ReactQuill from 'react-quill';
-import Quill from 'quill';
 import 'react-quill/dist/quill.snow.css';
+import './tamanhosDeFonte';
+import './fontes';
 // import ImageResize from "quill-image-resize-module-react";
 // Quill.register("modules/imageResize", ImageResize);
 
-// Register additional fonts for Quill
-try {
-  const Font = Quill.import('formats/font');
-  Font.whitelist = [
-    'sans-serif',
-    'serif',
-    'monospace',
-    'arial',
-    'times',
-    'georgia',
-    'courier',
-    'montserrat',
-    'roboto',
-  ];
-  Quill.register(Font, true);
-} catch (e) {
-  // ignore if Quill not available during SSR
-}
 interface ReactQuillProps {
   value: string;
   // onChange: (content: string) => void;

@@ -211,6 +211,22 @@ O **editor de texto rico** (`ReactQuillEditor`, Quill) não é um
 - fundo, borda, hover, foco e raio iguais aos dos campos;
 - ícones da barra em `text.secondary`, e o botão ativo na cor primária;
 - prop `error` para a borda vermelha de validação.
+- sem `overflow: hidden` na caixa: ele cortava as listas da barra e o balão
+  de link, que abrem para fora dela;
+- tamanho da fonte por número, em px (5 a 100, de 1 em 1, lista em
+  `src/components/reactQuill/tamanhosDeFonte.ts`), gravado como estilo inline
+  (`font-size: 18px`) em vez das classes `ql-size-small/large/huge` do Quill.
+  Editor e visualizador importam o mesmo arquivo: o visualizador também passa o
+  HTML pelo Quill, e um tamanho fora da lista seria descartado na leitura.
+  Texto antigo com `ql-size-*` perde o tamanho (no banco local não havia nenhum).
+- fonte também como estilo inline (`font-family: Georgia, serif`), lista em
+  `src/components/reactQuill/fontes.ts`: Roboto e Nunito (já do sistema), dez
+  do Google Fonts carregadas no `index.html` e as fontes comuns de computador,
+  com a família genérica de reserva. Antes eram classes `ql-font-*` sem CSS —
+  só serif e monospace mudavam o texto — e o seletor chamava todas de
+  "Sans Serif". No seletor, cada fonte aparece com o nome escrito nela; sem
+  fonte escolhida, "Padrão". Fonte fora da lista é descartada (inclusive em
+  texto colado).
 
 Antes ele usava o visual "snow" do Quill, com borda clara e ícones pretos que
 sumiam no tema escuro.

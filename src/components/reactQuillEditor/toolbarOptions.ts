@@ -1,14 +1,17 @@
 
+import { TAMANHOS_DE_FONTE } from "../reactQuill/tamanhosDeFonte"
+import { FONTES } from "../reactQuill/fontes"
+
 const colors = ["red","green","blue","orange","violet"]
 const formats = [
     [
         {
             className:"ql-font",
-            options:['sans-serif','serif','monospace','arial','times','georgia','courier','montserrat']
+            options:FONTES.map((fonte) => fonte.valor)
         },
         {
             className:"ql-size",
-            options:["small","large","huge"]
+            options:TAMANHOS_DE_FONTE
         }
     ],
     [

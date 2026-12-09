@@ -2,7 +2,8 @@ import { Box, Theme } from '@mui/material';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import CustomToolbar from './customToolbar';
-import Quill from 'quill';
+import '../reactQuill/tamanhosDeFonte';
+import { FONTES } from '../reactQuill/fontes';
 // @ts-ignore - no type declarations for 'quill-image-resize-module-react'
 // import ImageResize from "quill-image-resize-module-react";
 // Quill.register("modules/imageResize", ImageResize);
@@ -11,24 +12,6 @@ import Quill from 'quill';
 // import QuillResize from 'quill-resize-module';
 
 // Quill.register('modules/resize', QuillResize);
-// Register additional fonts for Quill
-try {
-  const Font = Quill.import('formats/font');
-  Font.whitelist = [
-    'sans-serif',
-    'serif',
-    'monospace',
-    'arial',
-    'times',
-    'georgia',
-    'courier',
-    'montserrat',
-    'roboto',
-  ];
-  Quill.register(Font, true);
-} catch (e) {
-  // ignore if Quill not available during SSR
-}
 interface ReactQuillEditorProps {
   value: string | undefined;
   onChange: (content: any) => void;
@@ -109,7 +92,9 @@ const visualDoCampo = (error?: boolean) => (theme: Theme) => {
     border: '1px solid',
     borderColor: error ? theme.palette.error.main : theme.palette.divider,
     backgroundColor: theme.palette.background.input,
-    overflow: 'hidden',
+    // sem `overflow: hidden`: ele cortava as listas da barra (tamanho, fonte,
+    // cor) e o balão de link, que abrem por fora da caixa. Barra e área de
+    // texto não têm fundo próprio, então não há canto vazando
     transition: 'border-color .15s',
     '&:hover': {
       borderColor: error ? theme.palette.error.main : theme.palette.border,
@@ -144,6 +129,23 @@ const visualDoCampo = (error?: boolean) => (theme: Theme) => {
     },
     '& .ql-snow .ql-picker-label:hover, & .ql-snow .ql-picker-label.ql-active, & .ql-snow .ql-picker-item:hover, & .ql-snow .ql-picker-item.ql-selected':
       { color: ativo },
+    // tamanho em px: o snow só tem rótulo para small/large/huge; aqui o
+    // próprio número vira o rótulo, no botão e na lista
+    '& .ql-snow .ql-picker.ql-size .ql-picker-label[data-value]::before, & .ql-snow .ql-picker.ql-size .ql-picker-item[data-value]::before':
+      { content: 'attr(data-value)' },
+    '& .ql-snow .ql-picker.ql-size .ql-picker-options, & .ql-snow .ql-picker.ql-font .ql-picker-options':
+      { maxHeight: 240, overflowY: 'auto' },
+    // fonte: o snow só tem rótulo para serif e monospace, e chamava todo o
+    // resto de "Sans Serif". Cada uma ganha o nome, escrito nela mesma
+    '& .ql-snow .ql-picker.ql-font': { width: 150 },
+    '& .ql-snow .ql-picker.ql-font .ql-picker-label:not([data-value])::before, & .ql-snow .ql-picker.ql-font .ql-picker-item:not([data-value])::before':
+      { content: '"Padrão"' },
+    ...Object.fromEntries(
+      FONTES.map(({ nome, valor }) => [
+        `& .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="${valor}"]::before, & .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="${valor}"]::before`,
+        { content: `"${nome}"`, fontFamily: valor },
+      ])
+    ),
     '& .ql-snow .ql-picker-options': {
       backgroundColor: theme.palette.background.paper,
       border: `1px solid ${theme.palette.divider}`,
