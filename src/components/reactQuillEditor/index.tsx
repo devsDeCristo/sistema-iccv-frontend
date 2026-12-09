@@ -1,7 +1,10 @@
+import { useMemo, useState } from 'react';
 import { Box, Theme } from '@mui/material';
 import ReactQuill from 'react-quill';
+import type Quill from 'quill';
 import 'react-quill/dist/quill.snow.css';
 import CustomToolbar from './customToolbar';
+import { SeletorDeCor } from './seletorDeCor';
 import '../reactQuill/tamanhosDeFonte';
 import { FONTES } from '../reactQuill/fontes';
 // @ts-ignore - no type declarations for 'quill-image-resize-module-react'
@@ -17,6 +20,16 @@ interface ReactQuillEditorProps {
   onChange: (content: any) => void;
   /** borda vermelha, como a de um TextField com erro */
   error?: boolean;
+}
+
+type FormatoDeCor = 'color' | 'background';
+
+/** O painel de cor aberto: em qual botão, para qual trecho do texto */
+interface PainelDeCor {
+  formato: FormatoDeCor;
+  ancora: HTMLElement;
+  quill: Quill;
+  trecho: { index: number; length: number };
 }
 
 const modules = {
@@ -161,6 +174,41 @@ const visualDoCampo = (error?: boolean) => (theme: Theme) => {
 };
 
 function ReactQuillEditor({ value, onChange, error }: ReactQuillEditorProps) {
+  const [painel, setPainel] = useState<PainelDeCor | null>(null);
+
+  // os botões de cor da barra abrem o `SeletorDeCor`. O trecho é guardado na
+  // hora do clique: com o painel aberto o editor perde o foco e a seleção.
+  // Memorizado porque o `react-quill` recria o editor se `modules` mudar
+  const modulos = useMemo(() => {
+    const abrir = (formato: FormatoDeCor) =>
+      function (this: { quill: Quill; container: HTMLElement }) {
+        const ancora = this.container.querySelector<HTMLElement>(
+          `button.ql-${formato}`
+        );
+        const trecho = this.quill.getSelection(true);
+        if (ancora && trecho) {
+          setPainel({ formato, ancora, quill: this.quill, trecho });
+        }
+      };
+    return {
+      ...modules,
+      toolbar: {
+        ...modules.toolbar,
+        handlers: { color: abrir('color'), background: abrir('background') },
+      },
+    };
+  }, []);
+
+  const aplicarCor = (cor: string | false) => {
+    if (!painel) return;
+    const { quill, trecho, formato } = painel;
+    quill.setSelection(trecho.index, trecho.length, 'silent');
+    quill.format(formato, cor, 'user');
+    setPainel(null);
+  };
+
+  const corAtual = painel?.quill.getFormat(painel.trecho)[painel.formato];
+
   return (
     <Box sx={visualDoCampo(error)}>
       <CustomToolbar />
@@ -168,8 +216,15 @@ function ReactQuillEditor({ value, onChange, error }: ReactQuillEditorProps) {
         theme="snow"
         value={value}
         onChange={onChange}
-        modules={modules}
+        modules={modulos}
         formats={formats}
+      />
+      <SeletorDeCor
+        ancora={painel?.ancora ?? null}
+        titulo={painel?.formato === 'background' ? 'Cor de fundo' : 'Cor do texto'}
+        corInicial={typeof corAtual === 'string' ? corAtual : false}
+        onAplicar={aplicarCor}
+        onFechar={() => setPainel(null)}
       />
     </Box>
   );

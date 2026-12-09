@@ -33,7 +33,7 @@ export function ehCorHex(valor?: string | null): valor is string {
   return !!valor && /^#[0-9a-fA-F]{6}$/.test(valor);
 }
 
-function paraHex(r: number, g: number, b: number) {
+export function paraHex(r: number, g: number, b: number) {
   const parte = (valor: number) =>
     Math.max(0, Math.min(255, Math.round(valor)))
       .toString(16)

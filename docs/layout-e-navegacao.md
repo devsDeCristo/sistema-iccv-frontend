@@ -227,6 +227,15 @@ O **editor de texto rico** (`ReactQuillEditor`, Quill) não é um
   "Sans Serif". No seletor, cada fonte aparece com o nome escrito nela; sem
   fonte escolhida, "Padrão". Fonte fora da lista é descartada (inclusive em
   texto colado).
+- cor do texto e do fundo: os botões da barra abrem o `SeletorDeCor`
+  (`src/components/reactQuillEditor/seletorDeCor.tsx`), um painel com área de
+  saturação e barra de matiz (`react-colorful`), campos HEX e R/G/B que andam
+  juntos, 14 cores rápidas (um clique aplica) e os botões "Remover" e
+  "Aplicar". Arrastar não aplica — só "Aplicar", para não encher o desfazer de
+  passos intermediários. O trecho selecionado é guardado no clique do botão,
+  porque com o painel aberto o editor perde o foco. O painel lê a cor atual em
+  hex ou `rgb()` (o navegador devolve o estilo em `rgb()`). Cor não tem lista
+  fechada: qualquer uma é gravada como estilo inline.
 
 Antes ele usava o visual "snow" do Quill, com borda clara e ícones pretos que
 sumiam no tema escuro.

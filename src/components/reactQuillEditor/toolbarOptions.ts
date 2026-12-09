@@ -2,7 +2,6 @@
 import { TAMANHOS_DE_FONTE } from "../reactQuill/tamanhosDeFonte"
 import { FONTES } from "../reactQuill/fontes"
 
-const colors = ["red","green","blue","orange","violet"]
 const formats = [
     [
         {
@@ -18,14 +17,9 @@ const formats = [
         {className:"ql-bold"},{className:"ql-italic"},{className:"ql-underline"},{className:"ql-strike"}
     ],
     [
-        {
-            className:"ql-color",
-            options:colors
-        },
-        {
-            className:"ql-background",
-            options:colors
-        }
+        // botões, e não a paleta do Quill: abrem o `SeletorDeCor`
+        {className:"ql-color"},
+        {className:"ql-background"}
     ],
     [
         {
