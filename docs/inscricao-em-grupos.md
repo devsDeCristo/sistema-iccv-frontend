@@ -54,6 +54,7 @@ Arquivo: `src/features/admin/events/components/formSelectGroupRole.tsx`.
 
 ## Painel do admin (configurações de inscrição)
 
+- **Setas no cabeçalho do grupo:** sobem ou descem o grupo na lista. A ordem salva é a mesma da página do evento e da inscrição (o servidor grava a posição de cada grupo). A seta da ponta fica desabilitada.
 - **Interruptor no cabeçalho do grupo:** liga ou desliga o grupo.
 - **Relógio no cabeçalho:** abre o popover "Abertura automática", com o campo "Inscrições abertas" (o `SeletorDeIntervalo`, abertura e encerramento num campo só, com hora) e o botão "Limpar datas". O ícone fica:
   - azul, com data configurada;

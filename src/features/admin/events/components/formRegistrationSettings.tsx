@@ -21,6 +21,8 @@ import { Input } from '../../../../components/input';
 import { useState } from 'react';
 import {
   Add,
+  ArrowDownward,
+  ArrowUpward,
   DeleteOutline,
   ExpandMore,
   GroupsOutlined,
@@ -68,6 +70,9 @@ type CartaoGrupoProps = {
   expandido: boolean;
   onAlternar: () => void;
   onRemover: () => void;
+  /** ausente na ponta da lista: o botão fica desabilitado */
+  onSubir?: () => void;
+  onDescer?: () => void;
   onAdicionarRegra: () => void;
   onRemoverRegra: (indexRegra: number) => void;
 };
@@ -84,6 +89,8 @@ function CartaoGrupo({
   expandido,
   onAlternar,
   onRemover,
+  onSubir,
+  onDescer,
   onAdicionarRegra,
   onRemoverRegra,
 }: CartaoGrupoProps) {
@@ -224,6 +231,30 @@ function CartaoGrupo({
           onFocus={(evento) => evento.stopPropagation()}
           sx={{ display: 'flex', alignItems: 'center' }}
         >
+          <Tooltip title="Subir grupo">
+            <span>
+              <IconButton
+                size="small"
+                aria-label="Subir grupo"
+                disabled={!onSubir}
+                onClick={onSubir}
+              >
+                <ArrowUpward fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip title="Descer grupo">
+            <span>
+              <IconButton
+                size="small"
+                aria-label="Descer grupo"
+                disabled={!onDescer}
+                onClick={onDescer}
+              >
+                <ArrowDownward fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
           <Tooltip
             title={
               erroNaJanela
@@ -675,6 +706,17 @@ function FormRegistrationSettings() {
     });
   };
 
+  /** a ordem da lista é a ordem do grupo na página do evento */
+  const moverGrupo = (index: number, para: number) => {
+    const trocar = <T,>(lista: T[]) => {
+      const proxima = [...lista];
+      [proxima[index], proxima[para]] = [proxima[para], proxima[index]];
+      return proxima;
+    };
+    atualizarGrupos(trocar(grupos));
+    setExpandidos((atual) => trocar(grupos.map((_, i) => atual[i] ?? true)));
+  };
+
   const adicionarRegra = (index: number) =>
     atualizarGrupos(
       grupos.map((grupo, i) =>
@@ -794,6 +836,12 @@ function FormRegistrationSettings() {
               expandido={estaExpandido(index)}
               onAlternar={() => alternarGrupo(index)}
               onRemover={() => removerGrupo(index)}
+              onSubir={index > 0 ? () => moverGrupo(index, index - 1) : undefined}
+              onDescer={
+                index < grupos.length - 1
+                  ? () => moverGrupo(index, index + 1)
+                  : undefined
+              }
               onAdicionarRegra={() => adicionarRegra(index)}
               onRemoverRegra={(indexRegra) => removerRegra(index, indexRegra)}
             />
