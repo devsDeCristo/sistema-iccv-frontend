@@ -83,7 +83,10 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
     'PENDING'` — conta pessoa, não inscrição, porque a autorização vale para
     todos os grupos em que ela estiver.
 - **Abas por grupo de inscrição:** dentro da lista, cada grupo do evento vira
-  uma aba; a grade filtra só os inscritos daquele grupo.
+  uma aba; a grade filtra só os inscritos daquele grupo. Embaixo do nome, cada
+  aba mostra inscritos/vagas e a ocupação (ex.: "12/40 30%") num chip que enche até a ocupação (amarelo a partir de 80%, vermelho lotado), somando as regras do grupo; grupo
+  sem teto mostra só os inscritos. Lista de espera não entra na conta. Vem do
+  campo `apoio` do `NavTabs`.
 - **Busca:** por nome, CPF ou nome do crachá, mais busca exata por id — é o que
   a leitura do QR do crachá joga no campo, para achar a inscrição bipada.
 - **Filtros** (modal `FilterModal`, regras em

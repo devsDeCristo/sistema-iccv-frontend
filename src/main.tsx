@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from 'react-query';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { ptBR } from 'date-fns/locale';
 import { queryClient } from './config/lib/react-query/query-client.ts';
 import 'react-toastify/dist/ReactToastify.css';
 import './index.css';
@@ -14,7 +15,8 @@ const root = createRoot(container as Element);
 root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <LocalizationProvider dateAdapter={AdapterDateFns}>
+      {/* sem o locale, o calendário dos seletores de data sai em inglês */}
+      <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={ptBR}>
         <App />
       </LocalizationProvider>
     </QueryClientProvider>

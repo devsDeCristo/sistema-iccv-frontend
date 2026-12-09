@@ -134,6 +134,10 @@ depois do rótulo, na cor da primária na aba ativa (a do módulo aberto) e
 discreto nas outras. Usado com ícone e contagem em Solicitações; Membros ainda
 põe o número no rótulo ("Pedidos (3)").
 
+`apoio` (opcional): um chip embaixo do rótulo, no mesmo estilo do da `contagem`. Com `progresso` (0 a 1), o chip vira medidor: o fundo enche até a fração, com borda fina, e a cor passa a amarelo a partir de 80% e vermelho quando cheio. As abas de grupo da
+lista de inscritos usam para mostrar inscritos/vagas. Some no modo
+`iconesNoCelular`.
+
 `iconesNoCelular`: abaixo de `sm`, cada aba mostra só o ícone e a contagem e
 as abas dividem a largura em vez de rolar. O rótulo continua como
 `aria-label` e dica (`title`). Serve para réguas de filtro que com texto não

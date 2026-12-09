@@ -367,6 +367,11 @@ function Form({
                   <InputDatePicker
                     label="Data de nascimento"
                     required
+                    // abre pelo ano: sem isso o calendário mostra o mês de
+                    // hoje com o dia marcado, e o "OK" gravava a data do dia
+                    openTo="year"
+                    views={['year', 'month', 'day']}
+                    disableFuture
                     value={value as unknown as Date}
                     onChange={onChange}
                     errorMessage={errors.birthday?.message}

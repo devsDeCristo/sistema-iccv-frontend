@@ -1,4 +1,4 @@
-import { ReactElement } from 'react';
+import { ReactElement, ReactNode } from 'react';
 import {
   alpha,
   Box,
@@ -18,6 +18,13 @@ export interface NavTabOption<T> {
   icon?: ReactElement;
   /** Número num chip depois do rótulo (quantos itens a aba tem) */
   contagem?: number;
+  /** Chip embaixo do rótulo, ex.: "12/40" (inscritos/vagas) */
+  apoio?: ReactNode;
+  /**
+   * De 0 a 1: o fundo do chip do `apoio` enche até aí, como um medidor. A
+   * partir de 80% fica amarelo, e cheio, vermelho.
+   */
+  progresso?: number;
 }
 
 interface NavTabsProps<T> {
@@ -72,6 +79,80 @@ export function NavTabs<T extends string | number>({
   // no celular quando sobra só o ícone
   const variant = (fullWidth && md) || soIcones ? 'fullWidth' : 'scrollable';
 
+  /** o chip da contagem e do apoio */
+  const chipSx = (ativa: boolean) => ({
+    minWidth: 22,
+    px: 0.75,
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 700,
+    lineHeight: '20px',
+    textAlign: 'center',
+    fontVariantNumeric: 'tabular-nums',
+    // na aba ativa, a cor da primária (a do módulo aberto)
+    ...(ativa
+      ? {
+          color: theme.palette.primary.main,
+          bgcolor: alpha(theme.palette.primary.main, 0.14),
+        }
+      : {
+          color: theme.palette.text.secondary,
+          bgcolor: alpha(theme.palette.text.primary, 0.07),
+        }),
+  });
+
+  /** o chip do apoio vira medidor quando a opção tem `progresso` */
+  const medidorSx = (ativa: boolean, progresso?: number) => {
+    if (progresso === undefined) return chipSx(ativa);
+    const cor =
+      progresso >= 1
+        ? theme.palette.error.main
+        : progresso >= 0.8
+          ? theme.palette.warning.main
+          : ativa
+            ? theme.palette.primary.main
+            : // o mesmo tom apagado do rótulo da aba não selecionada
+              theme.palette.text.disabled;
+    const ate = `${Math.min(progresso, 1) * 100}%`;
+    // cheio, o chip inteiro é preenchido: o vermelho em força total gritava
+    const cheio = progresso >= 1;
+    return {
+      ...chipSx(ativa),
+      px: 0.75,
+      fontSize: 11,
+      color: cheio ? alpha(cor, 0.75) : cor,
+      border: `1px solid ${alpha(cor, cheio ? 0.2 : 0.3)}`,
+      lineHeight: '15px',
+      background: `linear-gradient(90deg, ${alpha(cor, cheio ? 0.12 : 0.24)} ${ate}, ${alpha(cor, 0.06)} ${ate})`,
+    };
+  };
+
+  const comApoio = (option: NavTabOption<T>, rotulo: ReactNode) =>
+    option.apoio && !soIcones ? (
+      <Box
+        component="span"
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '3px',
+          lineHeight: 1.2,
+          // nome e chip cabem quase na altura de uma aba comum
+          my: -0.75,
+        }}
+      >
+        {rotulo}
+        <Box
+          component="span"
+          sx={medidorSx(option.value === value, option.progresso)}
+        >
+          {option.apoio}
+        </Box>
+      </Box>
+    ) : (
+      rotulo
+    );
+
   const abas = (
     <Tabs
       /**
@@ -110,7 +191,8 @@ export function NavTabs<T extends string | number>({
           value={option.value}
           aria-label={soIcones ? option.label : undefined}
           title={soIcones ? option.label : undefined}
-          label={
+          label={comApoio(
+            option,
             soIcones &&
             option.contagem === undefined ? undefined : option.contagem ===
               undefined ? (
@@ -123,32 +205,13 @@ export function NavTabs<T extends string | number>({
                 {!soIcones && option.label}
                 <Box
                   component="span"
-                  sx={{
-                    minWidth: 22,
-                    px: 0.75,
-                    borderRadius: 999,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    lineHeight: '20px',
-                    textAlign: 'center',
-                    fontVariantNumeric: 'tabular-nums',
-                    // na aba ativa, a cor da primária (a do módulo aberto)
-                    ...(option.value === value
-                      ? {
-                          color: theme.palette.primary.main,
-                          bgcolor: alpha(theme.palette.primary.main, 0.14),
-                        }
-                      : {
-                          color: theme.palette.text.secondary,
-                          bgcolor: alpha(theme.palette.text.primary, 0.07),
-                        }),
-                  }}
+                  sx={chipSx(option.value === value)}
                 >
                   {option.contagem}
                 </Box>
               </Box>
             )
-          }
+          )}
           icon={option.icon}
           iconPosition={option.icon ? 'start' : undefined}
         />

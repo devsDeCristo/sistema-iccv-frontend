@@ -117,4 +117,5 @@ CPF de uma tentativa de login na mesma aba.
 
 - **Volta ao evento depois do cadastro:** quem chegou ao cadastro vindo de uma rota protegida (ex.: a inscrição de um evento) volta para ela ao terminar (`takeRememberedRoute`), e não para `/home`. Rota de admin nunca é destino (`isAdminPath`).
 - **Nascimento obrigatório:** o campo tem `required` e a regra do zod não aceita mais `null` (o `.nullable()` depois do `.refine` deixava passar vazio, e o servidor gravava 01/01/1970). O servidor também recusa.
+- **Nascimento não pode ser hoje nem no futuro:** no celular o seletor abria no mês atual com hoje marcado, e o "OK" gravava a data do dia. Agora o campo abre pelo ano (`openTo="year"`, depois mês e dia), não deixa escolher data futura (`disableFuture`), e o zod recusa hoje ou depois com "A data de nascimento não pode ser hoje nem no futuro". O servidor também recusa.
 - **Toast de erro:** mensagens de validação em lista saem uma por toast, sem repetir; erro sem resposta (queda de rede) diz "Não foi possível falar com o servidor…" em vez de um toast vazio (`src/utils/service.ts`).

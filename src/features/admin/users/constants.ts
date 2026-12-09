@@ -60,7 +60,14 @@ export const REGISTER_USERS_SCHEMA = z.object({
     // inicial é vazio)
     .refine((value): boolean => value !== null, {
       message: DEFAULT_MESSAGE,
-    }),
+    })
+    // no celular o seletor abre com hoje marcado, e muita gente confirmava
+    // sem escolher: o cadastro saía nascido no dia
+    .refine(
+      (value): boolean =>
+        !value || value < new Date(new Date().setHours(0, 0, 0, 0)),
+      { message: 'A data de nascimento não pode ser hoje nem no futuro' }
+    ),
   emergencyContact: z
     .string({
       required_error: DEFAULT_MESSAGE,

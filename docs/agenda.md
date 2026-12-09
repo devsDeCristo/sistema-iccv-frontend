@@ -12,7 +12,7 @@ eventos da pessoa marcados e, embaixo, a lista desses eventos.
 
 ## Calendário
 
-- **Componente:** `DateCalendar` do MUI X, em modo só leitura, em português (`LocalizationProvider` com `ptBR` local, porque o global não tem idioma).
+- **Componente:** `DateCalendar` do MUI X, em modo só leitura, em português (`LocalizationProvider` com `ptBR` local; desde 09/12/2026 o global em `src/main.tsx` também é `ptBR`, e vale para todos os seletores de data).
 - **Dias marcados:**
   - todos os dias entre o início e o fim de cada evento, com limite de 62 dias por evento;
   - cada dia é pintado na **cor do próprio evento**;

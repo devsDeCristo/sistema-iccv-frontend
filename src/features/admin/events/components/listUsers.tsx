@@ -51,7 +51,7 @@ import { useRemoveUserFromEvent } from '../api/deleteUser';
 import { ModalEditWork } from './modalEditWork';
 import { useEventRole } from '../../../../hooks/useEventRole';
 import { useGetUsers } from '../api/getUsers';
-import { filterUsers } from '../types';
+import { filterUsers, GroupRole } from '../types';
 import {
   filtrarInscritos,
   idadeNoEvento,
@@ -206,6 +206,30 @@ function ListUsers({
       }, {}) ?? {},
     [event]
   ) as Record<string, string>;
+  /**
+   * Chip embaixo do nome do grupo: inscritos/vagas e a ocupação, com o fundo
+   * enchendo até ela. Sem teto, só os inscritos.
+   */
+  const ocupacaoDoGrupo = (grupo?: GroupRole) => {
+    if (!grupo) return {};
+    const inscritos = (grupo.roles ?? []).reduce(
+      (total, regra) => total + (regra.registered ?? 0),
+      0
+    );
+    if (!grupo.capacity) return { apoio: `${inscritos}` };
+    const progresso = inscritos / grupo.capacity;
+    return {
+      progresso,
+      apoio: (
+        <>
+          {inscritos}/{grupo.capacity}
+          <Box component="span" sx={{ ml: 0.75, fontWeight: 500, opacity: 0.75 }}>
+            {Math.round(progresso * 100)}%
+          </Box>
+        </>
+      ),
+    };
+  };
   useEffect(() => {
     if (groupsRules.length > 0) {
       setPanel(groupsRules[0]);
@@ -619,6 +643,9 @@ function ListUsers({
           options={groupsRules.map((groupName) => ({
             value: groupName,
             label: groupName,
+            ...ocupacaoDoGrupo(
+              event?.groupRoles?.find((g: any) => g.name === groupName)
+            ),
           }))}
         />
       )}
