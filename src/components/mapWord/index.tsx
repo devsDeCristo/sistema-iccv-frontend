@@ -22,18 +22,20 @@ interface GoogleMapProps {
 }
 const GoogleMap = ({ linkMap, height = 300, width = 400 }: GoogleMapProps) => {
   const embedUrl = getEmbedUrl(linkMap);
-  // const theme = useTheme();
-
   return (
     <Box
-      className="mapouter dark:invert-95 "
-      sx={{
+      className="mapouter"
+      sx={(theme) => ({
         position: 'relative',
         textAlign: 'right',
         width: '100%',
         height: 'fit-content',
-        // ...(theme.palette.mode === 'dark' && { filter: 'invert(95%)' }),
-      }}
+        // no escuro o mapa claro estoura na página: inverte e gira o matiz
+        // para a água continuar azul e o verde continuar verde
+        ...(theme.palette.mode === 'dark' && {
+          '& iframe': { filter: 'invert(90%) hue-rotate(180deg)' },
+        }),
+      })}
     >
       {!embedUrl ? (
         <div

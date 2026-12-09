@@ -27,6 +27,7 @@ import {
   ConfirmationNumber,
   EditOutlined,
   GroupsOutlined,
+  Lock,
   PlaceOutlined,
   VisibilityOutlined,
   WhatsApp,
@@ -170,6 +171,9 @@ function EventsDetails() {
    * botões.
    */
   const SOBREPOSICAO_DAS_FICHAS = 7;
+  /** Largura do canhoto do ingresso e raio dos recortes no picote, em px */
+  const CANHOTO_DO_INGRESSO = 34;
+  const RECORTE_DO_INGRESSO = 9;
 
   const escuro = theme.palette.mode === 'dark';
   const fundo = theme.palette.background.default;
@@ -198,8 +202,30 @@ function EventsDetails() {
   const corSecundaria = corOuPadrao(paleta?.secondary, corPrimaria);
   const corTerciaria = corOuPadrao(paleta?.tertiary, corPrimaria);
 
-  const styles = useMemo(
-    () => ({
+  const styles = useMemo(() => {
+    // só uma sombra fraca atrás do bloco, para ele não ficar solto na página.
+    // No claro o papel (#F8F8F8) quase não se separa da página: lá é branco
+    const fundoFraco = {
+      p: { xs: 2, sm: 3 },
+      borderRadius: 3,
+      backgroundColor: escuro
+        ? alpha(theme.palette.background.paper, 0.35)
+        : theme.palette.common.white,
+    };
+
+    // no claro a coluna é branca: o ingresso vai no cinza da página
+    const fundoDoIngresso = escuro
+      ? theme.palette.background.paper
+      : theme.palette.background.default;
+    const bordaDoIngresso = `1px solid ${theme.palette.divider}`;
+    // meio furo em cima e meio embaixo, na borda `x` da peça que encosta no
+    // picote: as duas peças juntas fecham o círculo
+    const furo = (x: string, y: string) =>
+      `radial-gradient(circle ${RECORTE_DO_INGRESSO}px at ${x} ${y}, transparent 98%, #000 100%)`;
+    const picote = (x: string) =>
+      `${furo(x, '0')} top / 100% 51% no-repeat, ${furo(x, '100%')} bottom / 100% 51% no-repeat`;
+
+    return {
       /**
        * O cartaz sangra até a borda da tela.
        *
@@ -475,17 +501,23 @@ function EventsDetails() {
         fontSize: { xs: '1.3rem', sm: '1.6rem' },
         fontWeight: 800,
         letterSpacing: '-0.01em',
-      },
-      risco: {
-        width: 46,
-        height: 4,
-        borderRadius: 999,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.25,
         mb: 1.5,
-        ...(temPaleta
-          ? { backgroundColor: corPrimaria }
-          : {
-              backgroundImage: `linear-gradient(90deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`,
-            }),
+        // o risco da seção, em pé na frente do título
+        '&::before': {
+          content: '""',
+          width: 4,
+          height: '1.1em',
+          flexShrink: 0,
+          borderRadius: 999,
+          ...(temPaleta
+            ? { backgroundColor: corPrimaria }
+            : {
+                backgroundImage: `linear-gradient(180deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`,
+              }),
+        },
       },
 
       /**
@@ -498,20 +530,22 @@ function EventsDetails() {
        */
       duasColunas: {
         display: 'grid',
-        gap: { xs: 4, md: 4 },
+        gap: { xs: 2, md: 2 },
         alignItems: 'start',
         gridTemplateColumns: {
           xs: '1fr',
-          md: 'minmax(0, 1.85fr) minmax(250px, 0.75fr)',
+          // 360px: cabe "Inscrições abrem dd/mm às hh:mm" numa linha só
+          md: 'minmax(0, 1.85fr) minmax(360px, 0.75fr)',
         },
       },
       sobre: {
         display: 'flex',
         flexDirection: 'column',
         ...(temSobre
-          ? {}
+          ? fundoFraco
           : { minHeight: { xs: 160, md: 260 }, height: '100%' }),
       },
+      ingressos: fundoFraco,
       estadoVazio: {
         width: '100%',
         boxSizing: 'border-box',
@@ -536,23 +570,99 @@ function EventsDetails() {
         // (ficavam mais largos que o botão embaixo deles)
         gridTemplateColumns: 'minmax(0, 1fr)',
       },
+      /**
+       * Cartão em forma de ingresso: canhoto na cor do evento, picote tracejado e
+       * dois recortes redondos em cima e embaixo da linha do picote. Os
+       * recortes são máscara (furo de verdade), não bolinha pintada da cor
+       * do fundo — atrás dele há o fundo translúcido da coluna.
+       *
+       * Canhoto e corpo são duas peças, cada uma com metade de cada furo: no
+       * hover o canhoto se destaca pela metade (gira preso embaixo do picote)
+       * e a fresta que abre mostra o fundo da coluna, não o do cartão.
+       */
       cartaoDeGrupo: {
-        px: 1.5,
-        py: 1.25,
+        display: 'flex',
+        minHeight: 58,
+        cursor: 'pointer',
         borderRadius: 2,
+        // o Paper do tema traz fundo e sombra próprios: apareciam pelos furos
+        // e pela fresta do canhoto como um segundo cartão atrás do ingresso
+        backgroundColor: 'transparent',
+        backgroundImage: 'none',
+        boxShadow: 'none',
+        '&:hover > :first-of-type, &:focus-visible > :first-of-type': {
+          transform: 'rotate(-7deg)',
+        },
+        '&:focus-visible': {
+          outline: `2px solid ${alpha(corPrimaria, 0.6)}`,
+          outlineOffset: 2,
+        },
+      },
+      canhoto: {
+        width: CANHOTO_DO_INGRESSO,
+        flexShrink: 0,
+        position: 'relative',
+        border: bordaDoIngresso,
+        borderRight: `2px dashed ${alpha(theme.palette.text.primary, 0.22)}`,
+        borderRadius: '8px 0 0 8px',
+        // o canhoto leva a cor do evento por cima do fundo do cartão: é o que
+        // faz o cartão ler como ingresso
+        backgroundColor: fundoDoIngresso,
+        backgroundImage: `linear-gradient(${alpha(corPrimaria, 0.13)}, ${alpha(corPrimaria, 0.13)})`,
+        mask: picote('100%'),
+        WebkitMask: picote('100%'),
+        display: 'grid',
+        placeItems: 'center',
+        // a dobradiça é o pé do picote: o topo se afasta, o pé fica preso
+        transformOrigin: '100% 100%',
+        transition: theme.transitions.create('transform', { duration: 250 }),
+        // código de barras de enfeite, em pé: listras de larguras variadas
+        // num bloco de 26px que se repete pela altura do cartão
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          inset: '10px 9px',
+          opacity: 0.85,
+          backgroundSize: '100% 26px',
+          backgroundImage: `linear-gradient(to bottom, ${[
+            [0, 2], [3, 4], [6, 9], [10, 11], [13, 15], [16, 17], [20, 21], [22, 24],
+          ]
+            .map(
+              ([de, ate], i, listras) =>
+                `${corPrimaria} ${de}px ${ate}px, transparent ${ate}px ${listras[i + 1]?.[0] ?? 26}px`
+            )
+            .join(', ')})`,
+        },
+      },
+      // só o cadeado, com um respiro no formato dele afastando as barras: um
+      // traço grosso na cor do canhoto pintado por baixo do desenho
+      cadeado: {
+        position: 'relative',
+        fontSize: 16,
+        overflow: 'visible',
+        color: corPrimaria,
+        '& path': {
+          stroke: `color-mix(in srgb, ${corPrimaria} 13%, ${fundoDoIngresso})`,
+          strokeWidth: 9,
+          strokeLinejoin: 'round',
+          paintOrder: 'stroke',
+        },
+      },
+      corpoDoIngresso: {
+        flex: 1,
+        minWidth: 0,
+        px: 1.75,
+        py: 1.25,
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'center',
         gap: 0.75,
-        cursor: 'pointer',
-        border: `1px solid ${theme.palette.divider}`,
-        transition: theme.transitions.create([
-          'border-color',
-          'background-color',
-        ]),
-        '&:hover, &:focus-visible': {
-          borderColor: alpha(corPrimaria, 0.6),
-          backgroundColor: theme.palette.action.hover,
-        },
+        backgroundColor: fundoDoIngresso,
+        border: bordaDoIngresso,
+        borderLeft: 'none',
+        borderRadius: '0 8px 8px 0',
+        mask: picote('0'),
+        WebkitMask: picote('0'),
       },
       barra: {
         height: 5,
@@ -604,9 +714,8 @@ function EventsDetails() {
         backgroundColor: '#25D366',
         '&:hover': { backgroundColor: '#1ebe5d' },
       },
-    }),
-    [theme, escuro, fundo, temSobre, temLogo, temPaleta, corPrimaria]
-  );
+    };
+  }, [theme, escuro, fundo, temSobre, temLogo, temPaleta, corPrimaria]);
 
   const contagem = contagemRegressiva(event?.startDate, event?.endDate);
 
@@ -929,7 +1038,6 @@ function EventsDetails() {
 
         <Box sx={{ ...styles.secao, ...styles.duasColunas }}>
           <Box sx={styles.sobre}>
-              <Box sx={styles.risco} />
               <Typography sx={styles.tituloDeSecao}>Sobre o evento</Typography>
               {temSobre && (
                 <Box sx={{ mt: 1.5 }}>
@@ -954,8 +1062,7 @@ function EventsDetails() {
               )}
           </Box>
 
-          <Box>
-            <Box sx={styles.risco} />
+          <Box sx={styles.ingressos}>
             <Typography sx={styles.tituloDeSecao}>Escolha seu ingresso</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
               Escolha o tipo de ingresso e veja a disponibilidade de cada opção.
@@ -1005,6 +1112,13 @@ function EventsDetails() {
                         }
                       }}
                     >
+                      <Box sx={styles.canhoto}>
+                        {/* ainda vai abrir: o cadeado tranca o código */}
+                        {estado === 'agendado' && (
+                          <Lock sx={styles.cadeado} />
+                        )}
+                      </Box>
+                      <Box sx={styles.corpoDoIngresso}>
                       <Stack
                         direction="row"
                         alignItems="center"
@@ -1065,6 +1179,7 @@ function EventsDetails() {
                           sx={esgotado ? styles.barra : styles.barraDoEvento}
                         />
                       )}
+                      </Box>
                     </Paper>
                   );
                 })}
@@ -1083,7 +1198,19 @@ function EventsDetails() {
                 startIcon={<ConfirmationNumber />}
                 // a coluna é estreita: o respiro lateral do botão de cima
                 // empurrava a data para uma segunda linha
-                sx={{ ...styles.botaoPrincipal, px: 2 }}
+                // numa linha só, também no celular: lá o aviso de abertura
+                // não cabe com o ícone e a fonte cheia, e perde os dois
+                sx={{
+                  ...styles.botaoPrincipal,
+                  px: 2,
+                  whiteSpace: 'nowrap',
+                  ...(semInscricaoAberta && {
+                    fontSize: { xs: '0.875rem', sm: '1rem' },
+                    '& .MuiButton-startIcon': {
+                      display: { xs: 'none', sm: 'inherit' },
+                    },
+                  }),
+                }}
                 onClick={irParaInscricao}
                 disabled={semInscricaoAberta}
               >
@@ -1116,7 +1243,6 @@ function EventsDetails() {
 
         {havaOneFieldLocal && (
           <Box sx={styles.secao}>
-            <Box sx={styles.risco} />
             <Typography sx={styles.tituloDeSecao}>Como chegar</Typography>
 
             <Box sx={styles.localLayout}>

@@ -9,7 +9,7 @@ A vitrine pública de um evento: cartaz com a arte cadastrada, fichas de resumo 
 - **Selos:** tipo do evento (`event.type`; o tipo Outro não ganha selo, porque não diz nada sobre o evento — vale também para o cartão da home), contagem regressiva (`contagemRegressiva`) e "Evento de teste" quando `event.status === 'TEST'`.
 - **Botão Voltar:** sempre visível, leva a `/home`.
 - **Atalhos do admin:** "Editar evento" e "Ver no painel", só para quem `podeAdministrar` (super admin, dev, ou admin da igreja dona do evento). Ficam no canto oposto ao botão Voltar.
-- **Cores do evento (`event.data.colors`):** quando o evento tem paleta válida (`ehCorHex`), a cor primária pinta o botão de inscrição da faixa do cartaz e o risco de cada seção; as três cores (primária, secundária, terciária) se dividem entre as fichas, uma para cada. Sem paleta cadastrada, tudo usa o azul-violeta padrão do sistema.
+- **Cores do evento (`event.data.colors`):** quando o evento tem paleta válida (`ehCorHex`), a cor primária pinta o botão de inscrição da faixa do cartaz e o risco de cada seção (a barrinha em pé na frente do título); as três cores (primária, secundária, terciária) se dividem entre as fichas, uma para cada. Sem paleta cadastrada, tudo usa o azul-violeta padrão do sistema.
 
 Arquivo: `src/pages/events/details/index.tsx`.
 
@@ -30,7 +30,7 @@ Arquivos: `src/pages/events/details/index.tsx`, `src/features/events/components/
 
 ## Grupos e vagas
 
-A lista de grupos ("Escolha seu ingresso") mostra cada `groupRole` do evento, com nome, barra de ocupação e vagas restantes. As regras de quando um grupo aceita inscrição (`estadoDoGrupo`, agendado/aberto/encerrado/inativo) e o prazo padrão pelo fim do evento estão em `docs/inscricao-em-grupos.md` — esta página só aplica esse estado:
+A lista de grupos ("Escolha seu ingresso") mostra cada `groupRole` do evento, com nome, barra de ocupação e vagas restantes. A coluna fica sobre o mesmo fundo fraco do "Sobre o evento", e cada grupo é um cartão em forma de ingresso (fundo papel no escuro; no claro, o cinza da página, para se separar da coluna branca): canhoto (34px) tingido com a cor do evento e um código de barras fictício em pé, só de enfeite (gradiente CSS), picote tracejado e dois recortes redondos (máscara CSS, furo de verdade) em cima e embaixo do picote. No hover (e no foco pelo teclado) o canhoto se destaca pela metade: gira 7° preso no pé do picote e abre uma fresta em cima. Por isso canhoto e corpo são duas peças, cada uma com meio furo. Grupo agendado (ainda não abriu) leva um cadeado no meio do código de barras, com um respiro no formato do cadeado afastando as listras (traço SVG na cor do canhoto, via `color-mix`). As regras de quando um grupo aceita inscrição (`estadoDoGrupo`, agendado/aberto/encerrado/inativo) e o prazo padrão pelo fim do evento estão em `docs/inscricao-em-grupos.md` — esta página só aplica esse estado:
 
 - grupo **inativo** não aparece;
 - **agendado** e **encerrado** aparecem sem clique, com "Abre dd/mm às hh:mm" ou "Encerrado";
@@ -41,7 +41,7 @@ Os vagas restantes somados na ficha "Tipos de ingresso" também contam só os gr
 
 ## Botões de inscrição
 
-Dois botões ("Inscreva-se"), um no cartaz e um abaixo da lista de grupos — ambos chamam a mesma ação e ficam desabilitados juntos quando nenhum grupo está aberto, com o motivo em vez do texto padrão: "Inscrições abrem dd/mm às hh:mm", "Inscrições encerradas" ou "Inscrições em breve" (evento sem grupo nenhum visível). Ver `docs/inscricao-em-grupos.md` para o detalhe de cada estado.
+Dois botões ("Inscreva-se"), um no cartaz e um abaixo da lista de grupos — ambos chamam a mesma ação e ficam desabilitados juntos quando nenhum grupo está aberto, com o motivo em vez do texto padrão: "Inscrições abrem dd/mm às hh:mm", "Inscrições encerradas" ou "Inscrições em breve" (evento sem grupo nenhum visível). O botão de baixo nunca quebra linha: a coluna de ingressos tem no mínimo 360px no desktop e, no celular, o aviso de fechado perde o ícone e desce para 14px. Ver `docs/inscricao-em-grupos.md` para o detalhe de cada estado.
 
 ## Acesso ao quadrante
 
@@ -58,7 +58,7 @@ Para cada grupo em que a pessoa está inscrita e confirmada (`present`) e que te
 
 ## Sobre o evento e local
 
-- **Sobre o evento:** renderiza `event.data.description` (HTML do editor); sem texto, mostra um estado vazio ilustrado.
-- **Como chegar:** só aparece quando algum campo de local está preenchido (nome, endereço, bairro, cidade, estado ou CEP). Mostra o endereço concatenado e, se houver `event.data.linkMaps`, o mapa incorporado.
+- **Sobre o evento:** renderiza `event.data.description` (HTML do editor) sobre um fundo fraco, só uma sombra atrás do texto (no escuro, papel a 35%; no claro, branco); sem texto, mostra um estado vazio ilustrado.
+- **Como chegar:** só aparece quando algum campo de local está preenchido (nome, endereço, bairro, cidade, estado ou CEP). Mostra o endereço concatenado e, se houver `event.data.linkMaps`, o mapa incorporado (`GoogleMap`), que no modo escuro ganha o filtro `invert(90%) hue-rotate(180deg)` — vale também para a prévia do mapa no formulário do admin.
 
 Arquivo: `src/pages/events/details/index.tsx`.
