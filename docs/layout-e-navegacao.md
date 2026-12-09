@@ -442,6 +442,16 @@ trocar a imagem do cartão, troque `public/og-iccv-eventos.png` (mantenha
 1200×630) ou a URL no `index.html`. Quem já colou o link antes pode ver o cartão antigo por um tempo:
 o app de mensagens guarda o preview em cache.
 
+## Idioma da página e tradutor do navegador
+
+O `index.html` declara `<html lang="pt-BR" translate="no">` e
+`<meta name="google" content="notranslate">`. Antes era `lang="en"`: o Chrome
+achava que a página estava em inglês e, para quem tinha a tradução automática
+ligada, "traduzia" para português, trocando os textos por `<font>`. O React
+perdia os nós que tinha criado e quebrava com `NotFoundError: Failed to execute
+'removeChild' on 'Node'` (tela "Erro inesperado do aplicativo!"). Não tire
+esses atributos: o sistema todo é em pt-BR.
+
 ## Servidor
 
 As permissões de verdade são cobradas no servidor: papéis, recorte por igreja
