@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   alpha,
@@ -85,14 +85,23 @@ function EventsDetails() {
    * O link deixou de ser por evento e passou a ser por grupo, então quem está
    * em mais de um grupo vê um botão para cada.
    */
+  const botoesDosGrupos = useRef<HTMLDivElement>(null);
   const registeredGroupsWithLink = useMemo(() => {
     if (!event || groups.length === 0) return [];
 
-    return groups.filter(
+    const comLink = groups.filter(
       (group) =>
         !!group.link?.trim() &&
         event.groupRoles?.some((eventGroup) => eventGroup.id === group.id)
     );
+    // grupos com o mesmo link de WhatsApp viram um botão só, com os nomes
+    // de todos eles
+    const porLink = new Map<string, string[]>();
+    for (const group of comLink) {
+      const link = group.link!.trim();
+      porLink.set(link, [...(porLink.get(link) ?? []), group.name]);
+    }
+    return [...porLink].map(([link, nomes]) => ({ link, nomes }));
   }, [event, groups]);
 
   /**
@@ -964,6 +973,24 @@ function EventsDetails() {
               {semInscricaoAberta ? avisoDeFechado : 'Inscreva-se'}
             </Button>
 
+            {/* leva aos botões de cada grupo, lá embaixo: quem está em mais
+                de um grupo escolhe qual abrir */}
+            {registeredGroupsWithLink.length > 0 && (
+              <Button
+                variant="contained"
+                startIcon={<WhatsApp />}
+                sx={{ ...styles.botao, ...styles.whatsapp, height: 50, px: 3 }}
+                onClick={() =>
+                  botoesDosGrupos.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                  })
+                }
+              >
+                Grupo do evento
+              </Button>
+            )}
+
             {podeVerQuadrante && (
               <Button
                 variant="outlined"
@@ -1192,7 +1219,7 @@ function EventsDetails() {
 
             {/* empilhados: a coluna é estreita, e lado a lado os dois
                 botões perderiam o rótulo em reticências */}
-            <Stack gap={1} sx={{ mt: 2 }}>
+            <Stack ref={botoesDosGrupos} gap={1} sx={{ mt: 2 }}>
               <Button
                 fullWidth
                 startIcon={<ConfirmationNumber />}
@@ -1219,22 +1246,20 @@ function EventsDetails() {
 
               {registeredGroupsWithLink.map((group) => (
                 <Button
-                  key={group.id}
+                  key={group.link}
                   fullWidth
                   variant="contained"
                   startIcon={<WhatsApp />}
                   sx={{ ...styles.botao, ...styles.whatsapp }}
                   onClick={() =>
                     window.open(
-                      group.link || '',
+                      group.link,
                       '_blank',
                       'noopener,noreferrer'
                     )
                   }
                 >
-                  {registeredGroupsWithLink.length > 1
-                    ? `Ingresso: ${group.name}`
-                    : 'Entre no grupo do evento'}
+                  {`Entre no grupo: ${group.nomes.join(', ')}`}
                 </Button>
               ))}
             </Stack>

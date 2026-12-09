@@ -54,7 +54,9 @@ Leva a `/eventos/:id/quadrante`. Detalhe da tela em `docs/quadrante.md`.
 
 ## Link de grupo de WhatsApp
 
-Para cada grupo em que a pessoa está inscrita e confirmada (`present`) e que tem `link` cadastrado, aparece um botão verde "Entre no grupo do evento" (ou "Ingresso: <nome do grupo>" quando há mais de um link). Abre o link em nova aba. O link é por grupo, não por evento — quem está em mais de um grupo com link vê um botão para cada.
+Para cada link de grupo de WhatsApp da pessoa (grupos em que está inscrita e confirmada, `present`, com `link` cadastrado), aparece um botão verde "Entre no grupo: <nome do grupo>" abaixo da lista de grupos. Abre o link em nova aba. O link é por grupo, não por evento. Grupos com o mesmo link (comparado sem espaços nas pontas) viram um botão só, com os nomes de todos separados por vírgula.
+
+No cartaz, ao lado do "Inscreva-se", fica sempre um único botão verde "Grupo do evento", com um link ou vários. Ele não abre link nenhum: rola a página até os botões de WhatsApp abaixo da lista de grupos, onde a pessoa escolhe qual abrir.
 
 ## Sobre o evento e local
 
