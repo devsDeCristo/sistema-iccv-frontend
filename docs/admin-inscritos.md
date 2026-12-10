@@ -143,7 +143,9 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
     - **De → para:** dois cartões lado a lado (um embaixo do outro no
       celular), "Atual" e "Nova", com o grupo, a regra num chip e o valor. O
       "Nova" ganha a cor do sistema quando algo muda; sem regra escolhida, a
-      borda fica tracejada.
+      borda fica tracejada. Se o ingresso de hoje já foi pago, o "Atual" mostra
+      um chip "Já pago" (verde) ou "Pagamento em análise" (laranja), lido do
+      `paymentStatus` da regra.
     - **Vagas:** só quando o grupo muda, porque a troca de regra dentro do
       grupo não ocupa vaga nova (o modal diz isso). Barra com as ocupadas do
       grupo de destino, contadas como o servidor conta (os inscritos de todas

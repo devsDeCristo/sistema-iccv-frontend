@@ -158,7 +158,8 @@ export function ModalAlterarInscricao({
     rotulo: string,
     nomeDoGrupo: ReactNode,
     regra: { description: string; price: number } | undefined,
-    destaque: boolean
+    destaque: boolean,
+    aviso?: ReactNode
   ) => (
     <Box
       sx={{
@@ -209,6 +210,7 @@ export function ModalAlterarInscricao({
           Escolha a regra
         </Typography>
       )}
+      {aviso}
     </Box>
   );
 
@@ -254,7 +256,29 @@ export function ModalAlterarInscricao({
         alignItems="stretch"
         gap={1.5}
       >
-        {cartao('Atual', atual?.name, regraAtual, false)}
+        {cartao(
+          'Atual',
+          atual?.name,
+          regraAtual,
+          false,
+          // pago ou em análise: o pagamento segue com a pessoa, não é refeito
+          pago && (
+            <CustomChip
+              size="small"
+              sx={{ mt: 1 }}
+              label={
+                regraAtual?.paymentStatus === 'PAID'
+                  ? 'Já pago'
+                  : 'Pagamento em análise'
+              }
+              customColor={
+                regraAtual?.paymentStatus === 'PAID'
+                  ? theme.palette.chips.success
+                  : theme.palette.chips.alert
+              }
+            />
+          )
+        )}
         <Box
           sx={{
             alignSelf: 'center',
