@@ -1,6 +1,12 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useRouteLoaderData,
+} from 'react-router-dom';
 import { useQuery } from 'react-query';
+import { AxiosError } from 'axios';
 import {
   alpha,
   Box,
@@ -57,11 +63,7 @@ import {
 import { useRole } from '../../../hooks/useRole';
 import { Role } from '../../../constants/roles';
 import { apiClient } from '../../../config/lib/axios/api-client';
-import {
-  hasSession,
-  rememberRoute,
-  takeRememberedRoute,
-} from '../../../auth/session';
+import { rememberRoute, takeRememberedRoute } from '../../../auth/session';
 import { TelaDeEntrada } from '../../../features/login/components/telaDeEntrada';
 import { ResponsiveModal } from '../../../components/responsiveModal';
 
@@ -80,12 +82,26 @@ function EventsDetails() {
    * recebe a versão pública do servidor, recortada: sem o link dos grupos e
    * só com o que a página mostra.
    */
-  const logado = hasSession();
-  const { data: eventData, isLoading: carregandoLogado } = useGetEvents(
-    { eventId: id },
-    { enabled: !!id && logado }
-  );
-  const { data: eventoPublico, isLoading: carregandoPublico } = useQuery({
+  /**
+   * Logado é o que o loader decidiu (`authLoaderOpcional`), e não só haver um
+   * token guardado: se a validação falhou por rede ou tempo e não há usuário
+   * guardado, a página segue como visitante. Pelo token, ela buscaria na rota
+   * autenticada, levaria 401 e mandaria para o login quem só queria ver o
+   * evento.
+   */
+  const logado = !!useRouteLoaderData('sessao-opcional');
+  const {
+    data: eventData,
+    isLoading: carregandoLogado,
+    error: erroLogado,
+    refetch: recarregarLogado,
+  } = useGetEvents({ eventId: id }, { enabled: !!id && logado });
+  const {
+    data: eventoPublico,
+    isLoading: carregandoPublico,
+    error: erroPublico,
+    refetch: recarregarPublico,
+  } = useQuery({
     queryKey: ['EVENTO_PUBLICO', id],
     queryFn: () =>
       apiClient
@@ -96,6 +112,19 @@ function EventsDetails() {
   });
   const isLoading = logado ? carregandoLogado : carregandoPublico;
   const event = (logado ? eventData : eventoPublico) as EventDetails;
+  /**
+   * Rede fora ou servidor com erro não é "evento não encontrado": a pessoa
+   * precisa saber que vale tentar de novo, e não que o link está errado.
+   * 404 é o que não existe ou o público não vê; 400, id que não é de evento;
+   * 429, o freio por IP do servidor — esse também passa com o tempo.
+   */
+  const statusDoErro = (
+    (logado ? erroLogado : erroPublico) as AxiosError | null
+  )?.response?.status;
+  const falhouAoCarregar =
+    !!(logado ? erroLogado : erroPublico) &&
+    statusDoErro !== 404 &&
+    statusDoErro !== 400;
   const { isSuperAdmin, perfilNaIgreja } = useRole();
 
   /**
@@ -797,11 +826,21 @@ function EventsDetails() {
    * o da tela de login (`Entrar`): ele lê a rota guardada e leva direto à
    * inscrição deste evento — e o cadastro, se a pessoa for criar um, também.
    */
-  // o "Entrar" do cadastro volta para cá com o modal já aberto
+  const [entrando, setEntrando] = useState(false);
+  /**
+   * O "Entrar" do cadastro volta para cá pedindo o modal aberto. A inscrição
+   * é guardada de novo, porque ela pode já ter sido consumida (sem ela, o
+   * login levaria à home), e o pedido sai do histórico: senão um F5, ou voltar
+   * para esta entrada depois, reabriria o modal sozinho.
+   */
   const { state } = useLocation();
-  const [entrando, setEntrando] = useState(
-    () => !logado && !!(state as { entrar?: boolean } | null)?.entrar
-  );
+  useEffect(() => {
+    if (logado || !(state as { entrar?: boolean } | null)?.entrar) return;
+
+    rememberRoute(`/eventos/${id}/inscricao`);
+    setEntrando(true);
+    navigate('.', { replace: true, state: null });
+  }, [state, logado, id, navigate]);
   // no celular o modal sobe de baixo, sem a foto: o evento segue atrás dele.
   // O mesmo corte do `ResponsiveModal`
   const celular = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
@@ -916,6 +955,24 @@ function EventsDetails() {
 
   // id que não existe, ou evento que o público não vê (desligado, em teste,
   // de igreja fora do ar): o servidor responde igual, e aqui também
+  if (!event && falhouAoCarregar) {
+    return (
+      <PageStyle>
+        <Stack alignItems="center" gap={2} sx={{ py: 8, textAlign: 'center' }}>
+          <Typography fontSize="18px" color="text.secondary">
+            Não foi possível carregar o evento agora.
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={() => (logado ? recarregarLogado() : recarregarPublico())}
+          >
+            Tentar de novo
+          </Button>
+        </Stack>
+      </PageStyle>
+    );
+  }
+
   if (!event) {
     return (
       <PageStyle>

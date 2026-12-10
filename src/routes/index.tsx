@@ -105,6 +105,8 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
 
         {/* abre sem login: a sessão, se houver, só decide o layout */}
         <Route
+          // a página do evento lê daqui se quem abriu está logado
+          id="sessao-opcional"
           loader={authLoaderOpcional}
           shouldRevalidate={({ currentUrl, nextUrl }) => {
             return currentUrl.pathname !== nextUrl.pathname;

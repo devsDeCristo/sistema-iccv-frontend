@@ -52,7 +52,7 @@ Arquivo: `src/auth/session.ts`.
 - **Sucesso:** abre a sessão com `iniciarSessao`, como no login, e navega para `/home`.
 - **Erro:** mostra a mensagem do servidor, ou uma genérica se a rede caiu.
 - **Campo inválido:** ao submeter com erro, mostra toast orientando a conferir os campos destacados (o formulário tem vários blocos e passa da dobra).
-- **Botão "Voltar":** só aparece para quem já tem sessão (`usePermission`) — quem chega pelo login não tem para onde voltar dentro do app. A exceção é quem veio da página pública de um evento: a rota guardada é `/eventos/:id/inscricao` (`paginaDoEventoDeOrigem`, que lê sem consumir), e a seta volta para `/eventos/:id`.
+- **Botão "Voltar":** só aparece para quem já tem sessão (`usePermission`) — quem chega pelo login não tem para onde voltar dentro do app. A exceção é quem veio da página pública de um evento: a rota guardada é `/eventos/:id/inscricao` (`paginaDoEventoDeOrigem`, que lê sem consumir), e a seta volta para `/eventos/:id`, descartando a inscrição guardada: quem desistiu do cadastro não deve cair na inscrição num login de outra hora.
 - **"Já tem cadastro? Entrar":** leva a `/login`. Quem veio da página de um evento volta para ela, com o modal de entrar já aberto (`state.entrar`), em vez de sair do evento.
 
 Arquivo: `src/pages/users/register/index.tsx`.

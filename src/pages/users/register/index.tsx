@@ -518,9 +518,13 @@ function RegisterUser() {
               para quem veio da página de um evento. */}
           {(permission || eventoDeOrigem) && (
             <IconButton
-              onClick={() =>
-                eventoDeOrigem ? navigate(eventoDeOrigem) : navigate(-1)
-              }
+              onClick={() => {
+                if (!eventoDeOrigem) return navigate(-1);
+                // desistiu do cadastro: a inscrição não fica guardada para
+                // um login de outra hora (o modal guarda de novo se abrir)
+                takeRememberedRoute();
+                navigate(eventoDeOrigem);
+              }}
               size="small"
               aria-label="Voltar"
             >
