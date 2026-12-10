@@ -41,6 +41,7 @@ import {
   Badge,
   Delete,
   MoreVert,
+  SwapHoriz,
   VisibilityOutlined,
 } from '@mui/icons-material';
 import { ModalGenerateBadge } from './pdfGenerator/modalGenerateBadge';
@@ -62,6 +63,7 @@ import { queryClient } from '../../../../config/lib/react-query/query-client';
 import { toast } from 'react-toastify';
 import { ModalAddUserOnEvent } from './modalAddUser';
 import { ModalGuardianApproval } from './modalGuardianApproval';
+import { ModalAlterarInscricao } from './modalAlterarInscricao';
 import { UserAvatar } from '../../../../components/userAvatar';
 import {
   cardTabelaSx,
@@ -139,6 +141,7 @@ function ListUsers({
   const [openModalEditWork, setOpenModalEditWork] = useState(false);
   /** inscrito cujo crachá está sendo gerado; o modal abre com ele */
   const [badgeUser, setBadgeUser] = useState<User | null>(null);
+  const [alterandoUser, setAlterandoUser] = useState<User | null>(null);
   /** inscrito cuja liberação de menor de idade está sendo revisada */
   const [guardianReviewUser, setGuardianReviewUser] = useState<User | null>(
     null
@@ -198,14 +201,6 @@ function ListUsers({
     () => event?.groupRoles?.map((g: any) => g.name) ?? [],
     [event]
   ) as string[];
-  const groupsRulesIds = useMemo(
-    () =>
-      event?.groupRoles?.reduce((acc: any, g: any) => {
-        acc[g.name] = g.roles[0]?.id;
-        return acc;
-      }, {}) ?? {},
-    [event]
-  ) as Record<string, string>;
   /**
    * Chip embaixo do nome do grupo: inscritos/vagas e a ocupação, com o fundo
    * enchendo até ela. Sem teto, só os inscritos.
@@ -247,6 +242,16 @@ function ListUsers({
     setSelectedUser(params.row as User);
     setAnchorEl(event.currentTarget);
   };
+  /**
+   * A regra em que a pessoa se inscreveu, no grupo da aba aberta (sem abas,
+   * todas). É ela que define o valor: antes o painel inscrevia sempre na
+   * primeira regra do grupo, e daqui não dava para ver quem ficou em qual.
+   */
+  const regrasDaLinha = (row: User) =>
+    (row.groupsRegistration ?? [])
+      .filter((grupo) => !panel || grupo.name === panel)
+      .flatMap((grupo) => (grupo.roles ?? []) as { description: string }[]);
+
   const columns: GridColDef[] = [
     {
       sortable: false,
@@ -312,6 +317,31 @@ function ListUsers({
           </Stack>
         );
       },
+    },
+    {
+      field: 'regra',
+      headerName: 'Regra',
+      minWidth: 140,
+      flex: 1,
+      valueGetter: (params) =>
+        regrasDaLinha(params.row)
+          .map((regra) => regra.description)
+          .join(', '),
+      // um chip por regra, um embaixo do outro quando há mais de uma (sem
+      // abas de grupo). Azul, a cor neutra: verde, laranja e vermelho já dizem
+      // estado na Liberação, ao lado
+      renderCell: (params) => (
+        <Stack sx={{ py: 1 }} gap={0.5} alignItems="flex-start">
+          {regrasDaLinha(params.row).map((regra, i) => (
+            <CustomChip
+              key={i}
+              label={regra.description}
+              customColor={theme.palette.chips.info}
+              size="small"
+            />
+          ))}
+        </Stack>
+      ),
     },
     {
       field: 'minorApprovalStatus',
@@ -706,9 +736,20 @@ function ListUsers({
           handleClose={() => setOpenModalAddUser(false)}
           eventId={eventId}
           usersAdded={filteredByGroup(usersData)}
-          roleRegistrationId={groupsRulesIds[panel]}
+          // todas as regras do grupo: o admin escolhe qual, e com ela o valor
+          regras={
+            event?.groupRoles?.find((g: GroupRole) => g.name === panel)
+              ?.roles ?? []
+          }
           roleName={panel}
           churchId={event?.churchId}
+        />
+        <ModalAlterarInscricao
+          user={alterandoUser}
+          onClose={() => setAlterandoUser(null)}
+          eventId={eventId}
+          grupos={event?.groupRoles ?? []}
+          grupoAtual={panel}
         />
         <ModalGuardianApproval
           open={!!guardianReviewUser}
@@ -739,6 +780,20 @@ function ListUsers({
             </ListItemIcon>
             <ListItemText>Baixar Crachá</ListItemText>
           </MenuItem>
+          {/* trocar a regra (o valor) ou o grupo; sem abas não há qual mudar */}
+          {isAdminDoEvento && panel && (
+            <MenuItem
+              onClick={() => {
+                setAlterandoUser(rowSelected);
+                handleClose();
+              }}
+            >
+              <ListItemIcon>
+                <SwapHoriz fontSize="small" color="primary" />
+              </ListItemIcon>
+              <ListItemText>Alterar inscrição</ListItemText>
+            </MenuItem>
+          )}
           {isAdminDoEvento && <Divider />}
           {isAdminDoEvento && (
             <MenuItem onClick={handleClickRemoveUser}>

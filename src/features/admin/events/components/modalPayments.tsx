@@ -120,14 +120,16 @@ export function ModalPayment({
    * resultado era a tela travada justamente nos pagamentos que só a mão
    * resolve: os que nunca chegaram a passar por um checkout.
    *
-   * A trava vale só enquanto o gateway tem dinheiro na história. Cartão
-   * recusado ou cobrança ainda aguardando não receberam nada: quem chega ao
-   * financeiro do check-in e paga em mãos precisa da baixa manual, senão nunca
-   * pega o crachá. A baixa desativa os checkouts ativos da cobrança.
+   * A trava vale só enquanto o gateway tem o dinheiro: pago, ou em análise
+   * (pode virar pago a qualquer retorno). Recusado, cancelado, aguardando ou
+   * estornado não deixaram nada com o gateway: quem chega ao financeiro do
+   * check-in e paga em mãos precisa da baixa manual, senão nunca pega o
+   * crachá. Antes a lista era do que liberava (aguardando e recusado), e o
+   * cancelado ficava travado. A baixa desativa os checkouts ativos da cobrança.
    */
   const doSistema =
     payment?.receivedFrom === 'SYSTEM' &&
-    !['WAITING', 'DECLINED'].includes(payment?.status);
+    ['PAID', 'IN_ANALYSIS'].includes(payment?.status);
   // pelo que está gravado, e não pelo select: trocar o status no formulário
   // não faz de ninguém quem deu baixa
   const baixaManual =

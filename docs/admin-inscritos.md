@@ -136,6 +136,41 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   - **Ver detalhes do usuário** (só quem administra): abre o cadastro da
     pessoa.
   - **Baixar Crachá:** aberto a todo mundo que vê a aba.
+  - **Alterar inscrição** (só quem administra, e só com abas de grupo): abre
+    o modal `ModalAlterarInscricao` para trocar a regra da pessoa no grupo da
+    aba aberta, ou levá-la para outro grupo, escolhendo a regra de lá. Grupo em
+    que a pessoa já está aparece desabilitado.
+    - **De → para:** dois cartões lado a lado (um embaixo do outro no
+      celular), "Atual" e "Nova", com o grupo, a regra num chip e o valor. O
+      "Nova" ganha a cor do sistema quando algo muda; sem regra escolhida, a
+      borda fica tracejada.
+    - **Vagas:** só quando o grupo muda, porque a troca de regra dentro do
+      grupo não ocupa vaga nova (o modal diz isso). Barra com as ocupadas do
+      grupo de destino, contadas como o servidor conta (os inscritos de todas
+      as regras contra a capacidade; capacidade vazia é "Sem limite"). Grupo
+      cheio fica em vermelho e bloqueia o "Salvar alteração".
+    - **Dinheiro:** num aviso amarelo (warning), a diferença entre os preços
+      das regras e o que acontece com o pagamento. A cobrança ainda abate o
+      desconto da pessoa, por isso o texto fala em diferença entre as regras.
+      Com o grupo cheio o aviso some: a troca nem pode ser salva.
+    - **Quarto e transporte:** quando o grupo muda, o modal avisa que quarto ou
+      transporte restrito ao grupo antigo (`groupTags`) sai ao salvar. O
+      servidor tira e devolve os nomes (`saiuDosQuartos`,
+      `saiuDosTransportes`), que viram um aviso depois do salvar; as listas de
+      quartos e transportes são recarregadas. Equipe não tem restrição de grupo
+      e fica como está.
+    - **Link já aberto:** se a pessoa pagar depois um link de checkout aberto
+      antes da troca, com o valor antigo e menor, o pagamento fica "Em análise"
+      em vez de "Pago" (o servidor confere contra o devido de hoje).
+    - **E-mail:** a troca não manda o e-mail de inscrição de novo.
+
+    As inscrições nos outros grupos ficam como estão. Quem cuida do dinheiro é o servidor
+    (`PUT /events/:idEvent/users/:idUser`, `updateUserFromEvent`): cobrança em
+    aberto passa a valer o preço da regra nova; a paga acompanha a pessoa, e se
+    a regra nova custar mais nasce uma cobrança da diferença (a mais barata
+    devolve por fora); o desconto segue junto; grupo cheio recusa a troca. O
+    modal diz isso conforme o pagamento de hoje. Serviço:
+    `api/putAlterarInscricao.tsx`.
   - **Remover do evento** (só quem administra): desvincula a inscrição do
     evento, com confirmação. Não é reversível pela tela. **Se a pessoa já
     pagou** (algum ingresso dela no evento com pagamento "Pago" ou "Em
@@ -152,6 +187,7 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   nascimento vem como meia-noite UTC, e no horário de Brasília cairia no dia
   anterior, tirando um ano de quem faz aniversário no dia (`idadeNoEvento`, em
   `utils/filtroDeInscritos.ts`).
+- **Regra:** a descrição da regra em que a pessoa se inscreveu no grupo da aba aberta (sem abas, todas as dela, uma por linha). Só o nome, sem o valor, num chip azul (`CustomChip` com `chips.info`, a cor neutra: verde, laranja e vermelho já dizem estado na Liberação). Ordena e filtra por ela. Vem do `groupsRegistration[].roles` que o `GET /events/:idEvent/users` já devolvia. Serve para conferir quem ficou em qual valor, principalmente os inscritos pelo painel antes da escolha de regra, que entravam sempre na primeira regra do grupo.
 - **Data da inscrição:** a data e, embaixo, a hora (horário local). A
   ordenação segue pela data e hora; a exportação sai com as duas juntas.
 - **Liberação de menor** (coluna "Liberação"): selo colorido que responde
@@ -168,6 +204,20 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   para quem administra — abre o modal de aprovação.
 
 Arquivos: `src/features/admin/events/components/listUsers.tsx`, `cardsRegistrations.tsx`, `filtersUserModal.tsx`, `modalAddUser.tsx`, `components/exportUsers/*`.
+
+## Adicionar inscritos pelo painel (`ModalAddUserOnEvent`)
+
+Na aba de um grupo, "Adicionar usuário(s)" abre o modal "Adicionar inscritos" (`ResponsiveModal`: no meio da tela no desktop, painel que sobe de baixo no celular), com o nome do grupo embaixo do título.
+
+- **Busca:** a mesma de Membros (CPF completo ou nome e sobrenome). Escolher alguém o coloca na lista e limpa a busca, pronta para a próxima pessoa. Quem já está inscrito no grupo ou já está na lista aparece desabilitado.
+- **Uma regra por pessoa:** cada linha da lista tem a pessoa (foto, nome, CPF), o seletor de regra (descrição e valor, por exemplo "Adulto · R$ 140,00") e o X para tirar da lista. É a regra que define quanto a pessoa paga: numa família, o pai entra na de adulto e o filho na de criança. A linha nova já vem com a última regra escolhida; com uma regra só no grupo, ela já vem marcada. No celular, a regra desce para baixo do nome.
+- **Rodapé:** quantas pessoas e o total a pagar, "Cancelar" e "Inscrever N". O botão fica desabilitado sem ninguém na lista ou com alguma linha sem regra.
+- **Envio:** uma pessoa de cada vez (a vaga é disputada e o servidor serializa). Ao final, um aviso só com o resumo ("3 inscritos · 1 na lista de espera (grupo cheio)"). Quem entrou sai da lista; quem falhou fica, com o motivo do servidor embaixo do nome, para trocar a regra ou tirar da lista e tentar de novo. Com tudo certo, o modal fecha. Enquanto envia, o modal não fecha.
+- **Sem avisos por pessoa:** a chamada vai com `semAvisos` (`postRegisterUserInEvent`), para não sair um aviso por inscrito; a inscrição pelo site continua com os avisos de sempre.
+- **Antes:** o modal recebia só a primeira regra do grupo (`roles[0]`), sem escolha, e todo mundo inscrito pelo painel pagava o valor dela. As pessoas iam num campo só, sem regra individual, e um erro no meio parava o resto.
+- **Servidor:** recusa regra que não seja de um grupo deste evento (`group: { eventId }` em `_registerUserInEventTx`).
+
+Arquivos: `src/features/admin/events/components/modalAddUser.tsx`, `listUsers.tsx`, `api/postRegisterUserInEvent.tsx`.
 
 ## Aprovação de menor (`ModalGuardianApproval`)
 
@@ -203,12 +253,17 @@ Arquivos: `src/features/admin/events/components/listUsersWaitList.tsx`, `modalSe
 
 - Em `src/features/admin/events/components/listUsers.tsx` (linhas ~543-548)
   há trecho de JSX comentado — funcionalidade desligada em silêncio (edição de
-  "trabalho"/cargo pela lista). Vale conferir com quem mantém o código se ainda
+  "trabalho"/cargo pela lista). O `ModalEditWork` que ele abriria manda
+  `{ worker }` para `PUT /events/:idEvent/users/:idUser`, que hoje só aceita
+  `roleRegistrationId`: o servidor recusa o pedido, então religar o item sem
+  refazer o modal não funciona. Vale conferir com quem mantém o código se ainda
   é necessário. (O `<Select>` comentado do `modalAddUser.tsx`, um seletor
   antigo substituído pelo `Autocomplete`, foi removido.)
 - O modal **Nova Inscrição** da página de detalhes (`pages/admin/events/details`)
-  e o da lista de inscritos são o mesmo componente: os dois passaram para a
-  busca de Membros.
+  e o da lista de inscritos são o mesmo componente. Na página de detalhes, o
+  botão que abre o modal está comentado (JSX desligado), e ela não passa as
+  regras: se o botão voltar, precisa passar `regras` (ou um grupo a escolher),
+  senão o seletor de regra vem vazio e nada se inscreve.
 
 ## Exportação CSV sem fórmula (30/11/2026)
 

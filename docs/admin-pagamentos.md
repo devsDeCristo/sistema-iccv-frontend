@@ -240,5 +240,5 @@ No modal de pagamento, com método **Dinheiro** e status Pago, o campo de recibo
 
 ## Cobrança do gateway sem dinheiro aceita baixa (08/12/2026)
 
-O modal trava a edição do que veio do gateway (`receivedFrom` `SYSTEM`), para não criar uma verdade paralela à dele. A trava agora vale só enquanto há dinheiro na história: cobrança do gateway **aguardando** ou **recusada** (cartão recusado, Pix expirado) aceita baixa manual. Sem isso, quem teve o cartão recusado e chegou para pagar em mãos no financeiro do check-in nunca recebia o crachá. A baixa desativa os checkouts ativos da cobrança (`updatePaymentStatus`).
+O modal trava a edição do que veio do gateway (`receivedFrom` `SYSTEM`), para não criar uma verdade paralela à dele. A trava vale só enquanto o gateway tem o dinheiro: **pago** ou **em análise** (que pode virar pago no próximo retorno). Todo o resto aceita baixa manual: **aguardando**, **recusado** (cartão recusado, Pix expirado), **cancelado** e **estornado**. Antes a regra listava o que liberava (só aguardando e recusado), e o pagamento cancelado ficava travado, sem baixa manual. Sem isso, quem teve o cartão recusado e chegou para pagar em mãos no financeiro do check-in nunca recebia o crachá. A baixa desativa os checkouts ativos da cobrança (`updatePaymentStatus`).
 

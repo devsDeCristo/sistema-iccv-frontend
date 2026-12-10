@@ -13,12 +13,18 @@ type PostRegisterUserInEventProps = {
     /** só quando o evento tem termo: o servidor recusa a inscrição sem isto */
     acceptedTerms?: boolean;
   };
+  /**
+   * Sem os avisos de sucesso e erro: o painel inscreve várias pessoas de uma
+   * vez e mostra o resultado de cada uma na própria lista.
+   */
+  semAvisos?: boolean;
 };
 
 const postRegisterUserInEvent = ({
   data,
   eventId,
   userId,
+  semAvisos = false,
 }: PostRegisterUserInEventProps) =>
   apiClient
     .post<boolean>(`/events/${eventId}/users/${userId}`, {
@@ -28,11 +34,12 @@ const postRegisterUserInEvent = ({
     .then((response) => {
       handleResponseSuccess(
         response.data,
-        'Inscrição realizada com sucesso!'
+        'Inscrição realizada com sucesso!',
+        !semAvisos
       )();
       return response.data;
     })
-    .catch(handleResponseThrowError());
+    .catch(handleResponseThrowError(undefined, !semAvisos));
 
 type PostRegisterUserInEventData = Awaited<
   ReturnType<typeof postRegisterUserInEvent>
