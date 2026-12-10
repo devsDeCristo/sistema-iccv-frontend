@@ -79,12 +79,19 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
     equipe do evento (admins e tesoureiros — entrar nela manda e-mail),
     e a tela vai direto para a edição dele, para revisar e ativar. O que é
     copiado está em `docs/eventos.md` do backend ("Clonar evento").
+  - **Relatório:** logo abaixo de Clonar, para quem pode editar o evento.
+    Abre uma janela com os grupos do evento, todos marcados (com "Todos"
+    para marcar e desmarcar), e "Gerar PDF" baixa o relatório de inscrições,
+    gerado no servidor pela fila de PDFs (`baixarPdfNaFila`). Os grupos
+    escolhidos vão em `?grupos=id1,id2`; com todos marcados, sem parâmetro. O
+    conteúdo do PDF está em `docs/eventos.md` do backend ("Relatório de
+    inscrições").
   - **Página oficial:** a página pública do evento, em nova aba.
   - **Excluir:** só aparece para o perfil de desenvolvimento (`isDev`); por
     último, longe das outras.
 - **Novo evento:** botão "Novo Evento", visível para admin, leva ao cadastro.
 
-Arquivos: `src/pages/admin/events/index.tsx`, `src/features/admin/events/components/list.tsx`, `src/features/admin/events/components/cardsStatus.tsx`, `src/features/admin/events/utils/eventStatus.ts`, `src/features/admin/events/components/modalStatusEmMassa.tsx`, `src/features/admin/events/api/putStatusEmMassa.ts`, `src/features/admin/events/components/modalClonarEvento.tsx`, `src/features/admin/events/api/postClonarEvento.ts`.
+Arquivos: `src/pages/admin/events/index.tsx`, `src/features/admin/events/components/list.tsx`, `src/features/admin/events/components/cardsStatus.tsx`, `src/features/admin/events/utils/eventStatus.ts`, `src/features/admin/events/components/modalStatusEmMassa.tsx`, `src/features/admin/events/api/putStatusEmMassa.ts`, `src/features/admin/events/components/modalClonarEvento.tsx`, `src/features/admin/events/api/postClonarEvento.ts`, `src/features/admin/events/components/modalRelatorioDeInscricoes.tsx`.
 
 ## Status do evento
 

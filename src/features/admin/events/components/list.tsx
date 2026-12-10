@@ -29,6 +29,7 @@ import { useGetEvents } from '../api/getEvents';
 import { formatDate, semAcento } from '../../../../utils';
 import {
   ContentCopyOutlined,
+  InsertChartOutlined,
   DeleteOutline,
   EditNoteOutlined,
   PublishedWithChangesOutlined,
@@ -59,6 +60,10 @@ import {
 import { EventoParaApagar, ModalDeleteEvent } from './modalDeleteEvent';
 import { ModalStatusEmMassa } from './modalStatusEmMassa';
 import { EventoParaClonar, ModalClonarEvento } from './modalClonarEvento';
+import {
+  EventoDoRelatorio,
+  ModalRelatorioDeInscricoes,
+} from './modalRelatorioDeInscricoes';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 
 type AcaoDoEvento = {
@@ -170,6 +175,8 @@ function List({
     useState<EventoParaApagar | null>(null);
   const [eventoParaClonar, setEventoParaClonar] =
     useState<EventoParaClonar | null>(null);
+  const [eventoDoRelatorio, setEventoDoRelatorio] =
+    useState<EventoDoRelatorio | null>(null);
   const { data: eventData, isLoading } = useGetEvents({ painel: true });
   const events = Array.isArray(eventData) ? eventData : [];
   const filteredData = events.filter((event: any) => {
@@ -395,6 +402,21 @@ function List({
                     },
                   ]
                 : []),
+              // relatório de inscrições: quem edita o evento, como no servidor
+              ...(podeEditar
+                ? [
+                    {
+                      rotulo: 'Relatório',
+                      icone: <InsertChartOutlined fontSize="small" />,
+                      cor: theme.palette.chips.info,
+                      aoClicar: () =>
+                        setEventoDoRelatorio({
+                          id: params.row.id,
+                          name: params.row.name,
+                        }),
+                    },
+                  ]
+                : []),
               {
                 rotulo: 'Página oficial',
                 icone: <WebOutlined fontSize="small" />,
@@ -501,6 +523,10 @@ function List({
       <ModalDeleteEvent
         evento={eventoParaApagar}
         onFechar={() => setEventoParaApagar(null)}
+      />
+      <ModalRelatorioDeInscricoes
+        evento={eventoDoRelatorio}
+        onFechar={() => setEventoDoRelatorio(null)}
       />
       <ModalClonarEvento
         evento={eventoParaClonar}
