@@ -12,6 +12,7 @@ import {
   AdminPanelSettings,
   DarkMode,
   LightMode,
+  Login,
   Logout,
   Person,
   Tune,
@@ -20,6 +21,7 @@ import {
 
 import {
   alpha,
+  Button,
   ButtonBase,
   Divider,
   ListItemIcon,
@@ -28,12 +30,15 @@ import {
 } from '@mui/material';
 import { useUser } from '../../contexts/userContext';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { rememberRoute, takeRememberedRoute } from '../../auth/session';
+import { ModalDeEntrar } from '../../features/login/components/modalDeEntrar';
 import Logo from '../../assets/logo-ic.svg?react';
 import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
 import { Sininho } from '../sininho';
 import { LARGURA_DA_PAGINA_DO_EVENTO } from '../../features/events/utils';
+import { AZUL_VIVO, VIOLETA_VIVO } from '../../themes';
 import {
   EstrelaDeBelem,
   FestaoDeNatal,
@@ -56,6 +61,7 @@ export default function MenuAppBar({
   visitante?: boolean;
 }) {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
+  const [entrando, setEntrando] = React.useState(false);
   const { user, logout } = useUser();
   const { canAccessAdminArea } = useRole();
   const { colorMode, toggleColorMode } = useThemeContext();
@@ -162,6 +168,22 @@ export default function MenuAppBar({
      * entrada não tem quadro final: termina onde o ícone deve estar (inclinado,
      * se o mouse ainda está em cima), sem pulo.
      */
+    // o azul-violeta do sistema, o mesmo do "Inscreva-se" da página do evento
+    botaoEntrar: {
+      height: 38,
+      px: 2,
+      borderRadius: 999,
+      textTransform: 'none',
+      fontWeight: 600,
+      color: '#fff',
+      backgroundImage: `linear-gradient(120deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`,
+      boxShadow: `0 6px 18px -6px ${alpha(AZUL_VIVO, 0.8)}`,
+      transition: 'box-shadow .2s ease, filter .2s ease',
+      '&:hover': {
+        filter: 'brightness(1.1)',
+        boxShadow: `0 8px 22px -6px ${alpha(VIOLETA_VIVO, 0.9)}`,
+      },
+    },
     botaoDeTema: {
       color: '#fff',
       '&:hover': { backgroundColor: alpha('#fff', 0.16) },
@@ -414,6 +436,33 @@ export default function MenuAppBar({
               </>
             )}
           </Stack>
+
+          {/* entra ali mesmo, num modal; depois de entrar, o login devolve a
+              pessoa a esta mesma página, já com a sessão */}
+          {visitante && (
+            <>
+              <Button
+                startIcon={<Login />}
+                onClick={() => {
+                  rememberRoute(pathname);
+                  setEntrando(true);
+                }}
+                sx={styles.botaoEntrar}
+              >
+                Entrar
+              </Button>
+              <ModalDeEntrar
+                open={entrando}
+                // desistiu: a página não fica guardada para um login de outra hora
+                onClose={() => {
+                  takeRememberedRoute();
+                  setEntrando(false);
+                }}
+                titulo="Entre na sua conta"
+                subtitulo="Entre com sua conta ou crie seu cadastro. Em seguida você volta para este evento."
+              />
+            </>
+          )}
         </Toolbar>
       </AppBar>
     </Box>

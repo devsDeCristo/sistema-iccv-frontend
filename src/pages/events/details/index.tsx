@@ -11,7 +11,6 @@ import {
   alpha,
   Box,
   Button,
-  Dialog,
   IconButton,
   LinearProgress,
   Paper,
@@ -19,7 +18,6 @@ import {
   Stack,
   Tooltip,
   Typography,
-  useMediaQuery,
   useTheme,
 } from '@mui/material';
 
@@ -33,7 +31,6 @@ import Confuso from '../../../assets/confuso.svg?react';
 import {
   CalendarMonthOutlined,
   ArrowBack,
-  Close,
   ConfirmationNumber,
   EditOutlined,
   GroupsOutlined,
@@ -53,6 +50,7 @@ import {
 } from '../../../features/events/utils';
 import { AZUL_VIVO, VIOLETA_VIVO } from '../../../themes';
 import { StoreCard } from '../../../features/events/components/storeCard';
+import { BotaoCompartilhar } from '../../../features/events/components/botaoCompartilhar';
 import { ehCorHex } from '../../../features/admin/events/eventColors';
 import { quadranteAtivo } from '../../../features/admin/events/eventModules';
 import {
@@ -64,8 +62,7 @@ import { useRole } from '../../../hooks/useRole';
 import { Role } from '../../../constants/roles';
 import { apiClient } from '../../../config/lib/axios/api-client';
 import { rememberRoute, takeRememberedRoute } from '../../../auth/session';
-import { TelaDeEntrada } from '../../../features/login/components/telaDeEntrada';
-import { ResponsiveModal } from '../../../components/responsiveModal';
+import { ModalDeEntrar } from '../../../features/login/components/modalDeEntrar';
 
 function EventsDetails() {
   const { id = '' } = useParams();
@@ -313,13 +310,18 @@ function EventsDetails() {
          * então o bloco vai para o meio da capa, e a sobra se divide em cima e
          * embaixo em vez de ficar toda de um lado.
          */
-        alignItems: temLogo ? 'flex-end' : 'center',
+        // o visitante no celular é a exceção: a logo encosta em cima, na
+        // altura do Compartilhar (ver o `pt` do conteúdo), e a sobra vai para
+        // baixo do botão de inscrição
+        alignItems: temLogo
+          ? { xs: logado ? 'flex-end' : 'flex-start', sm: 'flex-end' }
+          : 'center',
         overflow: 'hidden',
       },
       botaoVoltar: {
         position: 'absolute',
         top: { xs: 32, sm: 40 },
-        left: 'max(32px, calc((100% - 1200px) / 2))',
+        left: `max(32px, calc((100% - ${LARGURA_DA_PAGINA_DO_EVENTO}px) / 2))`,
         zIndex: 2,
         minWidth: 'auto',
         px: 1.5,
@@ -335,18 +337,45 @@ function EventsDetails() {
           backgroundColor: alpha('#000', 0.5),
         },
       },
-      // os atalhos do admin espelham o voltar, na outra ponta da mesma régua
-      atalhosDoAdmin: {
+      // compartilhar e os atalhos do admin espelham o voltar, na outra ponta
+      // da mesma régua
+      cantoDireito: {
         position: 'absolute',
         top: { xs: 32, sm: 40 },
-        right: 'max(32px, calc((100% - 1200px) / 2))',
+        right: `max(32px, calc((100% - ${LARGURA_DA_PAGINA_DO_EVENTO}px) / 2))`,
         zIndex: 2,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+      },
+      atalhosDoAdmin: {
         display: 'flex',
         gap: 0.25,
         p: 0.25,
         borderRadius: 1.5,
         backgroundColor: alpha('#000', 0.28),
         backdropFilter: 'blur(6px)',
+      },
+      /**
+       * Branco sólido: o vidro escuro do voltar sumia na capa, que é escura
+       * por causa do filtro. Não disputa com o "Inscreva-se", que fica com a
+       * cor do evento.
+       */
+      botaoCompartilhar: {
+        px: { xs: 1.25, sm: 2 },
+        py: { xs: 1.25, sm: 0.75 },
+        borderRadius: 999,
+        fontSize: '1rem',
+        fontWeight: 600,
+        textTransform: 'none',
+        color: '#111',
+        border: 'none',
+        backgroundColor: '#fff',
+        boxShadow: `0 6px 20px -4px ${alpha('#000', 0.45)}`,
+        '&:hover': {
+          border: 'none',
+          backgroundColor: alpha('#fff', 0.88),
+        },
       },
       atalho: {
         color: '#fff',
@@ -397,7 +426,11 @@ function EventsDetails() {
          * Centrado, o bloco pede o mesmo respiro dos dois lados; apoiado no
          * rodapé, ganha mais folga por baixo, onde a capa vira página.
          */
-        pt: { xs: 11, md: 12 },
+        // O visitante não tem o Voltar, só o Compartilhar, que fica à direita
+        // e não encosta na logo (no máximo 60% da largura): no celular a logo
+        // sobe até a altura dele. Sem logo, o título longo é que passaria por
+        // baixo do botão, então o respiro fica.
+        pt: { xs: !logado && temLogo ? 4 : 11, md: 12 },
         pb: temLogo
           ? {
               xs: 6 + SOBREPOSICAO_DAS_FICHAS,
@@ -782,7 +815,16 @@ function EventsDetails() {
         '&:hover': { backgroundColor: '#1ebe5d' },
       },
     };
-  }, [theme, escuro, fundo, temSobre, temLogo, temPaleta, corPrimaria]);
+  }, [
+    theme,
+    escuro,
+    fundo,
+    temSobre,
+    temLogo,
+    temPaleta,
+    corPrimaria,
+    logado,
+  ]);
 
   const contagem = contagemRegressiva(event?.startDate, event?.endDate);
 
@@ -841,9 +883,6 @@ function EventsDetails() {
     setEntrando(true);
     navigate('.', { replace: true, state: null });
   }, [state, logado, id, navigate]);
-  // no celular o modal sobe de baixo, sem a foto: o evento segue atrás dele.
-  // O mesmo corte do `ResponsiveModal`
-  const celular = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const tituloDeEntrar = 'Entre para se inscrever';
   const subtituloDeEntrar = (
     <>
@@ -1004,33 +1043,41 @@ function EventsDetails() {
           </Button>
         )}
 
-        {podeAdministrar && (
-          <Box sx={styles.atalhosDoAdmin}>
-            <Tooltip title="Editar evento">
-              <IconButton
-                size="small"
-                aria-label="Editar evento"
-                sx={styles.atalho}
-                onClick={() => navigate(`/admin/eventos/${id}/editar`)}
-              >
-                <EditOutlined fontSize="small" />
-              </IconButton>
-            </Tooltip>
+        <Box sx={styles.cantoDireito}>
+          <BotaoCompartilhar
+            url={`${window.location.origin}/eventos/${id}`}
+            titulo={event?.name ?? 'Evento'}
+            sx={styles.botaoCompartilhar}
+          />
 
-            <Tooltip title="Ver no painel">
-              <IconButton
-                size="small"
-                aria-label="Ver o evento no painel"
-                sx={styles.atalho}
-                onClick={() =>
-                  navigate(`/admin/eventos/${id}/detalhes/usuarios`)
-                }
-              >
-                <VisibilityOutlined fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </Box>
-        )}
+          {podeAdministrar && (
+            <Box sx={styles.atalhosDoAdmin}>
+              <Tooltip title="Editar evento">
+                <IconButton
+                  size="small"
+                  aria-label="Editar evento"
+                  sx={styles.atalho}
+                  onClick={() => navigate(`/admin/eventos/${id}/editar`)}
+                >
+                  <EditOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              <Tooltip title="Ver no painel">
+                <IconButton
+                  size="small"
+                  aria-label="Ver o evento no painel"
+                  sx={styles.atalho}
+                  onClick={() =>
+                    navigate(`/admin/eventos/${id}/detalhes/usuarios`)
+                  }
+                >
+                  <VisibilityOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          )}
+        </Box>
         <Box
           sx={{
             ...styles.capa,
@@ -1441,58 +1488,12 @@ function EventsDetails() {
         )}
       </Box>
 
-      {/* celular: painel que sobe de baixo, só com o formulário. Daí para
-          cima: o visual da tela de login, por cima da página do evento */}
-      {celular ? (
-        <ResponsiveModal
-          open={entrando}
-          onClose={desistirDeEntrar}
-          mobileMode="bottomSheet"
-        >
-          <TelaDeEntrada
-            emModal
-            semFoto
-            titulo={tituloDeEntrar}
-            subtitulo={subtituloDeEntrar}
-          />
-        </ResponsiveModal>
-      ) : (
-        <Dialog
-          open={entrando}
-          onClose={desistirDeEntrar}
-          maxWidth="md"
-          fullWidth
-          aria-label="Entrar para se inscrever"
-          PaperProps={{
-            sx: {
-              display: 'flex',
-              overflowX: 'hidden',
-              backgroundImage: 'none',
-              borderRadius: 4,
-            },
-          }}
-        >
-          <IconButton
-            aria-label="Fechar"
-            onClick={desistirDeEntrar}
-            sx={{
-              position: 'absolute',
-              top: 12,
-              right: 12,
-              zIndex: 2,
-              // no tablet ele fica sobre a foto; no desktop, sobre o formulário
-              color: { xs: '#fff', md: 'text.secondary' },
-            }}
-          >
-            <Close />
-          </IconButton>
-          <TelaDeEntrada
-            emModal
-            titulo={tituloDeEntrar}
-            subtitulo={subtituloDeEntrar}
-          />
-        </Dialog>
-      )}
+      <ModalDeEntrar
+        open={entrando}
+        onClose={desistirDeEntrar}
+        titulo={tituloDeEntrar}
+        subtitulo={subtituloDeEntrar}
+      />
     </PageStyle>
   );
 }

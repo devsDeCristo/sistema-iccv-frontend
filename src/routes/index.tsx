@@ -108,8 +108,20 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
           // a página do evento lê daqui se quem abriu está logado
           id="sessao-opcional"
           loader={authLoaderOpcional}
-          shouldRevalidate={({ currentUrl, nextUrl }) => {
-            return currentUrl.pathname !== nextUrl.pathname;
+          /**
+           * Também na ida para a mesma URL: o login pelo modal devolve a
+           * pessoa a esta mesma página, e sem revalidar ela seguia como
+           * visitante — só entrava no segundo login, que já caía na home.
+           */
+          shouldRevalidate={({
+            currentUrl,
+            nextUrl,
+            defaultShouldRevalidate,
+          }) => {
+            return (
+              currentUrl.pathname !== nextUrl.pathname ||
+              (defaultShouldRevalidate && currentUrl.href === nextUrl.href)
+            );
           }}
           element={<LayoutOpcional />}
         >
