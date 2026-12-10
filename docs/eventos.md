@@ -11,7 +11,7 @@ futuros. A home mostra só os abertos; aqui fica tudo.
 
 ## Formato
 
-- **Cartaz:** o mesmo da página inicial (`CartazDoEvento`, exportado de `src/features/events/components/cards.tsx`), com capa, selos, data, local e botão.
+- **Cartaz:** o mesmo da página inicial (`CartazDoEvento`, exportado de `src/features/events/components/cards.tsx`), com capa, selos, data, local, igreja e botão.
 - **Grade:** 2 por linha a partir de `md`, 1 no celular.
 - **Clique:** abre a página do evento.
 

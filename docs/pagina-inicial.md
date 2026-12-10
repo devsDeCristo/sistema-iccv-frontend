@@ -39,7 +39,8 @@ Arquivo: `src/features/events/components/meusIngressos.tsx`, renderizado pelo ca
 - **Sem eventos:** o título "Próximos eventos" continua, com o aviso `SemEventos`, que tem texto próprio quando há igreja filtrada.
 - **Cartaz (`CartazDoEvento`):**
   - capa com filtro e véu, a logo e selos de contagem ("Faltam N dias", até 45 dias) e de situação ("Inscrito" / "Lista de espera");
-  - data, local e o botão "Ver detalhes" ou "Ver meu evento";
+  - a igreja dona do evento numa etiqueta presa no canto superior direito, rente à borda, no degradê azul-violeta, com ícone de igreja (nome longo termina em reticências; o conteúdo desce a altura da etiqueta para os selos não ficarem por baixo);
+  - data, local (omitido quando tem o mesmo nome da igreja, que já está na etiqueta) e o botão "Ver detalhes" ou "Ver meu evento";
   - é o mesmo componente usado na página Eventos.
 
 Arquivo: `src/features/events/components/cards.tsx` (`Cards`, `CartazDoEvento`).

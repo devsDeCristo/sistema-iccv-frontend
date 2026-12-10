@@ -227,6 +227,8 @@ function CartazDoEvento({
       width: '100%',
       p: 1.5,
       pb: 1.75,
+      // a etiqueta da igreja ocupa o canto de cima
+      ...(event.church?.name && { pt: 3.5 }),
     },
     colunaDoTexto: {
       gridArea: 'texto',
@@ -265,6 +267,38 @@ function CartazDoEvento({
       display: 'flex',
       alignItems: 'center',
       flexShrink: 0,
+    },
+    /**
+     * A igreja dona do evento: etiqueta presa no canto de cima, à direita,
+     * rente à borda, no degradê do sistema. O conteúdo desce o equivalente à
+     * altura dela (`pt` em `conteudo`) para os selos nunca ficarem por baixo.
+     */
+    etiqueta: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      zIndex: 2,
+      maxWidth: '62%',
+      display: 'flex',
+      alignItems: 'center',
+      // tudo 5% acima do primeiro desenho
+      gap: '4.2px',
+      px: '10.5px',
+      py: '3.4px',
+      borderBottomLeftRadius: 12.6,
+      backgroundImage: `linear-gradient(120deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`,
+      boxShadow: `0 4px 14px -4px ${alpha('#000', 0.5)}`,
+      color: '#fff',
+      fontSize: 11.55,
+      fontWeight: 800,
+      lineHeight: 1.4,
+      '& svg': { fontSize: 13.65, flexShrink: 0 },
+    },
+    nomeDaEtiqueta: {
+      minWidth: 0,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
     },
     logo: {
       maxHeight: proximo ? 64 : 56,
@@ -329,6 +363,14 @@ function CartazDoEvento({
       />
       <Box sx={styles.filtro} />
       <Box sx={styles.veu} />
+      {event.church?.name && (
+        <Box sx={styles.etiqueta}>
+          <ChurchOutlined />
+          <Box component="span" sx={styles.nomeDaEtiqueta}>
+            {event.church.name}
+          </Box>
+        </Box>
+      )}
 
       <Box sx={styles.conteudo}>
         {temLogo && (
@@ -386,9 +428,11 @@ function CartazDoEvento({
             <Meta icone={<CalendarMonthOutlined />}>
               {formatarPeriodo(event.startDate, event.endDate)}
             </Meta>
-            {event.data?.localName && (
-              <Meta icone={<RoomOutlined />}>{event.data.localName}</Meta>
-            )}
+            {/* local com o nome da igreja não repete a etiqueta do canto */}
+            {event.data?.localName &&
+              event.data.localName !== event.church?.name && (
+                <Meta icone={<RoomOutlined />}>{event.data.localName}</Meta>
+              )}
           </Stack>
 
           <Box sx={styles.caixaDoBotao}>
