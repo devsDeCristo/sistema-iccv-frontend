@@ -145,7 +145,12 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
       "Nova" ganha a cor do sistema quando algo muda; sem regra escolhida, a
       borda fica tracejada. Se o ingresso de hoje já foi pago, o "Atual" mostra
       um chip "Já pago" (verde) ou "Pagamento em análise" (laranja), lido do
-      `paymentStatus` da regra.
+      `paymentStatus` da regra. O gratuito (ou com 100% de desconto), que o
+      servidor marca como pago sem ninguém ter pago, não ganha o chip
+      (`pagoSemCobranca`, devolvido por `GET /events/:idEvent/users`): na troca
+      ele é substituído como o em aberto, e o aviso diz isso. Pelo mesmo
+      motivo, ele não dispara o aviso "Esta pessoa já pagou a inscrição" do
+      Remover do evento.
     - **Vagas:** só quando o grupo muda, porque a troca de regra dentro do
       grupo não ocupa vaga nova (o modal diz isso). Barra com as ocupadas do
       grupo de destino, contadas como o servidor conta (os inscritos de todas

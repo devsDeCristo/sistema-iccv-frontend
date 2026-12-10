@@ -45,6 +45,8 @@ type Inscricao = {
     description: string;
     price: number;
     paymentStatus?: string | null;
+    /** pago sem dinheiro nenhum: gratuito ou 100% de desconto */
+    pagoSemCobranca?: boolean;
   }[];
 };
 
@@ -149,9 +151,11 @@ export function ModalAlterarInscricao({
     });
   };
 
-  const pago = ['PAID', 'IN_ANALYSIS'].includes(
-    regraAtual?.paymentStatus ?? ''
-  );
+  // o gratuito "pago" é substituído pelo servidor como o em aberto
+  const semCobranca = !!regraAtual?.pagoSemCobranca;
+  const pago =
+    !semCobranca &&
+    ['PAID', 'IN_ANALYSIS'].includes(regraAtual?.paymentStatus ?? '');
   const diferenca = regraNova ? regraNova.price - (regraAtual?.price ?? 0) : 0;
 
   const cartao = (
@@ -421,9 +425,13 @@ export function ModalAlterarInscricao({
                 : diferenca < 0
                   ? 'O pagamento já feito segue com a pessoa; a devolução da diferença é feita por fora.'
                   : 'O pagamento já feito segue com a pessoa.'
-              : regraAtual?.paymentStatus
-                ? 'A cobrança em aberto passa a ter o valor da nova regra, e o link de pagamento antigo deixa de valer.'
-                : 'Se a nova regra tiver valor, a cobrança é criada para a pessoa pagar.'}
+              : semCobranca
+                ? regraNova?.price
+                  ? 'A inscrição de hoje é sem cobrança: ela passa a ter o valor da nova regra, e a cobrança fica para a pessoa pagar.'
+                  : 'A inscrição continua sem cobrança.'
+                : regraAtual?.paymentStatus
+                  ? 'A cobrança em aberto passa a ter o valor da nova regra, e o link de pagamento antigo deixa de valer.'
+                  : 'Se a nova regra tiver valor, a cobrança é criada para a pessoa pagar.'}
           </Typography>
         </Box>
       )}

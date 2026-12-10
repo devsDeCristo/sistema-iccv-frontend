@@ -580,11 +580,14 @@ function ListUsers({
      * pagamentos dos ingressos dela junto (com os produtos comprados com o
      * ingresso). Quem já pagou perde o registro do pagamento, e o dinheiro não
      * volta sozinho. Por isso olha todas as inscrições, e não só a do grupo
-     * aberto. Em análise conta como pago: o dinheiro já entrou.
+     * aberto. Em análise conta como pago: o dinheiro já entrou. O gratuito
+     * não: é pago sem dinheiro nenhum (`pagoSemCobranca`).
      */
     const jaPagou = (rowSelected.groupsRegistration ?? []).some((grupo: any) =>
-      (grupo.roles ?? []).some((regra: any) =>
-        ['PAID', 'IN_ANALYSIS'].includes(regra.paymentStatus)
+      (grupo.roles ?? []).some(
+        (regra: any) =>
+          ['PAID', 'IN_ANALYSIS'].includes(regra.paymentStatus) &&
+          !regra.pagoSemCobranca
       )
     );
 
