@@ -2,7 +2,7 @@ import { Outlet, useLoaderData, useLocation } from 'react-router-dom';
 import SideBar, { AreaSideBar } from '../../components/sideBar';
 import MenuAppBar from '../../components/appBar';
 import { Box, Stack } from '@mui/material';
-import { useUser } from '../../contexts/userContext';
+import { UserProvider, useUser } from '../../contexts/userContext';
 import { User } from '../../types/user';
 import { useEffect, useState } from 'react';
 import { TermsGate } from '../../features/terms/termsGate';
@@ -121,3 +121,26 @@ export const Layout = ({
     </Stack>
   );
 };
+
+/**
+ * Para a página que também abre sem login (a do evento): logado vê o layout de
+ * sempre; o visitante, a mesma barra do topo só com a marca e o tema, e a
+ * página embaixo, rolando na mesma caixa.
+ */
+export const LayoutOpcional = () =>
+  useLoaderData() ? (
+    <UserProvider>
+      <Layout isAdmin={false} />
+    </UserProvider>
+  ) : (
+    // a barra lê o `useUser`: o provedor fica, vazio
+    <UserProvider>
+      <Stack sx={{ width: '100%' }}>
+        <NeveDeNatal />
+        <MenuAppBar visitante openDrawer={false} setOpenDrawer={() => {}} />
+        <Box sx={styles.boxOutlet} id="layout-scroll">
+          <Outlet />
+        </Box>
+      </Stack>
+    </UserProvider>
+  );

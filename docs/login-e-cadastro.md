@@ -52,7 +52,8 @@ Arquivo: `src/auth/session.ts`.
 - **Sucesso:** abre a sessão com `iniciarSessao`, como no login, e navega para `/home`.
 - **Erro:** mostra a mensagem do servidor, ou uma genérica se a rede caiu.
 - **Campo inválido:** ao submeter com erro, mostra toast orientando a conferir os campos destacados (o formulário tem vários blocos e passa da dobra).
-- **Botão "Voltar":** só aparece para quem já tem sessão (`usePermission`) — quem chega pelo login não tem para onde voltar dentro do app.
+- **Botão "Voltar":** só aparece para quem já tem sessão (`usePermission`) — quem chega pelo login não tem para onde voltar dentro do app. A exceção é quem veio da página pública de um evento: a rota guardada é `/eventos/:id/inscricao` (`paginaDoEventoDeOrigem`, que lê sem consumir), e a seta volta para `/eventos/:id`.
+- **"Já tem cadastro? Entrar":** leva a `/login`. Quem veio da página de um evento volta para ela, com o modal de entrar já aberto (`state.entrar`), em vez de sair do evento.
 
 Arquivo: `src/pages/users/register/index.tsx`.
 
@@ -119,3 +120,13 @@ CPF de uma tentativa de login na mesma aba.
 - **Nascimento obrigatório:** o campo tem `required` e a regra do zod não aceita mais `null` (o `.nullable()` depois do `.refine` deixava passar vazio, e o servidor gravava 01/01/1970). O servidor também recusa.
 - **Nascimento não pode ser hoje nem no futuro:** no celular o seletor abria no mês atual com hoje marcado, e o "OK" gravava a data do dia. Agora o campo abre pelo ano (`openTo="year"`, depois mês e dia), não deixa escolher data futura (`disableFuture`), e o zod recusa hoje ou depois com "A data de nascimento não pode ser hoje nem no futuro". O servidor também recusa.
 - **Toast de erro:** mensagens de validação em lista saem uma por toast, sem repetir; erro sem resposta (queda de rede) diz "Não foi possível falar com o servidor…" em vez de um toast vazio (`src/utils/service.ts`).
+
+## Tela de entrada compartilhada
+
+A tela de login é montada por dois componentes de `src/features/login/components/`:
+
+- **`Entrar`:** o formulário com toda a lógica de entrada: CPF e senha, Google, freio de senha errada (bloqueio, captcha e redefinição obrigatória), CPF ou Google sem cadastro indo para o cadastro, esqueci a senha, criar cadastro e aviso dos termos. Depois de entrar, leva à rota guardada ou à área inicial do perfil.
+- **`TelaDeEntrada`:** o visual em volta do formulário, com foto, véu, cruz e versículo, marca, título e subtítulo.
+
+A página `/login` só acrescenta os avisos de sessão vencida ou encerrada e o redirecionamento de quem já está logado. O modal de entrar da página pública do evento usa a mesma `TelaDeEntrada` (`emModal`). Só existe uma cópia da proteção de login: mudança nela vale para os dois lugares.
+

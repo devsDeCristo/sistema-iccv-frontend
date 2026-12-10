@@ -1,9 +1,11 @@
-import { ReactNode, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from 'react-query';
 import {
   alpha,
   Box,
   Button,
+  Dialog,
   IconButton,
   LinearProgress,
   Paper,
@@ -11,6 +13,7 @@ import {
   Stack,
   Tooltip,
   Typography,
+  useMediaQuery,
   useTheme,
 } from '@mui/material';
 
@@ -24,6 +27,7 @@ import Confuso from '../../../assets/confuso.svg?react';
 import {
   CalendarMonthOutlined,
   ArrowBack,
+  Close,
   ConfirmationNumber,
   EditOutlined,
   GroupsOutlined,
@@ -38,6 +42,7 @@ import { temDisponivel } from '../../../features/admin/events/products';
 import {
   contagemRegressiva,
   formatarPeriodo,
+  LARGURA_DA_PAGINA_DO_EVENTO,
   ocupacao,
 } from '../../../features/events/utils';
 import { AZUL_VIVO, VIOLETA_VIVO } from '../../../themes';
@@ -51,6 +56,14 @@ import {
 } from '../../../features/admin/events/groups';
 import { useRole } from '../../../hooks/useRole';
 import { Role } from '../../../constants/roles';
+import { apiClient } from '../../../config/lib/axios/api-client';
+import {
+  hasSession,
+  rememberRoute,
+  takeRememberedRoute,
+} from '../../../auth/session';
+import { TelaDeEntrada } from '../../../features/login/components/telaDeEntrada';
+import { ResponsiveModal } from '../../../components/responsiveModal';
 
 function EventsDetails() {
   const { id = '' } = useParams();
@@ -62,11 +75,27 @@ function EventsDetails() {
     { enabled: !!userId }
   );
   const groups = groupsData?.present || [];
-  const { data: eventData, isLoading } = useGetEvents(
+  /**
+   * A página abre sem login (ver `RoutesEventoPublico`). Quem não tem sessão
+   * recebe a versão pública do servidor, recortada: sem o link dos grupos e
+   * só com o que a página mostra.
+   */
+  const logado = hasSession();
+  const { data: eventData, isLoading: carregandoLogado } = useGetEvents(
     { eventId: id },
-    { enabled: !!id }
+    { enabled: !!id && logado }
   );
-  const event = eventData as EventDetails;
+  const { data: eventoPublico, isLoading: carregandoPublico } = useQuery({
+    queryKey: ['EVENTO_PUBLICO', id],
+    queryFn: () =>
+      apiClient
+        .get<EventDetails>(`/public/events/${encodeURIComponent(id)}`)
+        .then((resposta) => resposta.data),
+    enabled: !!id && !logado,
+    retry: false,
+  });
+  const isLoading = logado ? carregandoLogado : carregandoPublico;
+  const event = (logado ? eventData : eventoPublico) as EventDetails;
   const { isSuperAdmin, perfilNaIgreja } = useRole();
 
   /**
@@ -328,7 +357,7 @@ function EventsDetails() {
       conteudoDoCartaz: {
         position: 'relative',
         width: 'calc(100% - 64px)',
-        maxWidth: 1200,
+        maxWidth: LARGURA_DA_PAGINA_DO_EVENTO,
         mx: 'auto',
         px: 0,
         /**
@@ -432,7 +461,7 @@ function EventsDetails() {
 
       /** O conteúdo volta para a régua da página, já sem o sangramento */
       corpo: {
-        maxWidth: 1200,
+        maxWidth: LARGURA_DA_PAGINA_DO_EVENTO,
         mx: 'auto',
         // sobe sobre o rodapé do cartaz: é o que põe as fichas em cima da
         // virada do degradê, em vez de depois dela
@@ -763,7 +792,38 @@ function EventsDetails() {
     return soma + ocupacao(inscritos, group.capacity).restantes;
   }, 0);
 
-  const irParaInscricao = () => navigate(`/eventos/${event.id}/inscricao`);
+  /**
+   * Visitante entra ali mesmo, num modal, sem sair da página. O formulário é
+   * o da tela de login (`Entrar`): ele lê a rota guardada e leva direto à
+   * inscrição deste evento — e o cadastro, se a pessoa for criar um, também.
+   */
+  // o "Entrar" do cadastro volta para cá com o modal já aberto
+  const { state } = useLocation();
+  const [entrando, setEntrando] = useState(
+    () => !logado && !!(state as { entrar?: boolean } | null)?.entrar
+  );
+  // no celular o modal sobe de baixo, sem a foto: o evento segue atrás dele.
+  // O mesmo corte do `ResponsiveModal`
+  const celular = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const tituloDeEntrar = 'Entre para se inscrever';
+  const subtituloDeEntrar = (
+    <>
+      Entre com sua conta ou crie seu cadastro. Em seguida você vai direto para
+      a inscrição em <strong>{event?.name}</strong>.
+    </>
+  );
+  const irParaInscricao = () => {
+    const inscricao = `/eventos/${event.id}/inscricao`;
+    if (logado) return navigate(inscricao);
+
+    rememberRoute(inscricao);
+    setEntrando(true);
+  };
+  // desistiu: a inscrição não fica guardada para um login de outra hora
+  const desistirDeEntrar = () => {
+    takeRememberedRoute();
+    setEntrando(false);
+  };
 
   const Ficha = ({
     icone,
@@ -854,17 +914,38 @@ function EventsDetails() {
     );
   }
 
+  // id que não existe, ou evento que o público não vê (desligado, em teste,
+  // de igreja fora do ar): o servidor responde igual, e aqui também
+  if (!event) {
+    return (
+      <PageStyle>
+        <Stack alignItems="center" gap={2} sx={{ py: 8, textAlign: 'center' }}>
+          <Box
+            component={Confuso}
+            sx={{ width: 66, height: 66, color: 'text.secondary' }}
+          />
+          <Typography fontSize="18px" color="text.secondary">
+            Não encontramos este evento.
+          </Typography>
+        </Stack>
+      </PageStyle>
+    );
+  }
+
   return (
     <PageStyle>
       <Box sx={styles.cartaz}>
-        <Button
-          startIcon={<ArrowBack />}
-          aria-label="Voltar"
-          onClick={() => navigate('/home')}
-          sx={styles.botaoVoltar}
-        >
-          Voltar
-        </Button>
+        {/* o visitante não tem para onde voltar: a home é de quem entrou */}
+        {logado && (
+          <Button
+            startIcon={<ArrowBack />}
+            aria-label="Voltar"
+            onClick={() => navigate('/home')}
+            sx={styles.botaoVoltar}
+          >
+            Voltar
+          </Button>
+        )}
 
         {podeAdministrar && (
           <Box sx={styles.atalhosDoAdmin}>
@@ -1302,6 +1383,59 @@ function EventsDetails() {
           </Box>
         )}
       </Box>
+
+      {/* celular: painel que sobe de baixo, só com o formulário. Daí para
+          cima: o visual da tela de login, por cima da página do evento */}
+      {celular ? (
+        <ResponsiveModal
+          open={entrando}
+          onClose={desistirDeEntrar}
+          mobileMode="bottomSheet"
+        >
+          <TelaDeEntrada
+            emModal
+            semFoto
+            titulo={tituloDeEntrar}
+            subtitulo={subtituloDeEntrar}
+          />
+        </ResponsiveModal>
+      ) : (
+        <Dialog
+          open={entrando}
+          onClose={desistirDeEntrar}
+          maxWidth="md"
+          fullWidth
+          aria-label="Entrar para se inscrever"
+          PaperProps={{
+            sx: {
+              display: 'flex',
+              overflowX: 'hidden',
+              backgroundImage: 'none',
+              borderRadius: 4,
+            },
+          }}
+        >
+          <IconButton
+            aria-label="Fechar"
+            onClick={desistirDeEntrar}
+            sx={{
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              zIndex: 2,
+              // no tablet ele fica sobre a foto; no desktop, sobre o formulário
+              color: { xs: '#fff', md: 'text.secondary' },
+            }}
+          >
+            <Close />
+          </IconButton>
+          <TelaDeEntrada
+            emModal
+            titulo={tituloDeEntrar}
+            subtitulo={subtituloDeEntrar}
+          />
+        </Dialog>
+      )}
     </PageStyle>
   );
 }

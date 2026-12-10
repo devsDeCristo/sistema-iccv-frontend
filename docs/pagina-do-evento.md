@@ -2,14 +2,26 @@
 
 A vitrine pública de um evento: cartaz com a arte cadastrada, fichas de resumo (quando, onde, tipos de ingresso), a lista de grupos com vaga, o card da loja e os botões de inscrição. É o ponto de entrada para inscrever-se, comprar na loja e abrir o quadrante.
 
+## Sem login
+
+A página abre também sem sessão: é o link que se divulga. A rota fica fora do grupo que exige login (`RoutesEventoPublico`, com `authLoaderOpcional` e `LayoutOpcional`). Quem está logado vê o layout de sempre. O visitante vê a mesma barra do topo, só com a marca e o botão de tema (`MenuAppBar` com `visitante`): sem menu lateral, sininho nem conta, e a marca não leva à home. Uma sessão vencida vira visitante em vez de ir ao login.
+
+- **Dados:** quem está logado busca `/events/:id`. O visitante busca `/public/events/:id`, a versão recortada do servidor, sem link de grupo e só com o que a página mostra (ver `docs/eventos.md` do backend).
+- **Inscreva-se:** o visitante não sai da página. No desktop e no tablet abre um modal com o visual da tela de login (`TelaDeEntrada` com `emModal`), com foto e versículo de um lado e formulário do outro. No celular, abaixo de `sm`, abre o painel que sobe de baixo (`ResponsiveModal`, `bottomSheet`), só com a marca, o título e o formulário (`semFoto`), e o evento continua visível atrás. Tela cheia com foto parecia a tela de login, e não algo por cima do evento. Antes de abrir, `/eventos/:id/inscricao` é guardada (`rememberRoute`). Ao entrar, e também depois do cadastro feito por "Criar cadastro", a pessoa vai direto à inscrição. Fechar o modal descarta a rota guardada (`takeRememberedRoute`), para um login de outra hora não cair nessa inscrição. Do cadastro, a seta de voltar e o "Entrar" trazem a pessoa de volta a esta página, o "Entrar" já com o modal aberto (ver `docs/login-e-cadastro.md`).
+- **Botão Voltar:** só para quem está logado: a home é de quem entrou.
+- **Evento não encontrado:** id que não existe, ou evento que o público não vê, mostra "Não encontramos este evento."
+- **Mapa:** o `GoogleMap` só embute direto link https do Google Maps (`/maps/embed`). Qualquer outro texto vai como busca no Maps. Antes bastava o texto conter `google.com/maps/embed`, e uma URL `javascript:` ia para o `src` do iframe.
+
 ## Cartaz
 
 - **Capa:** `event.data.coverUrl`, ou a capa padrão do sistema quando o evento não tem uma. Filtro preto de 38% por cima e um véu que escurece progressivamente até o fundo da página, no rodapé.
 - **Logo:** `event.data.logoUrl`, opcional. Muda o alinhamento do bloco de texto (encostado no rodapé com logo; centralizado sem ela).
 - **Selos:** tipo do evento (`event.type`; o tipo Outro não ganha selo, porque não diz nada sobre o evento — vale também para o cartão da home), contagem regressiva (`contagemRegressiva`) e "Evento de teste" quando `event.status === 'TEST'`.
-- **Botão Voltar:** sempre visível, leva a `/home`.
+- **Botão Voltar:** leva a `/home`; só para quem está logado (ver "Sem login").
 - **Atalhos do admin:** "Editar evento" e "Ver no painel", só para quem `podeAdministrar` (super admin, dev, ou admin da igreja dona do evento). Ficam no canto oposto ao botão Voltar.
 - **Cores do evento (`event.data.colors`):** quando o evento tem paleta válida (`ehCorHex`), a cor primária pinta o botão de inscrição da faixa do cartaz e o risco de cada seção (a barrinha em pé na frente do título); as três cores (primária, secundária, terciária) se dividem entre as fichas, uma para cada. Sem paleta cadastrada, tudo usa o azul-violeta padrão do sistema.
+
+- **Largura:** o texto do cartaz e o corpo se abrem até `LARGURA_DA_PAGINA_DO_EVENTO` (1440px, em `src/features/events/utils.ts`), a mesma para os dois, para ficarem alinhados. Era 1200px, e no monitor largo sobrava uma faixa vazia grande dos lados. A barra do topo do visitante e a prévia da capa no formulário do evento (`formLogoAndCover`) usam a mesma constante.
 
 Arquivo: `src/pages/events/details/index.tsx`.
 

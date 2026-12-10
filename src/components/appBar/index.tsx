@@ -33,6 +33,7 @@ import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
 import { Sininho } from '../sininho';
+import { LARGURA_DA_PAGINA_DO_EVENTO } from '../../features/events/utils';
 import {
   EstrelaDeBelem,
   FestaoDeNatal,
@@ -43,9 +44,16 @@ import {
 export default function MenuAppBar({
   setOpenDrawer,
   openDrawer,
+  visitante = false,
 }: {
   setOpenDrawer: (open: boolean) => void;
   openDrawer: boolean;
+  /**
+   * Quem abriu a página pública do evento sem login: só a marca e o tema. Sem
+   * menu lateral, sininho nem conta, que são de quem tem sessão, e a marca
+   * não leva à home, que pediria login.
+   */
+  visitante?: boolean;
 }) {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const { user, logout } = useUser();
@@ -186,19 +194,35 @@ export default function MenuAppBar({
         <FestaoDeNatal />
         <FioDePisca />
         <LacosDeNatal />
-        <Toolbar sx={{ gap: 1 }}>
-          <IconButton
-            size="large"
-            edge="start"
-            aria-label="menu"
-            sx={styles.menuIcon}
-            onClick={() => setOpenDrawer(!openDrawer)}
-          >
-            <MenuIcon />
-          </IconButton>
+        <Toolbar
+          // o visitante só está na página do evento: logo e tema se alinham
+          // com o conteúdo dela, e não com as bordas da tela
+          disableGutters={visitante}
+          sx={{
+            gap: 1,
+            ...(visitante && {
+              width: 'calc(100% - 64px)',
+              maxWidth: LARGURA_DA_PAGINA_DO_EVENTO,
+              mx: 'auto',
+            }),
+          }}
+        >
+          {!visitante && (
+            <IconButton
+              size="large"
+              edge="start"
+              aria-label="menu"
+              sx={styles.menuIcon}
+              onClick={() => setOpenDrawer(!openDrawer)}
+            >
+              <MenuIcon />
+            </IconButton>
+          )}
 
           <ButtonBase
-            sx={styles.marca}
+            // o respiro do hover não empurra a logo para fora da linha
+            sx={{ ...styles.marca, ...(visitante && { ml: -1 }) }}
+            disabled={visitante}
             onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
           >
             <Logo style={{ height: '38px', width: 'auto', fill: 'white' }} />
@@ -216,8 +240,16 @@ export default function MenuAppBar({
 
           <Box sx={{ flexGrow: 1 }} />
 
-          <Stack direction="row" sx={styles.acoes}>
-            <Sininho />
+          <Stack
+            direction="row"
+            // só o tema: a pastilha fecha em volta dele por igual. O `pl` a
+            // mais da base é a folga do sininho, que aqui não está
+            sx={{
+              ...styles.acoes,
+              ...(visitante && { p: '4px', pl: '4px' }),
+            }}
+          >
+            {!visitante && <Sininho />}
             <IconButton
               size="small"
               aria-label={colorMode ? 'Usar tema claro' : 'Usar tema escuro'}
@@ -242,102 +274,104 @@ export default function MenuAppBar({
                 <DarkMode sx={{ fontSize: 22 }} />
               )}
             </IconButton>
-            <IconButton
-              size="small"
-              aria-label="Conta"
-              aria-controls="menu-appbar"
-              aria-haspopup="true"
-              onClick={handleMenu}
-              sx={styles.botaoDaConta}
-            >
-              <UserAvatar
-                name={nomeCompleto}
-                photoUrl={foto}
-                disablePreview
-                sx={{ width: 32, height: 32, fontSize: '0.8rem' }}
-              />
-            </IconButton>
+            {!visitante && (
+              <>
+                <IconButton
+                  size="small"
+                  aria-label="Conta"
+                  aria-controls="menu-appbar"
+                  aria-haspopup="true"
+                  onClick={handleMenu}
+                  sx={styles.botaoDaConta}
+                >
+                  <UserAvatar
+                    name={nomeCompleto}
+                    photoUrl={foto}
+                    disablePreview
+                    sx={{ width: 32, height: 32, fontSize: '0.8rem' }}
+                  />
+                </IconButton>
 
-            <Menu
-              anchorEl={anchorEl}
-              open={Boolean(anchorEl)}
-              onClose={handleClose}
-              anchorOrigin={{
-                vertical: 'bottom',
-                horizontal: 'right',
-              }}
-              transformOrigin={{
-                vertical: 'top',
-                horizontal: 'right',
-              }}
-              PaperProps={{
-                sx: { mt: 1, minWidth: 240, borderRadius: 3 },
-              }}
-            >
-              <Stack
-                direction="row"
-                justifyContent={'center'}
-                alignItems="center"
-                gap={2}
-                sx={{ padding: 2 }}
-              >
-                <UserAvatar
-                  name={nomeCompleto}
-                  photoUrl={foto}
-                  disablePreview
-                />
-                <Stack>
-                  <Typography sx={{ fontWeight: 'bold', fontSize: '1rem' }}>
-                    {user?.fullName?.split(' ')[0]}{' '}
-                    {user?.fullName?.split(' ')[1]}
-                  </Typography>
-                  <Typography
-                    sx={{ color: 'text.secondary', fontSize: '0.8rem' }}
+                <Menu
+                  anchorEl={anchorEl}
+                  open={Boolean(anchorEl)}
+                  onClose={handleClose}
+                  anchorOrigin={{
+                    vertical: 'bottom',
+                    horizontal: 'right',
+                  }}
+                  transformOrigin={{
+                    vertical: 'top',
+                    horizontal: 'right',
+                  }}
+                  PaperProps={{
+                    sx: { mt: 1, minWidth: 240, borderRadius: 3 },
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    justifyContent={'center'}
+                    alignItems="center"
+                    gap={2}
+                    sx={{ padding: 2 }}
                   >
-                    {user?.email}
-                  </Typography>
-                </Stack>
-              </Stack>
-              <Divider sx={{ mb: 0.5 }} />
-              <MenuItem
-                onClick={() => {
-                  navigate('/perfil');
-                  handleClose();
-                }}
-              >
-                <ListItemIcon>
-                  <AccountCircleOutlined fontSize="small" />
-                </ListItemIcon>
-                Meu perfil
-              </MenuItem>
-              {canAccessAdminArea && area !== 'usuario' && (
-                <MenuItem
-                  onClick={() => {
-                    navigate('/home');
-                    handleClose();
-                  }}
-                >
-                  <ListItemIcon>
-                    <Person fontSize="small" />
-                  </ListItemIcon>
-                  Área do Usuário
-                </MenuItem>
-              )}
-              {canAccessAdminArea && area !== 'admin' && (
-                <MenuItem
-                  onClick={() => {
-                    navigate('/admin/inicio');
-                    handleClose();
-                  }}
-                >
-                  <ListItemIcon>
-                    <AdminPanelSettings fontSize="small" />
-                  </ListItemIcon>
-                  Área do Administrador
-                </MenuItem>
-              )}
+                    <UserAvatar
+                      name={nomeCompleto}
+                      photoUrl={foto}
+                      disablePreview
+                    />
+                    <Stack>
+                      <Typography sx={{ fontWeight: 'bold', fontSize: '1rem' }}>
+                        {user?.fullName?.split(' ')[0]}{' '}
+                        {user?.fullName?.split(' ')[1]}
+                      </Typography>
+                      <Typography
+                        sx={{ color: 'text.secondary', fontSize: '0.8rem' }}
+                      >
+                        {user?.email}
+                      </Typography>
+                    </Stack>
+                  </Stack>
+                  <Divider sx={{ mb: 0.5 }} />
+                  <MenuItem
+                    onClick={() => {
+                      navigate('/perfil');
+                      handleClose();
+                    }}
+                  >
+                    <ListItemIcon>
+                      <AccountCircleOutlined fontSize="small" />
+                    </ListItemIcon>
+                    Meu perfil
+                  </MenuItem>
+                  {canAccessAdminArea && area !== 'usuario' && (
+                    <MenuItem
+                      onClick={() => {
+                        navigate('/home');
+                        handleClose();
+                      }}
+                    >
+                      <ListItemIcon>
+                        <Person fontSize="small" />
+                      </ListItemIcon>
+                      Área do Usuário
+                    </MenuItem>
+                  )}
+                  {canAccessAdminArea && area !== 'admin' && (
+                    <MenuItem
+                      onClick={() => {
+                        navigate('/admin/inicio');
+                        handleClose();
+                      }}
+                    >
+                      <ListItemIcon>
+                        <AdminPanelSettings fontSize="small" />
+                      </ListItemIcon>
+                      Área do Administrador
+                    </MenuItem>
+                  )}
 
-              {/*
+                  {/*
                 Configurações da igreja: a cobrança e o número de disparo são
                 de quem administra a igreja, então o admin também entra — antes
                 só o super admin via esta entrada, e o admin não tinha por onde
@@ -351,32 +385,34 @@ export default function MenuAppBar({
                 A tesouraria também entra: só em Integrações, que é para onde
                 o redirecionamento o leva.
               */}
-              {canAccessAdminArea && area !== 'configuracoes' && (
-                <MenuItem
-                  onClick={() => {
-                    navigate('/configuracoes');
-                    handleClose();
-                  }}
-                >
-                  <ListItemIcon>
-                    <Tune fontSize="small" />
-                  </ListItemIcon>
-                  Configurações
-                </MenuItem>
-              )}
+                  {canAccessAdminArea && area !== 'configuracoes' && (
+                    <MenuItem
+                      onClick={() => {
+                        navigate('/configuracoes');
+                        handleClose();
+                      }}
+                    >
+                      <ListItemIcon>
+                        <Tune fontSize="small" />
+                      </ListItemIcon>
+                      Configurações
+                    </MenuItem>
+                  )}
 
-              <MenuItem
-                onClick={() => {
-                  logout();
-                  handleClose();
-                }}
-              >
-                <ListItemIcon>
-                  <Logout fontSize="small" />
-                </ListItemIcon>
-                Sair
-              </MenuItem>
-            </Menu>
+                  <MenuItem
+                    onClick={() => {
+                      logout();
+                      handleClose();
+                    }}
+                  >
+                    <ListItemIcon>
+                      <Logout fontSize="small" />
+                    </ListItemIcon>
+                    Sair
+                  </MenuItem>
+                </Menu>
+              </>
+            )}
           </Stack>
         </Toolbar>
       </AppBar>

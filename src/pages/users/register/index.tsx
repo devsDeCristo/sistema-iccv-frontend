@@ -12,6 +12,7 @@ import { apiClient } from '../../../config/lib/axios/api-client';
 import {
   iniciarSessao,
   isAdminPath,
+  paginaDoEventoDeOrigem,
   takeRememberedRoute,
 } from '../../../auth/session';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -279,6 +280,12 @@ function RegisterUser() {
     defaultValues: DEFAULT_VALUES,
   });
   const permission = usePermission();
+  /**
+   * Veio da página pública de um evento: a seta volta para ela, e o "Entrar"
+   * volta para ela com o modal de login aberto — e não para a tela de login,
+   * que tirava a pessoa do evento.
+   */
+  const eventoDeOrigem = paginaDoEventoDeOrigem();
 
   const { mutate: mutatePostCreateUser, isLoading } = usePostCreateUser({
     onSuccess: (response: any) => {
@@ -507,10 +514,13 @@ function RegisterUser() {
         <Box sx={styles.topo}>
           {/* Quem chega pelo login não tem para onde voltar dentro do app — a
               saída dele é o "Já tem cadastro?" no rodapé. A seta só faz sentido
-              para quem já está autenticado e abriu esta tela de dentro. */}
-          {permission && (
+              para quem já está autenticado e abriu esta tela de dentro, ou
+              para quem veio da página de um evento. */}
+          {(permission || eventoDeOrigem) && (
             <IconButton
-              onClick={() => navigate(-1)}
+              onClick={() =>
+                eventoDeOrigem ? navigate(eventoDeOrigem) : navigate(-1)
+              }
               size="small"
               aria-label="Voltar"
             >
@@ -621,7 +631,11 @@ function RegisterUser() {
             <Button
               variant="text"
               sx={styles.entrar}
-              onClick={() => navigate('/login')}
+              onClick={() =>
+                eventoDeOrigem
+                  ? navigate(eventoDeOrigem, { state: { entrar: true } })
+                  : navigate('/login')
+              }
             >
               Entrar
             </Button>

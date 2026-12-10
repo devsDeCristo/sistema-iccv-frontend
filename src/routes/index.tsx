@@ -23,10 +23,10 @@ import { RoutesOportunidadesAdmin } from '../pages/admin/oportunidades/routes';
 import { RoutesOportunidades } from '../pages/oportunidades/routes';
 import { RoutesAcessoAdmin } from '../pages/admin/acesso/routes';
 import { RoutesChurchesAdmin } from '../pages/admin/churches/routes';
-import { authLoader } from '../auth/functions/authLoader';
-import { RoutesEvents } from '../pages/events/routes';
+import { authLoader, authLoaderOpcional } from '../auth/functions/authLoader';
+import { RoutesEvents, RoutesEventoPublico } from '../pages/events/routes';
 import { authLoaderAdmin } from '../auth/functions/authLoaderAdmin';
-import { Layout } from '../pages/layout';
+import { Layout, LayoutOpcional } from '../pages/layout';
 import { UserProvider } from '../contexts/userContext';
 import { RoutesMyRegisters } from '../pages/myRegisters/routers';
 import { RoutesSettings } from '../pages/settings/routes';
@@ -101,6 +101,17 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
           {RoutesOportunidades()}
           {/* perfil de quem está logado — admin e usuário entram pelo mesmo menu */}
           <Route path="/perfil" element={<Profile />} />
+        </Route>
+
+        {/* abre sem login: a sessão, se houver, só decide o layout */}
+        <Route
+          loader={authLoaderOpcional}
+          shouldRevalidate={({ currentUrl, nextUrl }) => {
+            return currentUrl.pathname !== nextUrl.pathname;
+          }}
+          element={<LayoutOpcional />}
+        >
+          {RoutesEventoPublico()}
         </Route>
       </Route>
     )

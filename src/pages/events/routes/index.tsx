@@ -22,9 +22,8 @@ function RoutesEvents() {
       {/* todos os eventos, com o que já passou — a home só mostra os abertos */}
       <Route path="/historicoEventos" element={<HistoricoDeEventos />} />
 
-      {/* o evento em si continua sob /eventos: a página é de um evento, não da
-          home */}
-      <Route path="/eventos/:id" element={<EventsDetails />} />
+      {/* a página do evento (/eventos/:id) abre também sem login: mora em
+          `RoutesEventoPublico`, fora do grupo que exige sessão */}
       <Route path="/eventos/:id/inscricao" element={<Subscribe />} />
       {/* compra de produtos depois da inscrição, só para inscritos */}
       <Route path="/eventos/:id/produtos" element={<EventProducts />} />
@@ -39,4 +38,13 @@ function RoutesEvents() {
   );
 }
 
-export { RoutesEvents };
+/**
+ * A página do evento, sem exigir login: o link divulgado abre para qualquer
+ * um, e só a inscrição pede login ou cadastro. O que o visitante recebe é a
+ * versão pública do servidor (`/public/events/:id`).
+ */
+function RoutesEventoPublico() {
+  return <Route path="/eventos/:id" element={<EventsDetails />} />;
+}
+
+export { RoutesEvents, RoutesEventoPublico };

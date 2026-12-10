@@ -32,6 +32,7 @@ import { AZUL_VIVO, VIOLETA_VIVO } from '../../../../themes';
 import { formatarTamanho, usePreviaArquivo } from './uploadHelpers';
 import { LogoCropDialog } from './logoCropDialog';
 import { FormEventColors } from './formEventColors';
+import { LARGURA_DA_PAGINA_DO_EVENTO } from '../../../events/utils';
 
 const LIMITE_ARQUIVO = 5 * 1024 * 1024;
 
@@ -59,8 +60,12 @@ const PROPORCAO_CELULAR = 9 / 10;
 const ALTURA_DA_PREVIA_DESKTOP = 200;
 const ALTURA_DA_PREVIA_CELULAR = 240;
 
-/** Régua do conteúdo na página do evento: é a largura que a prévia simula. */
-const LARGURA_DA_PAGINA = 1200;
+/**
+ * Régua do conteúdo na página do evento: é a largura que a prévia simula. A
+ * mesma constante da página, para a escala da prévia não ficar para trás
+ * quando ela mudar (era 1200 aqui e lá).
+ */
+const LARGURA_DA_PAGINA = LARGURA_DA_PAGINA_DO_EVENTO;
 /** largura de um celular comum, para a prévia no modo estreito */
 const LARGURA_CELULAR = 360;
 

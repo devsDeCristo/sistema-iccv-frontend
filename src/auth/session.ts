@@ -158,6 +158,19 @@ export function takeRememberedRoute(): string | null {
   return route;
 }
 
+/**
+ * A página do evento de onde a pessoa saiu para entrar ou se cadastrar: a
+ * página pública guarda a inscrição dele (`/eventos/:id/inscricao`). Lê sem
+ * consumir — quem consome é o login ou o cadastro, ao terminar.
+ */
+export function paginaDoEventoDeOrigem(): string | null {
+  const id = sessionStorage
+    .getItem(REDIRECT_KEY)
+    ?.match(/^\/eventos\/([^/?#]+)\/inscricao$/)?.[1];
+
+  return id ? `/eventos/${id}` : null;
+}
+
 /** o login lê isso para explicar por que a pessoa voltou para lá */
 export function takeSessionExpired() {
   const expired = sessionStorage.getItem(EXPIRED_KEY);

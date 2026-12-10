@@ -3,9 +3,20 @@ import { Box } from '@mui/material';
 const getEmbedUrl = (url?: string | null): string | null => {
   if (!url) return null;
 
-  // Já é um link de embed
-  if (url.includes('google.com/maps/embed')) {
-    return url;
+  // Já é um link de embed — e só do Google, em https. Antes bastava o texto
+  // conter "google.com/maps/embed": `javascript:...//google.com/maps/embed`
+  // ou outro site com isso na query iam direto para o `src` do iframe
+  try {
+    const { protocol, hostname, pathname } = new URL(url);
+    if (
+      protocol === 'https:' &&
+      /^(www\.|maps\.)?google\.com(\.[a-z]{2})?$/.test(hostname) &&
+      pathname.startsWith('/maps/embed')
+    ) {
+      return url;
+    }
+  } catch {
+    // não é URL: é endereço, vai como busca abaixo
   }
 
   try {
