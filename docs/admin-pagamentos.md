@@ -246,7 +246,10 @@ O modal trava a edição do que veio do gateway (`receivedFrom` `SYSTEM`), para 
 
 - **Pago – ação necessária**: pagamento com `reviewRequired` (Pix estático pago
   por comprovante). O selo de status mostra, na dica, o que a leitura do
-  comprovante achou (`payload.triagem`). O menu da linha ganha **Aprovar
+  comprovante achou (`payload.triagem`). Não cabendo na coluna, o selo quebra
+  em duas linhas (a linha da grade tem altura automática): a dica ancora no
+  próprio `CustomChip`, que repassa a ref, sem o span que o soltava da célula
+  e o fazia vazar sobre a coluna Origem. O menu da linha ganha **Aprovar
   comprovante** e **Recusar comprovante** (com confirmação: recusar desfaz a
   inscrição e libera a vaga), em `PATCH /payments/:id/review`.
 - **Estornos a fazer** (`EstornosManuais`, acima da lista na aba Tesouraria,

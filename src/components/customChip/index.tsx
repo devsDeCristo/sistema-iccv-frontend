@@ -26,8 +26,13 @@ const StyledChip = styled(Chip)<{ customColor: string }>(
   })
 );
 
-const CustomChip: React.FC<CustomChipProps> = ({ customColor, ...props }) => {
-  return <StyledChip customColor={customColor} {...props} />;
-};
+// a ref chega ao Chip do MUI: o `Tooltip` ancora nela, e sem isto o chip
+// precisava de um span em volta, que o soltava da largura da célula
+const CustomChip = React.forwardRef<HTMLDivElement, CustomChipProps>(
+  ({ customColor, ...props }, ref) => {
+    return <StyledChip ref={ref} customColor={customColor} {...props} />;
+  }
+);
+CustomChip.displayName = 'CustomChip';
 
 export default CustomChip;

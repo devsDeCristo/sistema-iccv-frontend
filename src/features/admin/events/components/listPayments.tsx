@@ -276,13 +276,23 @@ function ListPayments({
         );
         if (aConferir) {
           return (
+            // sem envoltório: o span da dica soltava o chip da célula, e ele
+            // vazava por cima da coluna Origem. O texto quebra em duas linhas
+            // (a linha da grade tem altura automática) em vez de vazar ou cortar
             <Tooltip title={dicaDaTriagem(aConferir)}>
-              <span>
-                <CustomChip
-                  label={params.value}
-                  customColor={theme.palette.chips.alert}
-                />
-              </span>
+              <CustomChip
+                label={params.value}
+                customColor={theme.palette.chips.alert}
+                sx={{
+                  maxWidth: '100%',
+                  height: 'auto',
+                  '& .MuiChip-label': {
+                    whiteSpace: 'normal',
+                    lineHeight: 1.25,
+                    py: 0.5,
+                  },
+                }}
+              />
             </Tooltip>
           );
         }
