@@ -117,6 +117,17 @@ ingresso pago. Nesse caso:
   modal (um Swal abriria por trás dele: os Swal ficam abaixo dos modais do
   MUI) e volta ao evento. O modal só é montado enquanto espera, para o aviso
   do resultado não nascer por trás da animação de fechar;
+- o gateway devolve quem pagou para a **página do evento**, na aba do
+  pagamento. Para a confirmação aparecer ali, a inscrição anota no navegador
+  `pagamentoEmAndamento` (só `eventId`, `paymentId`, `userId` e a hora; vale
+  2 h; gravada antes de ir ao checkout, que no iPhone abre na própria aba; só
+  a tentativa que a gravou a apaga; sai no "Sair" do sistema) e a
+  página do evento, ao abrir, mostra o mesmo modal no modo `retorno`
+  ("Confirmando o pagamento", só com "Fechar", que esquece a anotação) até o
+  resultado. Pagamento que não existe mais (403/404) fecha o modal. A anotação sai
+  no resultado e na desistência. Não vai pelo endereço de volta porque o
+  Mercado Pago descarta `localhost` em desenvolvimento. Funções em
+  `features/events/components/resultadoDoPagamento.ts`;
 - o toast "Inscrição realizada com sucesso!" não sai quando a resposta é só
   `PENDING_PAYMENT` (`postRegisterUserInEvent`): nada foi inscrito ainda;
 - a espera "Carregando Pagamento..." só cobre a tela depois de 400 ms: a

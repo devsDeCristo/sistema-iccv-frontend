@@ -45,6 +45,11 @@ import { useEscolhaDaForma } from '../../../features/events/components/useEscolh
 import { irParaOCheckout } from '../../../features/events/components/escolhaDaForma';
 import { ExitProductOfferDialog } from '../../../features/events/components/exitProductOfferDialog';
 import { AguardandoPagamentoDialog } from '../../../features/events/components/aguardandoPagamentoDialog';
+import {
+  avisarResultadoDoPagamento,
+  esquecerPagamentoEmAndamento,
+  lembrarPagamentoEmAndamento,
+} from '../../../features/events/components/resultadoDoPagamento';
 import { SituacaoDoPagamento } from '../../../features/events/api/acompanharPagamento';
 import { EventTermsDialog } from '../../../features/events/components/eventTermsDialog';
 import { temTermo } from '../../../features/admin/events/terms';
@@ -209,41 +214,16 @@ function Subscribe() {
   }, [bloqueioDeRota]);
 
   /** o pagamento se resolveu na outra aba */
-  const fimDoPagamento = ({ state, refunded }: SituacaoDoPagamento) => {
+  const fimDoPagamento = (situacao: SituacaoDoPagamento) => {
+    if (aguardando) esquecerPagamentoEmAndamento(aguardando.paymentId);
     esperandoPagamento.current = false;
     setAguardando(null);
-    const voltar = () => navigate('/eventos/' + id);
-
-    if (state === 'CONFIRMED') {
-      Swal.fire({
-        title: 'Inscrição confirmada!',
-        text: 'O pagamento foi aprovado e a sua vaga está garantida. Você também recebe a confirmação por e-mail.',
-        icon: 'success',
-        confirmButtonText: 'OK',
-      }).then(voltar);
-      return;
-    }
-    if (state === 'NOT_INCLUDED') {
-      Swal.fire({
-        title: 'Inscrição não concluída',
-        text: refunded
-          ? 'As vagas acabaram enquanto você pagava. O valor foi estornado e você recebe os detalhes por e-mail.'
-          : 'As vagas acabaram enquanto você pagava. A organização do evento vai devolver o valor, e você recebe os detalhes por e-mail.',
-        icon: 'error',
-        confirmButtonText: 'OK',
-      }).then(voltar);
-      return;
-    }
-    Swal.fire({
-      title: 'Pagamento não concluído',
-      text: 'Este pagamento não vale mais, e a inscrição não foi feita. Você pode se inscrever de novo quando quiser.',
-      icon: 'error',
-      confirmButtonText: 'OK',
-    }).then(voltar);
+    avisarResultadoDoPagamento(situacao).then(() => navigate('/eventos/' + id));
   };
 
   // a confirmação fica no próprio modal de espera: um Swal abriria por trás
   const desistirDoPagamento = () => {
+    if (aguardando) esquecerPagamentoEmAndamento(aguardando.paymentId);
     esperandoPagamento.current = false;
     setAguardando(null);
     navigate('/eventos/' + id);
@@ -325,18 +305,28 @@ function Subscribe() {
     onSuccess: (data: any) => {
       const link = data.link;
 
+      // a página do evento, onde o gateway devolve quem pagou, confirma lá —
+      // anotado antes de sair: no iPhone o checkout abre na própria aba
+      const esperaPagamento =
+        pagamentoObrigatorio.current &&
+        !!link &&
+        !!pagamentoDaInscricao.current;
+      if (esperaPagamento) {
+        lembrarPagamentoEmAndamento(
+          event!.id,
+          pagamentoDaInscricao.current!,
+          userId
+        );
+      }
+
       // quitado pelo desconto não tem link; na própria aba (iPhone), a página
       // já está saindo para o gateway
       if (irParaOCheckout(link)) return;
       setLoadingPayment(false);
-      if (
-        pagamentoObrigatorio.current &&
-        link &&
-        pagamentoDaInscricao.current
-      ) {
+      if (esperaPagamento) {
         // a tela espera o resultado do pagamento feito na outra aba
         esperandoPagamento.current = true;
-        setAguardando({ paymentId: pagamentoDaInscricao.current, link });
+        setAguardando({ paymentId: pagamentoDaInscricao.current!, link });
         return;
       }
       navigate('/eventos/' + id);

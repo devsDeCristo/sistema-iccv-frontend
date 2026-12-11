@@ -11,7 +11,9 @@ import { desconectarPresenca } from '../config/lib/presenca';
  */
 
 /** só o que é da sessão: `theme` é preferência do aparelho e sobrevive ao logout */
-const SESSION_KEYS = ['access_token', 'user', 'cpf'];
+// `pagamentoEmAndamento`: a espera do pagamento na página do evento (ver
+// `resultadoDoPagamento`); quem entra depois no mesmo computador não a herda
+const SESSION_KEYS = ['access_token', 'user', 'cpf', 'pagamentoEmAndamento'];
 
 /** O que o login guarda só para pré-preencher o cadastro, nesta aba */
 const CHAVES_DO_CADASTRO = ['cadastro:cpf', 'cadastro:email', 'cadastro:nome'];

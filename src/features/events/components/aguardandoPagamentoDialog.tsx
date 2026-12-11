@@ -43,8 +43,14 @@ interface AguardandoPagamentoDialogProps {
   link?: string;
   /** o pagamento se resolveu: confirmado, sem vaga ou cancelado */
   onFim: (situacao: SituacaoDoPagamento) => void;
-  /** a pessoa confirmou que desiste de pagar agora */
+  /** a pessoa confirmou que desiste de pagar agora (ou fechou, no retorno) */
   onDesistir: () => void;
+  /**
+   * `retorno`: a página do evento, para onde o gateway devolve quem pagou.
+   * Aqui só se confirma: sem link, sem segurar a saída, e "Fechar" fecha sem
+   * perguntar.
+   */
+  modo?: 'outraAba' | 'retorno';
 }
 
 /**
@@ -59,9 +65,20 @@ export function AguardandoPagamentoDialog({
   link,
   onFim,
   onDesistir,
+  modo = 'outraAba',
 }: AguardandoPagamentoDialogProps) {
-  const { data } = useAcompanharPagamento(eventId, userId, paymentId);
+  const retorno = modo === 'retorno';
+  const { data, error } = useAcompanharPagamento(eventId, userId, paymentId);
   const estado = data?.state;
+  // o pagamento não existe (mais) para esta pessoa: girar seria para sempre.
+  // Falha passageira (rede, 5xx) não fecha: a próxima consulta tenta de novo
+  const naoExiste = [403, 404].includes(
+    (error as { response?: { status?: number } } | null)?.response?.status ?? 0
+  );
+  useEffect(() => {
+    if (naoExiste) onDesistir();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [naoExiste]);
   /** "Desistir" pede confirmação aqui dentro, e não num aviso por cima */
   const [confirmandoSaida, setConfirmandoSaida] = useState(false);
   const theme = useTheme();
@@ -90,12 +107,16 @@ export function AguardandoPagamentoDialog({
       title={
         confirmandoSaida ? undefined : (
           <Typography fontWeight={700} fontSize={18}>
-            Aguardando o pagamento
+            {retorno ? 'Confirmando o pagamento' : 'Aguardando o pagamento'}
           </Typography>
         )
       }
       actions={
-        confirmandoSaida ? undefined : (
+        confirmandoSaida ? undefined : retorno ? (
+          <Button color="inherit" onClick={onDesistir}>
+            Fechar
+          </Button>
+        ) : (
           <Stack direction="row" spacing={1} justifyContent="space-between">
             <Button color="inherit" onClick={() => setConfirmandoSaida(true)}>
               Desistir
@@ -186,18 +207,28 @@ export function AguardandoPagamentoDialog({
       ) : (
         <Box textAlign="center" py={2}>
           <CircularProgress color="secondary" />
-          <Typography mt={2}>
-            Conclua o pagamento na aba que abriu. Esta tela confirma sozinha
-            assim que o pagamento for aprovado.
-          </Typography>
-          <Typography variant="body2" color="text.secondary" mt={1}>
-            Não feche esta página: a vaga só é garantida com o pagamento
-            aprovado.
-          </Typography>
+          {retorno ? (
+            <Typography mt={2}>
+              Estamos conferindo o seu pagamento com o gateway. A confirmação
+              aparece aqui em instantes.
+            </Typography>
+          ) : (
+            <>
+              <Typography mt={2}>
+                Conclua o pagamento na aba que abriu. Esta tela confirma sozinha
+                assim que o pagamento for aprovado.
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mt={1}>
+                Não feche esta página: a vaga só é garantida com o pagamento
+                aprovado.
+              </Typography>
+            </>
+          )}
           {estado === 'DECLINED' && (
             <Alert severity="warning" sx={{ mt: 2, textAlign: 'left' }}>
-              O pagamento foi recusado. Tente outra forma ou outro cartão na aba
-              do pagamento.
+              {retorno
+                ? 'O pagamento foi recusado. Você pode tentar de novo pela página do pagamento.'
+                : 'O pagamento foi recusado. Tente outra forma ou outro cartão na aba do pagamento.'}
             </Alert>
           )}
         </Box>

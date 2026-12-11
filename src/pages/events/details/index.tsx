@@ -63,12 +63,35 @@ import { Role } from '../../../constants/roles';
 import { apiClient } from '../../../config/lib/axios/api-client';
 import { rememberRoute, takeRememberedRoute } from '../../../auth/session';
 import { ModalDeEntrar } from '../../../features/login/components/modalDeEntrar';
+import { AguardandoPagamentoDialog } from '../../../features/events/components/aguardandoPagamentoDialog';
+import {
+  avisarResultadoDoPagamento,
+  esquecerPagamentoEmAndamento,
+  pagamentoEmAndamento,
+} from '../../../features/events/components/resultadoDoPagamento';
+import { queryClient } from '../../../config/lib/react-query/query-client';
 
 function EventsDetails() {
   const { id = '' } = useParams();
   const theme = useTheme();
   const navigate = useNavigate();
   const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
+
+  /**
+   * Inscrição só com pagamento: o gateway devolve quem pagou para cá, na aba
+   * do pagamento. A confirmação aparece aqui, onde a pessoa está, e não só na
+   * aba da inscrição que ficou para trás. Vem do que a inscrição anotou no
+   * navegador: o endereço de volta não serve, o Mercado Pago descarta o
+   * `localhost` em desenvolvimento.
+   */
+  const [pagamentoDeRetorno, setPagamentoDeRetorno] = useState(() =>
+    pagamentoEmAndamento(id, userId)
+  );
+  // fechado é esquecido: senão o modal voltaria a cada visita ao evento
+  const fecharRetorno = () => {
+    if (pagamentoDeRetorno) esquecerPagamentoEmAndamento(pagamentoDeRetorno);
+    setPagamentoDeRetorno(null);
+  };
   const { data: groupsData } = useGetGroupsByUser(
     { userId },
     { enabled: !!userId }
@@ -1494,6 +1517,21 @@ function EventsDetails() {
         titulo={tituloDeEntrar}
         subtitulo={subtituloDeEntrar}
       />
+      {pagamentoDeRetorno && userId && (
+        <AguardandoPagamentoDialog
+          modo="retorno"
+          eventId={id}
+          userId={userId}
+          paymentId={pagamentoDeRetorno}
+          onFim={(situacao) => {
+            fecharRetorno();
+            avisarResultadoDoPagamento(situacao);
+            // a página passa a mostrar a inscrição feita
+            queryClient.invalidateQueries();
+          }}
+          onDesistir={fecharRetorno}
+        />
+      )}
     </PageStyle>
   );
 }
