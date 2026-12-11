@@ -54,3 +54,11 @@ Arquivos: `src/features/admin/events/api/postBuyEventProducts.tsx`, `src/feature
 
 - **Compra gratuita:** com `compra.amount === 0` a tela mostra "Compra registrada! Os itens são gratuitos: não há nada a pagar." e volta ao evento, sem abrir checkout (que dava 400 numa cobrança já quitada).
 - **iPhone:** checkout aberto na própria aba não navega depois (`irParaOCheckout` devolve `true`).
+
+## Inscrição só com pagamento (10/12/2026)
+
+A compra devolve `pendingPayment: true` quando só vale depois de paga. Aí o
+checkout é obrigatório: fechar a escolha da forma pergunta "Falta o
+pagamento", com **Voltar ao pagamento** (reabre a escolha) ou **Desistir da
+compra**, e a tela não manda para Minhas Inscrições (a compra não existe
+ainda). A regra completa está no backend, em `docs/inscricao-so-com-pagamento.md`.

@@ -20,6 +20,11 @@ interface ExitProductOfferDialogProps {
   /** ficar na oferta — também é o que acontece com Esc e clique fora */
   onStay: () => void;
   onLeave: () => void;
+  /**
+   * Inscrição só com pagamento: ainda não há inscrição — ela sai com o
+   * pagamento. Sair aqui é desistir dela, e o diálogo diz isso.
+   */
+  semInscricaoAinda?: boolean;
 }
 
 function Linha({ icone, children }: { icone: ReactNode; children: ReactNode }) {
@@ -44,6 +49,7 @@ function ExitProductOfferDialog({
   open,
   onStay,
   onLeave,
+  semInscricaoAinda = false,
 }: ExitProductOfferDialogProps) {
   const theme = useTheme();
 
@@ -80,43 +86,49 @@ function ExitProductOfferDialog({
             fontWeight={600}
             lineHeight={1.3}
           >
-            Sair sem os produtos?
+            {semInscricaoAinda
+              ? 'Sair sem se inscrever?'
+              : 'Sair sem os produtos?'}
           </Typography>
           <Typography
             id="descricao-sair-da-oferta"
             variant="body2"
             color="text.secondary"
           >
-            Os itens escolhidos aqui não vão para o pagamento da sua inscrição.
+            {semInscricaoAinda
+              ? 'Nesta igreja a vaga só é garantida com o pagamento. Saindo agora, a inscrição não é feita e a vaga não fica reservada.'
+              : 'Os itens escolhidos aqui não vão para o pagamento da sua inscrição.'}
           </Typography>
         </Stack>
 
-        <Stack
-          gap={1.25}
-          sx={{
-            mt: 2.5,
-            p: 2,
-            borderRadius: 2,
-            bgcolor: alpha(theme.palette.text.primary, 0.04),
-          }}
-        >
-          <Linha
-            icone={<CheckCircleOutline fontSize="small" color="success" />}
+        {!semInscricaoAinda && (
+          <Stack
+            gap={1.25}
+            sx={{
+              mt: 2.5,
+              p: 2,
+              borderRadius: 2,
+              bgcolor: alpha(theme.palette.text.primary, 0.04),
+            }}
           >
-            Sua inscrição continua confirmada.
-          </Linha>
-          <Linha
-            icone={<ShoppingBagOutlined fontSize="small" color="action" />}
-          >
-            Você pode comprar os produtos depois, pela página do evento, em uma
-            compra separada.
-          </Linha>
-          <Linha
-            icone={<ReceiptLongOutlined fontSize="small" color="action" />}
-          >
-            O pagamento da inscrição fica em Minhas Inscrições.
-          </Linha>
-        </Stack>
+            <Linha
+              icone={<CheckCircleOutline fontSize="small" color="success" />}
+            >
+              Sua inscrição continua confirmada.
+            </Linha>
+            <Linha
+              icone={<ShoppingBagOutlined fontSize="small" color="action" />}
+            >
+              Você pode comprar os produtos depois, pela página do evento, em
+              uma compra separada.
+            </Linha>
+            <Linha
+              icone={<ReceiptLongOutlined fontSize="small" color="action" />}
+            >
+              O pagamento da inscrição fica em Minhas Inscrições.
+            </Linha>
+          </Stack>
+        )}
 
         <Stack gap={1} sx={{ mt: 3 }}>
           <Button variant="contained" size="large" onClick={onStay} autoFocus>

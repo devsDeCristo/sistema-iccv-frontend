@@ -242,3 +242,15 @@ No modal de pagamento, com método **Dinheiro** e status Pago, o campo de recibo
 
 O modal trava a edição do que veio do gateway (`receivedFrom` `SYSTEM`), para não criar uma verdade paralela à dele. A trava vale só enquanto o gateway tem o dinheiro: **pago** ou **em análise** (que pode virar pago no próximo retorno). Todo o resto aceita baixa manual: **aguardando**, **recusado** (cartão recusado, Pix expirado), **cancelado** e **estornado**. Antes a regra listava o que liberava (só aguardando e recusado), e o pagamento cancelado ficava travado, sem baixa manual. Sem isso, quem teve o cartão recusado e chegou para pagar em mãos no financeiro do check-in nunca recebia o crachá. A baixa desativa os checkouts ativos da cobrança (`updatePaymentStatus`).
 
+## Inscrição só com pagamento (10/12/2026)
+
+- **Pago – ação necessária**: pagamento com `reviewRequired` (Pix estático pago
+  por comprovante). O selo de status mostra, na dica, o que a leitura do
+  comprovante achou (`payload.triagem`). O menu da linha ganha **Aprovar
+  comprovante** e **Recusar comprovante** (com confirmação: recusar desfaz a
+  inscrição e libera a vaga), em `PATCH /payments/:id/review`.
+- **Estornos a fazer** (`EstornosManuais`, acima da lista na aba Tesouraria,
+  só quando há algum): quem pagou e não coube sem estorno automático. Cada
+  linha tem **Marcar como estornado** (`PATCH /payments/:id/refund`).
+
+A regra completa está no backend, em `docs/inscricao-so-com-pagamento.md`.

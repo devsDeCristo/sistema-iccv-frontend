@@ -54,6 +54,12 @@ export interface PaymentResponse {
   groupName: string;
 
   payload: Record<string, any> | null;
+  /**
+   * Inscrição só com pagamento, Pix estático: pago por comprovante, que a
+   * tesouraria ainda não conferiu ("pago – ação necessária"). A leitura do
+   * comprovante fica em `payload.triagem`.
+   */
+  reviewRequired?: boolean;
   /** Desconto da inscrição em pontos percentuais (12.5 é 12,5%); nulo é sem desconto */
   discountPercent?: number | null;
   /**

@@ -115,6 +115,7 @@ import { ListaDePresenca } from '../../../../features/admin/events/components/li
 import { PaymentResponse, User } from '../../../../types/user';
 import { ListUsersWaitList } from '../../../../features/admin/events/components/listUsersWaitList';
 import { ListPayments } from '../../../../features/admin/events/components/listPayments';
+import { EstornosManuais } from '../../../../features/admin/events/components/estornosManuais';
 import { ListProductOrders } from '../../../../features/admin/events/components/listProductOrders';
 import {
   PAYMENT_STATUS,
@@ -914,6 +915,9 @@ function Details() {
       {pageValue === 'pagamentos' && (
         <Stack gap={2} sx={{ mt: 2 }}>
           <CardsPayments eventId={eventId} escondidos={valoresEscondidos} />
+
+          {/* inscrição só com pagamento: pagou e não coube */}
+          <EstornosManuais eventId={eventId} />
 
           <Paper component="div" sx={styles.boxFilterAndPdf}>
             <TextField

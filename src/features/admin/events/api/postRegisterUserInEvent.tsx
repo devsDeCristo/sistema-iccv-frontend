@@ -32,10 +32,17 @@ const postRegisterUserInEvent = ({
       ...(data.acceptedTerms ? { acceptedTerms: true } : {}),
     })
     .then((response) => {
+      // inscrição só com pagamento: nada foi inscrito ainda, só espera o
+      // pagamento; "realizada" apareceria junto da escolha da forma
+      const soAguardandoPagamento =
+        Array.isArray(response.data) &&
+        (response.data as { type?: string }[]).every(
+          (item) => item.type === 'PENDING_PAYMENT'
+        );
       handleResponseSuccess(
         response.data,
         'Inscrição realizada com sucesso!',
-        !semAvisos
+        !semAvisos && !soAguardandoPagamento
       )();
       return response.data;
     })

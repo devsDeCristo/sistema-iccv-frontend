@@ -21,6 +21,7 @@ import {
   ErrorOutline,
   HourglassEmpty,
   ReceiptLong,
+  UploadFile,
   WhatsApp,
 } from '@mui/icons-material';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -33,6 +34,7 @@ import { ProviderLogo } from '../../../features/settings/payments/components/pro
 import {
   PixCheckout,
   useGetPixCheckout,
+  usePostComprovantePix,
   usePostConferirPix,
 } from '../../../features/events/api/pixCheckout';
 import {
@@ -125,6 +127,8 @@ function EventPixPayment() {
       }
     },
   });
+
+  const { mutate: anexar, isLoading: anexando } = usePostComprovantePix();
 
   const copiar = async () => {
     if (!pix) return;
@@ -264,6 +268,49 @@ function EventPixPayment() {
       quemPagou ? `, em nome de ${quemPagou}.` : '.',
     ].join('');
 
+  /**
+   * Inscrição só com pagamento: aqui o comprovante não vai por WhatsApp, é
+   * anexado — e é ele que conclui a inscrição. Imagem ou PDF, até 10 MB.
+   * `label` com o input dentro: abrir o seletor é o próprio clique (iPhone).
+   */
+  const anexarComprovante = (
+    <Box sx={styles.comprovante}>
+      <Stack direction="row" spacing={1} alignItems="flex-start">
+        <ReceiptLong
+          sx={{ fontSize: 20, mt: 0.25, color: VERDE_DO_WHATSAPP }}
+        />
+        <Box>
+          <Typography variant="body2" fontWeight={700}>
+            Já pagou? Anexe o comprovante
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            A inscrição é confirmada quando você envia o comprovante, e a
+            organização confere o pagamento depois.
+          </Typography>
+        </Box>
+      </Stack>
+      <Button
+        component="label"
+        variant="contained"
+        fullWidth
+        disabled={anexando}
+        startIcon={<UploadFile />}
+      >
+        {anexando ? 'Enviando…' : 'Anexar comprovante'}
+        <input
+          hidden
+          type="file"
+          accept="image/*,application/pdf"
+          onChange={(evento) => {
+            const arquivo = evento.target.files?.[0];
+            evento.target.value = '';
+            if (arquivo) anexar({ ...params, arquivo });
+          }}
+        />
+      </Button>
+    </Box>
+  );
+
   const enviarComprovante = pix?.manual && (
     <Box sx={styles.comprovante}>
       <Stack direction="row" spacing={1} alignItems="flex-start">
@@ -365,6 +412,45 @@ function EventPixPayment() {
     if (!pix) return null;
 
     const situacao = situacaoDe(pix, agora);
+
+    if (pix.notIncluded) {
+      return aviso(
+        <ErrorOutline sx={{ fontSize: 56, color: 'warning.main' }} />,
+        'Inscrição não concluída',
+        pix.status === 'REFUNDED'
+          ? 'A vaga ou o estoque acabou enquanto você pagava. O valor foi estornado e enviamos os detalhes por e-mail.'
+          : 'A vaga ou o estoque acabou enquanto você pagava. A organização do evento vai devolver o valor; enviamos os detalhes por e-mail.',
+        <Button variant="contained" fullWidth onClick={voltarAoEvento}>
+          Voltar ao evento
+        </Button>
+      );
+    }
+
+    if (situacao === 'pago' && pix.receiptSent) {
+      return aviso(
+        <CheckCircleOutline sx={{ fontSize: 56, color: 'success.main' }} />,
+        'Comprovante recebido',
+        'Sua inscrição está confirmada. A organização do evento ainda vai conferir o comprovante.',
+        <Button variant="contained" fullWidth onClick={voltarAoEvento}>
+          Voltar ao evento
+        </Button>
+      );
+    }
+
+    // tentativa trocada por uma nova: quem já pagou este Pix ainda conclui
+    if (situacao !== 'aguardando' && pix.receiptRequired) {
+      return aviso(
+        <ErrorOutline sx={{ fontSize: 56, color: 'warning.main' }} />,
+        'Esta tentativa foi substituída',
+        'Se você já pagou este Pix, anexe o comprovante para concluir a inscrição. Se não, use o pagamento mais recente.',
+        <>
+          {anexarComprovante}
+          <Button variant="outlined" fullWidth onClick={voltarAoEvento}>
+            Voltar ao evento
+          </Button>
+        </>
+      );
+    }
 
     if (situacao === 'pago') {
       return aviso(
@@ -475,7 +561,7 @@ function EventPixPayment() {
           )}
 
           {jaPaguei}
-          {enviarComprovante}
+          {pix.receiptRequired ? anexarComprovante : enviarComprovante}
         </Stack>
       </Box>
     );

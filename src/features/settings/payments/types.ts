@@ -90,6 +90,8 @@ export interface PaymentProvidersResponse {
   eventosNoPlano: boolean;
   /** A cobrança online está ligada nesta igreja (o dev/super admin alterna) */
   cobrancaLigada: boolean;
+  /** Inscrição só com pagamento: a vaga só sai depois do pagamento confirmado */
+  paymentRequired: boolean;
   integracoes: PaymentProviderIntegration[];
 }
 

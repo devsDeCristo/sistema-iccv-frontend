@@ -28,6 +28,8 @@ import {
 } from '@mui/x-data-grid';
 import { useParams } from 'react-router-dom';
 import {
+  CheckCircleOutline,
+  DoNotDisturbOn,
   Edit,
   History,
   ListAlt,
@@ -57,6 +59,21 @@ import {
   dataGridSx,
 } from '../../../../components/listPageStyles';
 import { NavTabs } from '../../../../components/navTabs';
+import Swal from 'sweetalert2';
+import { useRevisarComprovante } from '../api/inscricaoSoComPagamento';
+
+/** Pix estático pago por comprovante que a tesouraria ainda não conferiu */
+const ACAO_NECESSARIA = 'Pago – ação necessária';
+
+/** O que a leitura do comprovante achou, para a dica do selo */
+const dicaDaTriagem = (pagamento?: PaymentResponse) => {
+  const triagem = pagamento?.payload?.triagem;
+  if (!triagem) return 'Confira o comprovante no extrato da conta da igreja.';
+  if (triagem.consistente) {
+    return `A leitura do comprovante conferiu (código ${triagem.e2e}). Confirme no extrato.`;
+  }
+  return `A leitura do comprovante apontou: ${(triagem.motivos ?? []).join('; ')}.`;
+};
 /** A aba que mostra todos os pagamentos do evento, sem recorte de grupo */
 const ABA_TODOS = 'Todos';
 
@@ -137,6 +154,7 @@ function ListPayments({
     }
   );
   const theme = useTheme();
+  const { mutate: revisar } = useRevisarComprovante();
   const payments = paymentsData as PaymentResponse[];
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const openMenu = Boolean(anchorEl);
@@ -241,6 +259,9 @@ function ListPayments({
       // pessoa com pagamentos em situações diferentes: "1 de 2 pagos"
       valueGetter: (params) => {
         const linha = params.row as Linha;
+        if ((linha.pagamentos ?? [linha]).some((p) => p.reviewRequired)) {
+          return ACAO_NECESSARIA;
+        }
         if (distintos(linha, 'status').length <= 1) {
           return PAYMENT_STATUS(linha.status);
         }
@@ -249,7 +270,23 @@ function ListPayments({
         return `${pagos} de ${pagamentos.length} pagos`;
       },
       renderCell: (params) => {
-        const resumo = distintos(params.row as Linha, 'status').length > 1;
+        const linha = params.row as Linha;
+        const aConferir = (linha.pagamentos ?? [linha]).find(
+          (p) => p.reviewRequired
+        );
+        if (aConferir) {
+          return (
+            <Tooltip title={dicaDaTriagem(aConferir)}>
+              <span>
+                <CustomChip
+                  label={params.value}
+                  customColor={theme.palette.chips.alert}
+                />
+              </span>
+            </Tooltip>
+          );
+        }
+        const resumo = distintos(linha, 'status').length > 1;
         return (
           <CustomChip
             label={params.value}
@@ -594,6 +631,48 @@ function ListPayments({
               </ListItemIcon>
               <ListItemText>Editar </ListItemText>
             </MenuItem>,
+            // o comprovante do Pix estático: conferir é decidir pela linha
+            ...pagamentosDoMenu
+              .filter((p) => p.reviewRequired)
+              // um basta: a conferência vale para o pedido inteiro
+              .slice(0, 1)
+              .flatMap((p) => [
+                <MenuItem
+                  key={`aprovar-${p.id}`}
+                  onClick={() => {
+                    revisar({ paymentId: p.id, approved: true });
+                    handleClose();
+                  }}
+                >
+                  <ListItemIcon>
+                    <CheckCircleOutline fontSize="small" color="success" />
+                  </ListItemIcon>
+                  <ListItemText>Aprovar comprovante</ListItemText>
+                </MenuItem>,
+                <MenuItem
+                  key={`recusar-${p.id}`}
+                  onClick={() => {
+                    handleClose();
+                    Swal.fire({
+                      title: 'Recusar o comprovante?',
+                      text: 'A inscrição paga por ele é desfeita e a vaga fica livre. A pessoa pode se inscrever de novo.',
+                      icon: 'warning',
+                      showCancelButton: true,
+                      confirmButtonText: 'Recusar',
+                      cancelButtonText: 'Voltar',
+                    }).then(({ isConfirmed }) => {
+                      if (isConfirmed) {
+                        revisar({ paymentId: p.id, approved: false });
+                      }
+                    });
+                  }}
+                >
+                  <ListItemIcon>
+                    <DoNotDisturbOn fontSize="small" color="error" />
+                  </ListItemIcon>
+                  <ListItemText>Recusar comprovante</ListItemText>
+                </MenuItem>,
+              ]),
             <MenuItem key="estornar" sx={{ opacity: 0.3 }}>
               <ListItemIcon>
                 <Reply fontSize="small" color="error" />

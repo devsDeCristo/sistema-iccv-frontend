@@ -38,6 +38,18 @@ export interface PixCheckout {
    * evento, ou os admins dele quando não há tesoureiro
    */
   comprovantePara?: { nome: string; celular: string }[];
+  /**
+   * Inscrição só com pagamento, no Pix estático: é o comprovante anexado aqui
+   * que conclui a inscrição
+   */
+  receiptRequired?: boolean;
+  /** O comprovante já foi anexado (a organização ainda confere) */
+  receiptSent?: boolean;
+  /**
+   * Pagou, mas a vaga ou o estoque acabou enquanto pagava: a inscrição não
+   * saiu, e o valor foi (ou vai ser) devolvido
+   */
+  notIncluded?: boolean;
 }
 
 const rota = ({ eventId, userId, referenceId }: PixCheckoutParams) =>
@@ -72,3 +84,34 @@ const postConferirPix = (params: PixCheckoutParams) =>
 export const usePostConferirPix = (
   options: MutationOptions<PixCheckout, unknown, PixCheckoutParams> = {}
 ) => useMutation({ mutationFn: postConferirPix, ...options });
+
+/**
+ * Anexa o comprovante do Pix estático (inscrição só com pagamento): a
+ * inscrição é confirmada na hora, como "pago – ação necessária", e a
+ * organização confere depois. Devolve a tela atualizada.
+ */
+const postComprovantePix = ({
+  arquivo,
+  ...params
+}: PixCheckoutParams & { arquivo: File }) => {
+  const formData = new FormData();
+  formData.append('receiptFile', arquivo);
+
+  return apiClient
+    .post<PixCheckout>(`${rota(params)}/receipt`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then((response) => {
+      queryClient.setQueryData([GET_PIX_CHECKOUT, params], response.data);
+      return response.data;
+    })
+    .catch(handleResponseThrowError());
+};
+
+export const usePostComprovantePix = (
+  options: MutationOptions<
+    PixCheckout,
+    unknown,
+    PixCheckoutParams & { arquivo: File }
+  > = {}
+) => useMutation({ mutationFn: postComprovantePix, ...options });

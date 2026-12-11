@@ -569,35 +569,38 @@ function ListUsers({
   };
   const handleClickRemoveUser = async () => {
     if (!rowSelected) return;
-    const roleRegistrationId = rowSelected.groupsRegistration?.find(
+    const grupo = rowSelected.groupsRegistration?.find(
       (group: any) => group.name === panel
-    )?.roles[0]?.id;
+    );
+    const roleRegistrationId = grupo?.roles[0]?.id;
     if (!roleRegistrationId) return;
     handleClose();
 
     /**
-     * A remoção tira a pessoa do evento inteiro — todos os grupos — e apaga os
-     * pagamentos dos ingressos dela junto (com os produtos comprados com o
-     * ingresso). Quem já pagou perde o registro do pagamento, e o dinheiro não
-     * volta sozinho. Por isso olha todas as inscrições, e não só a do grupo
-     * aberto. Em análise conta como pago: o dinheiro já entrou. O gratuito
-     * não: é pago sem dinheiro nenhum (`pagoSemCobranca`).
+     * A remoção tira a pessoa só do grupo da aba aberta e apaga o pagamento
+     * do ingresso dele (com os produtos comprados junto). Sendo o último
+     * grupo dela, sai do evento inteiro. Quem já pagou perde o registro do
+     * pagamento, e o dinheiro não volta sozinho. Em análise conta como pago:
+     * o dinheiro já entrou. O gratuito não: é pago sem dinheiro nenhum
+     * (`pagoSemCobranca`).
      */
-    const jaPagou = (rowSelected.groupsRegistration ?? []).some((grupo: any) =>
-      (grupo.roles ?? []).some(
-        (regra: any) =>
-          ['PAID', 'IN_ANALYSIS'].includes(regra.paymentStatus) &&
-          !regra.pagoSemCobranca
-      )
+    const ultimoGrupo = (rowSelected.groupsRegistration?.length ?? 0) <= 1;
+    const jaPagou = (grupo?.roles ?? []).some(
+      (regra: any) =>
+        ['PAID', 'IN_ANALYSIS'].includes(regra.paymentStatus) &&
+        !regra.pagoSemCobranca
     );
+    const aviso = ultimoGrupo
+      ? 'É o único grupo dela: ela sai do evento.'
+      : 'Ela continua inscrita nos outros grupos.';
 
     const result = await Swal.fire({
       title: jaPagou
         ? 'Esta pessoa já pagou a inscrição'
-        : 'Tem certeza que deseja desvincular o usuário do evento?',
+        : `Remover do grupo ${panel}?`,
       text: jaPagou
-        ? 'Ao remover, o pagamento dos ingressos dela (e dos produtos comprados junto) é apagado do sistema e some da Tesouraria. O dinheiro não é devolvido automaticamente: se houver devolução, ela é feita à parte. Esta ação não poderá ser desfeita.'
-        : 'Esta ação não poderá ser desfeita!',
+        ? `${aviso} Ao remover, o pagamento do ingresso deste grupo (e dos produtos comprados junto) é apagado do sistema e some da Tesouraria. O dinheiro não é devolvido automaticamente: se houver devolução, ela é feita à parte. Esta ação não poderá ser desfeita.`
+        : `${aviso} Esta ação não poderá ser desfeita!`,
       icon: 'warning',
       showCancelButton: true,
       showLoaderOnConfirm: true,
@@ -607,7 +610,7 @@ function ListUsers({
       focusCancel: jaPagou,
       confirmButtonText: jaPagou
         ? 'Remover mesmo assim'
-        : 'Sim, desvincular do evento!',
+        : 'Sim, remover do grupo!',
       cancelButtonText: 'Cancelar',
       allowOutsideClick: () => !Swal.isLoading(),
       allowEscapeKey: () => !Swal.isLoading(),
@@ -624,7 +627,7 @@ function ListUsers({
         } catch (error) {
           if (cancelButton) cancelButton.disabled = false;
           Swal.showValidationMessage(
-            'Não foi possível desvincular o usuário. Tente novamente.'
+            'Não foi possível remover do grupo. Tente novamente.'
           );
           return false;
         }
@@ -633,8 +636,10 @@ function ListUsers({
     if (result.isConfirmed && result.value) {
       queryClient.invalidateQueries(GET_EVENT_USERS);
       await Swal.fire({
-        title: 'Desvinculado!',
-        text: 'Usuário desvinculado do evento com sucesso.',
+        title: 'Removido!',
+        text: ultimoGrupo
+          ? 'Usuário removido do grupo e do evento.'
+          : 'Usuário removido do grupo.',
         icon: 'success',
       });
     }
@@ -803,7 +808,7 @@ function ListUsers({
               <ListItemIcon>
                 <Delete fontSize="small" color="error" />
               </ListItemIcon>
-              <ListItemText>Remover do evento</ListItemText>
+              <ListItemText>Remover do grupo</ListItemText>
             </MenuItem>
           )}
         </Menu>

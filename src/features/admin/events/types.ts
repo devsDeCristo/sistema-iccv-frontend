@@ -51,6 +51,11 @@ export interface EventDetails extends EquipeDoEventoApi {
      * Só o módulo não basta — sem gateway o checkout devolve 503.
      */
     chargesOnline?: boolean;
+    /**
+     * Inscrição só com pagamento valendo agora: quem se inscreve pela página
+     * do evento paga na hora, e a vaga só sai com o pagamento confirmado
+     */
+    paymentRequired?: boolean;
     /** a taxa de serviço repassada ao inscrito; nula sem repasse */
     serviceFee?: { pix: number | null; checkout: number } | null;
   };

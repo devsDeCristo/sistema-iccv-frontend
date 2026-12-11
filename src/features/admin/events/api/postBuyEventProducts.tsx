@@ -18,6 +18,8 @@ type PostBuyEventProductsResponse = {
   roleRegistrationId: string | null;
   /** virou um pagamento próprio, sem ingresso */
   separatePayment: boolean;
+  /** inscrição só com pagamento: a compra só vale depois de paga */
+  pendingPayment?: boolean;
   productsTotal: number;
   amount: number;
 };

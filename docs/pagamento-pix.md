@@ -154,3 +154,15 @@ sem erro; os seis estados da tela; a virada para "pago" pela consulta
 automática e pelo "Já paguei"; e a largura de celular sem rolagem lateral. O
 Pix de verdade, contra o PayPal, ainda não foi exercitado — ver "A confirmar no
 sandbox" em `ic-backend docs/paypal.md`.
+
+## Comprovante anexado (inscrição só com pagamento, 10/12/2026)
+
+No Pix estático com `receiptRequired`, o bloco do WhatsApp dá lugar a
+**Anexar comprovante** (imagem ou PDF, `label` com `input type=file`: o seletor
+abre no próprio clique, também no iPhone). O envio
+(`POST .../payments/pix/:referenceId/receipt`) conclui a inscrição e a tela
+passa a **Comprovante recebido** (`receiptSent`): inscrição confirmada, a
+organização ainda confere. Tentativa substituída por uma nova ainda aceita o
+comprovante de quem já pagou. `notIncluded` mostra **Inscrição não concluída**
+quando a vaga ou o estoque acabou durante o pagamento (estornado, ou a
+organização devolve). A regra completa está no backend, em `docs/inscricao-so-com-pagamento.md`.

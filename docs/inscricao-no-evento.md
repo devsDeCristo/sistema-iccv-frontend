@@ -88,3 +88,44 @@ Arquivo: `src/features/admin/events/api/postCreateCheckoutEvent.tsx`. Regras de 
 - **Só o que foi inscrito vai para o pagamento:** quem caiu na lista de espera não entra nos `roleId` do checkout.
 - **Erro na inscrição:** sai só o toast com a mensagem do servidor; o modal genérico que vinha junto foi removido.
 - **iPhone:** quando o checkout abre na própria aba (navegador bloqueou a nova), `irParaOCheckout` devolve `true` e a tela não navega depois — o `navigate` competia com o redirecionamento para o gateway.
+
+## Inscrição só com pagamento (10/12/2026)
+
+Com `event.church.paymentRequired`, o botão final vira **Ir para o pagamento**
+(quando há ingresso pago escolhido) e avisa que a vaga só é garantida depois
+do pagamento aprovado.
+
+A resposta da inscrição traz `PENDING_PAYMENT` (com `data.paymentId`) para o
+ingresso pago. Nesse caso:
+
+- não há a pergunta "deseja pagar agora?": a tela vai direto ao checkout, com
+  os `paymentIds` das cobranças pendentes (e os produtos da oferta entram na
+  mesma cobrança);
+- a oferta de produtos diz "Falta o pagamento" em vez de "Inscrição
+  confirmada";
+- fechar a escolha da forma de pagamento pergunta "Falta o pagamento", com
+  **Voltar ao pagamento** (reabre a escolha) ou **Desistir da inscrição** (volta
+  ao evento; não existe "pagar depois");
+- checkout aberto em outra aba: a tela fica no modal **Aguardando o pagamento**
+  (`AguardandoPagamentoDialog`), que não fecha e segura a saída (roteador e
+  recarregar). Ele consulta `POST events/:id/users/:userId/payments/:paymentId/follow`
+  a cada 10 s (cada consulta pergunta ao gateway) e termina com "Inscrição confirmada!", "Inscrição não concluída"
+  (vaga acabou: estornado ou a organização devolve) ou "Pagamento não
+  concluído" (cancelado). Recusado mostra um aviso e continua esperando (dá
+  para tentar outro cartão na aba do pagamento). Tem **Abrir o pagamento**
+  (reabre o link, no clique) e **Desistir**, que confirma dentro do próprio
+  modal (um Swal abriria por trás dele: os Swal ficam abaixo dos modais do
+  MUI) e volta ao evento. O modal só é montado enquanto espera, para o aviso
+  do resultado não nascer por trás da animação de fechar;
+- o toast "Inscrição realizada com sucesso!" não sai quando a resposta é só
+  `PENDING_PAYMENT` (`postRegisterUserInEvent`): nada foi inscrito ainda;
+- a espera "Carregando Pagamento..." só cobre a tela depois de 400 ms: a
+  resposta que traz a pergunta da forma chega antes, e a espera piscava entre
+  a inscrição e o modal (o botão fica travado nesse meio-tempo);
+- sair no meio da oferta de produtos abre o diálogo de saída na variante
+  "Sair sem se inscrever?" (`semInscricaoAinda`): ali ainda não há inscrição;
+- o termo do responsável só é enviado se alguma inscrição já saiu (ingresso
+  gratuito); senão, a pessoa envia em Minhas Inscrições depois do pagamento.
+
+Com a chave desligada a resposta não tem `PENDING_PAYMENT` e o fluxo é o de
+antes. A regra completa está no backend, em `docs/inscricao-so-com-pagamento.md`.

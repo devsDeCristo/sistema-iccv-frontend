@@ -36,6 +36,7 @@ import { useGetGroupsByUser } from '../../../features/admin/events/api/getGroups
 import {
   ehPagamentoForaDoSite,
   usePostCreateCheckoutEvent,
+  EscolhaCancelada,
 } from '../../../features/admin/events/api/postCreateCheckoutEvent';
 import { usePostBuyEventProducts } from '../../../features/admin/events/api/postBuyEventProducts';
 import { temDisponivel } from '../../../features/admin/events/products';
@@ -43,6 +44,8 @@ import { ProductOffer } from '../../../features/events/components/productOffer';
 import { useEscolhaDaForma } from '../../../features/events/components/useEscolhaDaForma';
 import { irParaOCheckout } from '../../../features/events/components/escolhaDaForma';
 import { ExitProductOfferDialog } from '../../../features/events/components/exitProductOfferDialog';
+import { AguardandoPagamentoDialog } from '../../../features/events/components/aguardandoPagamentoDialog';
+import { SituacaoDoPagamento } from '../../../features/events/api/acompanharPagamento';
 import { EventTermsDialog } from '../../../features/events/components/eventTermsDialog';
 import { temTermo } from '../../../features/admin/events/terms';
 import { usePostGuardianTerm } from '../../../features/admin/events/api/postGuardianTerm';
@@ -134,7 +137,32 @@ function Subscribe() {
   const [ofertaDeProdutos, setOfertaDeProdutos] = useState<{
     roleId: string[];
     allRegistered: boolean;
+    /** inscrição só com pagamento: as cobranças que viram a inscrição */
+    pendentes: string[];
   } | null>(null);
+
+  /**
+   * Inscrição só com pagamento: o que está sendo cobrado agora ainda não é
+   * inscrição. Desistir do pagamento é desistir da inscrição, e a tela diz
+   * isso em vez de tratar como "pagar depois".
+   */
+  const pagamentoObrigatorio = useRef(false);
+  /** as cobranças da última inscrição que esperam o pagamento */
+  const pendentesDaInscricao = useRef<string[]>([]);
+  /** reabre a escolha da forma quando a pessoa fecha sem querer */
+  const abrirCheckoutDeNovo = useRef<(() => void) | null>(null);
+  /** a cobrança da inscrição que vai para o checkout agora */
+  const pagamentoDaInscricao = useRef<string | null>(null);
+  /**
+   * O checkout abriu em outra aba: a tela espera o resultado ali, e a saída
+   * fica segura até ele chegar (ou a pessoa desistir)
+   */
+  const [aguardando, setAguardando] = useState<{
+    paymentId: string;
+    link: string;
+  } | null>(null);
+  const esperandoPagamento = useRef(false);
+  esperandoPagamento.current = !!aguardando;
 
   /**
    * Sair da oferta sem seguir perde o pagamento combinado: os produtos
@@ -148,7 +176,9 @@ function Subscribe() {
    * instante, sem esperar outro render.
    */
   const saidaLiberada = useRef(false);
-  const deveSegurarSaida = () => !!ofertaDeProdutos && !saidaLiberada.current;
+  const deveSegurarSaida = () =>
+    esperandoPagamento.current ||
+    (!!ofertaDeProdutos && !saidaLiberada.current);
 
   const bloqueioDeRota = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -158,7 +188,7 @@ function Subscribe() {
   // recarregar ou fechar a aba não passa pelo roteador: o navegador só deixa
   // mostrar o aviso genérico dele
   useEffect(() => {
-    if (!ofertaDeProdutos) return;
+    if (!ofertaDeProdutos && !aguardando) return;
 
     const avisar = (evento: BeforeUnloadEvent) => {
       if (!deveSegurarSaida()) return;
@@ -168,7 +198,56 @@ function Subscribe() {
 
     window.addEventListener('beforeunload', avisar);
     return () => window.removeEventListener('beforeunload', avisar);
-  }, [ofertaDeProdutos]);
+  }, [ofertaDeProdutos, aguardando]);
+
+  // esperando o pagamento não há saída pelo roteador: o modal de espera tem
+  // o "Desistir", e o diálogo de saída da oferta não caberia aqui
+  useEffect(() => {
+    if (bloqueioDeRota.state === 'blocked' && esperandoPagamento.current) {
+      bloqueioDeRota.reset?.();
+    }
+  }, [bloqueioDeRota]);
+
+  /** o pagamento se resolveu na outra aba */
+  const fimDoPagamento = ({ state, refunded }: SituacaoDoPagamento) => {
+    esperandoPagamento.current = false;
+    setAguardando(null);
+    const voltar = () => navigate('/eventos/' + id);
+
+    if (state === 'CONFIRMED') {
+      Swal.fire({
+        title: 'Inscrição confirmada!',
+        text: 'O pagamento foi aprovado e a sua vaga está garantida. Você também recebe a confirmação por e-mail.',
+        icon: 'success',
+        confirmButtonText: 'OK',
+      }).then(voltar);
+      return;
+    }
+    if (state === 'NOT_INCLUDED') {
+      Swal.fire({
+        title: 'Inscrição não concluída',
+        text: refunded
+          ? 'As vagas acabaram enquanto você pagava. O valor foi estornado e você recebe os detalhes por e-mail.'
+          : 'As vagas acabaram enquanto você pagava. A organização do evento vai devolver o valor, e você recebe os detalhes por e-mail.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+      }).then(voltar);
+      return;
+    }
+    Swal.fire({
+      title: 'Pagamento não concluído',
+      text: 'Este pagamento não vale mais, e a inscrição não foi feita. Você pode se inscrever de novo quando quiser.',
+      icon: 'error',
+      confirmButtonText: 'OK',
+    }).then(voltar);
+  };
+
+  // a confirmação fica no próprio modal de espera: um Swal abriria por trás
+  const desistirDoPagamento = () => {
+    esperandoPagamento.current = false;
+    setAguardando(null);
+    navigate('/eventos/' + id);
+  };
 
   // variante esgotada não conta: produto sem nada à venda nem aparece
   const produtosAVenda = (event?.products ?? []).filter((produto) =>
@@ -227,6 +306,21 @@ function Subscribe() {
   // a pergunta "Como você quer pagar?", a mesma de Minhas Inscrições
   const escolhaDaForma = useEscolhaDaForma(event?.name);
 
+  /**
+   * A espera só cobre a tela se demorar: a primeira resposta do checkout, que
+   * só traz a pergunta da forma, chega em instantes, e a espera piscava entre
+   * a inscrição e o modal da forma.
+   */
+  const [esperaVisivel, setEsperaVisivel] = useState(false);
+  useEffect(() => {
+    if (!loadingPayment || escolhaDaForma.perguntando) {
+      setEsperaVisivel(false);
+      return undefined;
+    }
+    const espera = setTimeout(() => setEsperaVisivel(true), 400);
+    return () => clearTimeout(espera);
+  }, [loadingPayment, escolhaDaForma.perguntando]);
+
   const { mutate: mutateCreateCheckoutEvent } = usePostCreateCheckoutEvent({
     onSuccess: (data: any) => {
       const link = data.link;
@@ -235,9 +329,45 @@ function Subscribe() {
       // já está saindo para o gateway
       if (irParaOCheckout(link)) return;
       setLoadingPayment(false);
+      if (
+        pagamentoObrigatorio.current &&
+        link &&
+        pagamentoDaInscricao.current
+      ) {
+        // a tela espera o resultado do pagamento feito na outra aba
+        esperandoPagamento.current = true;
+        setAguardando({ paymentId: pagamentoDaInscricao.current, link });
+        return;
+      }
       navigate('/eventos/' + id);
     },
     onError: (erro) => {
+      // sem o pagamento não há inscrição: desistir da forma é desistir dela.
+      // As outras recusas ("as vagas acabaram") já saíram em toast
+      if (pagamentoObrigatorio.current) {
+        setLoadingPayment(false);
+        if (erro instanceof EscolhaCancelada) {
+          Swal.fire({
+            title: 'Falta o pagamento',
+            text: 'Nesta igreja a vaga só é garantida com o pagamento. Sem ele, a inscrição não é concluída.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Voltar ao pagamento',
+            cancelButtonText: 'Desistir da inscrição',
+            allowOutsideClick: false,
+          }).then((resposta) => {
+            if (resposta.isConfirmed && abrirCheckoutDeNovo.current) {
+              abrirCheckoutDeNovo.current();
+              return;
+            }
+            navigate('/eventos/' + id);
+          });
+          return;
+        }
+        navigate('/eventos/' + id);
+        return;
+      }
+
       /**
        * Igreja que não recebe pelo site: a inscrição está feita e o valor se
        * acerta com a organização. Isso é aviso, não erro — vai em modal, e o
@@ -312,6 +442,13 @@ function Subscribe() {
     }
 
     const abrirCheckout = () => {
+      abrirCheckoutDeNovo.current = abrirCheckout;
+      pagamentoObrigatorio.current = paymentIds.some((id) =>
+        pendentesDaInscricao.current.includes(id)
+      );
+      pagamentoDaInscricao.current =
+        paymentIds.find((id) => pendentesDaInscricao.current.includes(id)) ??
+        null;
       setLoadingPayment(true);
       mutateCreateCheckoutEvent({
         eventId: event!.id,
@@ -350,7 +487,18 @@ function Subscribe() {
       onSuccess: (data: any) => {
         setInscricaoAguardandoTermo(null);
 
-        if (isMinor && signedTermFile && event?.id) {
+        const payload = data as any[];
+        // inscrição só com pagamento: o ingresso pago ainda não é inscrição,
+        // é a cobrança que vira inscrição quando o pagamento for aprovado
+        const pendentes: string[] = payload
+          .filter((i) => i.type === 'PENDING_PAYMENT')
+          .map((i) => i.data.paymentId);
+        pendentesDaInscricao.current = pendentes;
+
+        // o termo do responsável vai para a inscrição: sem nenhuma feita
+        // ainda, ele é enviado em Minhas Inscrições depois do pagamento
+        const algumaFeita = payload.some((i) => i.type === 'REGISTERED');
+        if (isMinor && signedTermFile && event?.id && algumaFeita) {
           mutatePostGuardianTerm({
             eventId: event.id,
             userId,
@@ -358,12 +506,11 @@ function Subscribe() {
           });
         }
 
-        const payload = data as any[];
         // só as confirmadas: lista de espera não tem o que pagar
         const roleId = payload
           .filter((i) => i.type === 'REGISTERED')
           .map((i) => i.roleId);
-        const allRegistered = payload.every((i) => i.type === 'REGISTERED');
+        const allRegistered = payload.every((i) => i.type !== 'WAITLIST');
         const allWaitlist = payload.every((i) => i.type === 'WAITLIST');
 
         // Caso 3: tudo ficou em lista de espera
@@ -386,11 +533,16 @@ function Subscribe() {
         // produtos só depois da inscrição confirmada, e antes do pagamento:
         // quem caiu inteiro na lista de espera já saiu lá em cima
         if (produtosAVenda.length > 0) {
-          setOfertaDeProdutos({ roleId, allRegistered });
+          setOfertaDeProdutos({ roleId, allRegistered, pendentes });
           return;
         }
 
-        seguirParaPagamento(roleId, allRegistered);
+        seguirParaPagamento(
+          roleId,
+          allRegistered,
+          pendentes.length > 0,
+          pendentes
+        );
       },
 
       // a mensagem do servidor ("inscrições encerradas", "já inscrito"…) já
@@ -408,18 +560,22 @@ function Subscribe() {
         // o id vai sempre: se os produtos entraram no ingresso ele é o do
         // próprio ingresso, e o servidor não cobra duas vezes a mesma linha
         // ingresso e produtos grátis: nada a cobrar, cai no aviso de grátis
+        const { pendentes } = ofertaDeProdutos;
         if (compra.amount === 0) {
           seguirParaPagamento(
             ofertaDeProdutos.roleId,
-            ofertaDeProdutos.allRegistered
+            ofertaDeProdutos.allRegistered,
+            pendentes.length > 0,
+            pendentes
           );
           return;
         }
+        // os produtos entram na cobrança do ingresso pendente: o mesmo id
         seguirParaPagamento(
           ofertaDeProdutos.roleId,
           ofertaDeProdutos.allRegistered,
           true,
-          [compra.paymentId]
+          [...new Set([...pendentes, compra.paymentId])]
         );
       },
       // a mensagem do servidor já saiu em toast ("Camisa (P) esgotou"); a
@@ -522,6 +678,12 @@ function Subscribe() {
       };
     });
 
+  // inscrição só com pagamento, e há ingresso pago escolhido: o botão final
+  // leva ao pagamento, e não a uma inscrição que já estaria feita
+  const pagaNaHora =
+    !!event?.church?.paymentRequired &&
+    itensDoResumo.some((item) => (item.preco ?? 0) > 0);
+
   /**
    * Os passos da régua. "Produtos" só existe quando o evento tem o que vender —
    * anunciar um passo que não vai acontecer é pior que não anunciar nenhum.
@@ -621,7 +783,7 @@ function Subscribe() {
   return (
     <PageStyle>
       {/* na pergunta da forma é a pessoa quem age: a espera sai da frente */}
-      {loadingPayment && !escolhaDaForma.perguntando && <Loading />}
+      {esperaVisivel && <Loading />}
       {escolhaDaForma.modal}
 
       {isLoading ? (
@@ -656,7 +818,11 @@ function Subscribe() {
                     modulePayment={recebePagamentoOnline}
                     taxaDeServico={event?.church?.serviceFee}
                     loading={comprandoProdutos || loadingPayment}
-                    eyebrow="Inscrição confirmada"
+                    eyebrow={
+                      ofertaDeProdutos.pendentes.length
+                        ? 'Falta o pagamento'
+                        : 'Inscrição confirmada'
+                    }
                     onConfirm={(items) =>
                       comprarProdutos({
                         eventId: event.id,
@@ -668,7 +834,9 @@ function Subscribe() {
                     onSkip={() =>
                       seguirParaPagamento(
                         ofertaDeProdutos.roleId,
-                        ofertaDeProdutos.allRegistered
+                        ofertaDeProdutos.allRegistered,
+                        ofertaDeProdutos.pendentes.length > 0,
+                        ofertaDeProdutos.pendentes
                       )
                     }
                     onSelecaoChange={setProdutosNaSacola}
@@ -702,7 +870,9 @@ function Subscribe() {
                           type="submit"
                           sx={styles.avancar}
                           disabled={
-                            !canProceedToNextStep() || isLoadingRegister
+                            !canProceedToNextStep() ||
+                            isLoadingRegister ||
+                            loadingPayment
                           }
                           endIcon={
                             currentStep === STEPS_SUB.length ? (
@@ -713,10 +883,22 @@ function Subscribe() {
                           }
                         >
                           {currentStep === STEPS_SUB.length
-                            ? 'Confirmar inscrição'
+                            ? pagaNaHora
+                              ? 'Ir para o pagamento'
+                              : 'Confirmar inscrição'
                             : 'Continuar'}
                         </Button>
                       </Box>
+                      {currentStep === STEPS_SUB.length && pagaNaHora && (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mt: 1.5, textAlign: { sm: 'right' } }}
+                        >
+                          A vaga só é garantida depois que o pagamento for
+                          aprovado.
+                        </Typography>
+                      )}
                     </form>
                   </FormProvider>
                 )}
@@ -748,10 +930,23 @@ function Subscribe() {
         }}
         onCancel={() => setInscricaoAguardandoTermo(null)}
       />
+      {/* montado só enquanto espera: sai na hora, sem a animação de fechar
+        por cima do aviso do resultado (o Swal fica abaixo dos modais) */}
+      {aguardando && (
+        <AguardandoPagamentoDialog
+          eventId={event?.id}
+          userId={userId}
+          paymentId={aguardando.paymentId}
+          link={aguardando.link}
+          onFim={fimDoPagamento}
+          onDesistir={desistirDoPagamento}
+        />
+      )}
       <ExitProductOfferDialog
-        open={bloqueioDeRota.state === 'blocked'}
+        open={bloqueioDeRota.state === 'blocked' && !aguardando}
         onStay={() => bloqueioDeRota.reset?.()}
         onLeave={() => bloqueioDeRota.proceed?.()}
+        semInscricaoAinda={!!ofertaDeProdutos?.pendentes.length}
       />
     </PageStyle>
   );

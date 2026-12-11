@@ -198,3 +198,35 @@ export const useSetPaymentModule = ({
     },
     ...options,
   });
+
+/**
+ * Inscrição só com pagamento, para a igreja toda. Rota do admin da igreja.
+ */
+const setPaymentRequired = ({ churchId, enabled }: ModuloArgs) =>
+  apiClient
+    .patch(`/churches/${churchId}/payment-providers/payment-required`, {
+      enabled,
+    })
+    .then((response) => {
+      handleResponseSuccess(
+        response.data,
+        enabled
+          ? 'Inscrição só com pagamento ligada'
+          : 'Inscrição só com pagamento desligada'
+      )();
+      return response.data;
+    })
+    .catch(handleResponseThrowError());
+
+export const useSetPaymentRequired = ({
+  onSuccess,
+  ...options
+}: MutationOptions<unknown, unknown, ModuloArgs> = {}) =>
+  useMutation({
+    mutationFn: setPaymentRequired,
+    onSuccess: (...args) => {
+      invalidar();
+      onSuccess?.(...args);
+    },
+    ...options,
+  });

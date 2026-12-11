@@ -8,6 +8,7 @@ import { useGetPaymentProviders } from '../api/getPaymentProviders';
 import { ProviderCard } from './providerCard';
 import { ProviderForm } from './providerForm';
 import { RecebendoAgora } from './recebendoAgora';
+import { PagamentoNaHora } from './pagamentoNaHora';
 import { PaymentProviderIntegration } from '../types';
 
 interface Props {
@@ -92,6 +93,12 @@ function PaymentProviders({ escopo }: Props) {
           {data?.modulePayment && (
             <>
               <RecebendoAgora integracao={padrao} />
+
+              <PagamentoNaHora
+                churchId={escopo.churchId as string}
+                ligado={data.paymentRequired}
+                temGateway={!!padrao}
+              />
 
               <Box
                 sx={{

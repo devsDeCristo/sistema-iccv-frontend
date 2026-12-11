@@ -150,7 +150,7 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
       (`pagoSemCobranca`, devolvido por `GET /events/:idEvent/users`): na troca
       ele é substituído como o em aberto, e o aviso diz isso. Pelo mesmo
       motivo, ele não dispara o aviso "Esta pessoa já pagou a inscrição" do
-      Remover do evento.
+      Remover do grupo.
     - **Vagas:** só quando o grupo muda, porque a troca de regra dentro do
       grupo não ocupa vaga nova (o modal diz isso). Barra com as ocupadas do
       grupo de destino, contadas como o servidor conta (os inscritos de todas
@@ -178,12 +178,14 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
     devolve por fora); o desconto segue junto; grupo cheio recusa a troca. O
     modal diz isso conforme o pagamento de hoje. Serviço:
     `api/putAlterarInscricao.tsx`.
-  - **Remover do evento** (só quem administra): desvincula a inscrição do
-    evento, com confirmação. Não é reversível pela tela. **Se a pessoa já
-    pagou** (algum ingresso dela no evento com pagamento "Pago" ou "Em
-    análise", em qualquer grupo — a remoção tira de todos), a confirmação muda:
-    título "Esta pessoa já pagou a inscrição", aviso de que o pagamento dos
-    ingressos e dos produtos comprados junto é apagado e some da Tesouraria, e
+  - **Remover do grupo** (só quem administra): tira a pessoa só do grupo da
+    aba aberta, com confirmação; nos outros grupos ela continua. Sendo o único
+    grupo dela, sai do evento — a confirmação diz qual dos dois acontece. Até
+    10/12/2026 era "Remover do evento" e tirava de todos os grupos. Não é
+    reversível pela tela. **Se a pessoa já pagou** (ingresso deste grupo com
+    pagamento "Pago" ou "Em análise"), a confirmação muda:
+    título "Esta pessoa já pagou a inscrição", aviso de que o pagamento do
+    ingresso e dos produtos comprados junto é apagado e some da Tesouraria, e
     de que o dinheiro não volta sozinho. O botão vira "Remover mesmo assim", em
     vermelho, e o foco começa no Cancelar. O status vem de
     `groupsRegistration[].roles[].paymentStatus`, devolvido por

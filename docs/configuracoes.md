@@ -173,3 +173,12 @@ relacionam) está em [termos-de-uso.md](termos-de-uso.md); esta seção só resu
 a tela. As regras de servidor estão no `ic-backend`, em `docs/termos.md`.
 
 Arquivo: `src/pages/settings/terms/index.tsx`.
+
+## Inscrição só com pagamento (10/12/2026)
+
+Em **Configurações › Pagamentos**, abaixo de "recebendo agora" (só aparece com
+a cobrança online ligada): o interruptor `PagamentoNaHora`
+(`src/features/settings/payments/components/pagamentoNaHora.tsx`), do admin da
+igreja, grava `paymentRequired` em
+`PATCH /churches/:churchId/payment-providers/payment-required`. Ligado sem
+gateway padrão, a tela avisa que a chave não vale. A regra completa está no backend, em `docs/inscricao-so-com-pagamento.md`.

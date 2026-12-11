@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Paper, Skeleton, Typography } from '@mui/material';
 import { ShoppingBagOutlined } from '@mui/icons-material';
@@ -13,6 +13,7 @@ import { usePostBuyEventProducts } from '../../../features/admin/events/api/post
 import {
   ehPagamentoForaDoSite,
   usePostCreateCheckoutEvent,
+  EscolhaCancelada,
 } from '../../../features/admin/events/api/postCreateCheckoutEvent';
 import { useEscolhaDaForma } from '../../../features/events/components/useEscolhaDaForma';
 import { irParaOCheckout } from '../../../features/events/components/escolhaDaForma';
@@ -39,6 +40,13 @@ function EventProducts() {
   const navigate = useNavigate();
   const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
   const [abrindoPagamento, setAbrindoPagamento] = useState(false);
+  /**
+   * Inscrição só com pagamento: a compra só existe depois de paga. Desistir
+   * do pagamento é desistir da compra — não há "pagar em Minhas Inscrições".
+   */
+  const compraSoComPagamento = useRef(false);
+  /** reabre a escolha da forma quando a pessoa fecha sem querer */
+  const pagarDeNovo = useRef<(() => void) | null>(null);
 
   const {
     data: eventData,
@@ -75,11 +83,46 @@ function EventProducts() {
       // quitado pelo desconto não tem link; na própria aba (iPhone), a página
       // já está saindo para o gateway
       if (irParaOCheckout(data.link)) return;
+      if (compraSoComPagamento.current && data.link) {
+        setAbrindoPagamento(false);
+        Swal.fire({
+          title: 'Falta só o pagamento',
+          text: 'Conclua o pagamento na aba que abriu. A compra é confirmada assim que o pagamento for aprovado.',
+          icon: 'info',
+          confirmButtonText: 'Entendi',
+        }).then(voltarAoEvento);
+        return;
+      }
       voltarAoEvento();
     },
     // a compra já existe: o pagamento continua disponível em Minhas Inscrições
     onError: (erro) => {
       setAbrindoPagamento(false);
+
+      // ...menos quando ela só nasce paga: sem pagamento, não houve compra.
+      // As recusas do servidor ("esgotou") já saíram em toast
+      if (compraSoComPagamento.current) {
+        if (erro instanceof EscolhaCancelada) {
+          Swal.fire({
+            title: 'Falta o pagamento',
+            text: 'Nesta igreja a compra só é confirmada com o pagamento.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Voltar ao pagamento',
+            cancelButtonText: 'Desistir da compra',
+            allowOutsideClick: false,
+          }).then((resposta) => {
+            if (resposta.isConfirmed && pagarDeNovo.current) {
+              pagarDeNovo.current();
+              return;
+            }
+            recarregarEvento();
+          });
+          return;
+        }
+        recarregarEvento();
+        return;
+      }
 
       /**
        * Igreja que não recebe pelo site: a compra está feita e o valor se
@@ -114,13 +157,17 @@ function EventProducts() {
       }
 
       if (modulePayment) {
-        setAbrindoPagamento(true);
-        abrirCheckout({
-          eventId: id,
-          userId,
-          data: { paymentIds: [compra.paymentId] },
-          escolher: escolhaDaForma.perguntar,
-        });
+        compraSoComPagamento.current = !!compra.pendingPayment;
+        pagarDeNovo.current = () => {
+          setAbrindoPagamento(true);
+          abrirCheckout({
+            eventId: id,
+            userId,
+            data: { paymentIds: [compra.paymentId] },
+            escolher: escolhaDaForma.perguntar,
+          });
+        };
+        pagarDeNovo.current();
         return;
       }
 
