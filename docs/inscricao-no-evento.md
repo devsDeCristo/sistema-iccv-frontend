@@ -108,8 +108,8 @@ ingresso pago. Nesse caso:
   ao evento; não existe "pagar depois");
 - checkout aberto em outra aba: a tela fica no modal **Aguardando o pagamento**
   (`AguardandoPagamentoDialog`), que não fecha e segura a saída (roteador e
-  recarregar). Ele consulta `POST events/:id/users/:userId/payments/:paymentId/follow`
-  a cada 10 s (cada consulta pergunta ao gateway) e termina com "Inscrição confirmada!", "Inscrição não concluída"
+  recarregar). Ele consulta `GET events/:id/users/:userId/payments/:paymentId/follow`
+  a cada 10 s (só lê o banco; quem atualiza é o aviso do gateway) e termina com "Inscrição confirmada!", "Inscrição não concluída"
   (vaga acabou: estornado ou a organização devolve) ou "Pagamento não
   concluído" (cancelado). Recusado mostra um aviso e continua esperando (dá
   para tentar outro cartão na aba do pagamento). Tem **Abrir o pagamento**

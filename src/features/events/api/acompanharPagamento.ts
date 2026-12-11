@@ -12,8 +12,8 @@ export interface SituacaoDoPagamento {
 }
 
 /**
- * Consulta de 10 em 10 segundos enquanto `paymentId` vier, e cada consulta
- * pergunta ao gateway (o servidor segura a mais de uma pergunta a cada 9 s).
+ * Consulta de 10 em 10 segundos enquanto `paymentId` vier. Só lê o nosso
+ * banco: quem atualiza o status é o aviso do gateway.
  * Sem toast: falha de rede viraria uma pilha de avisos, e a próxima consulta
  * tenta de novo.
  */
@@ -26,7 +26,7 @@ export const useAcompanharPagamento = (
     ['ACOMPANHAR_PAGAMENTO', eventId, userId, paymentId],
     async () =>
       (
-        await apiClient.post<SituacaoDoPagamento>(
+        await apiClient.get<SituacaoDoPagamento>(
           `/events/${eventId}/users/${userId}/payments/${paymentId}/follow`
         )
       ).data,
