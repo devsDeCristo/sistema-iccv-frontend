@@ -1,18 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  alpha,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Link,
+  ButtonBase,
   Stack,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material';
-import { AttachFile, InsertDriveFile } from '@mui/icons-material';
+import {
+  CheckCircle,
+  DescriptionOutlined,
+  FamilyRestroomOutlined,
+  InsertDriveFileOutlined,
+  UploadFileOutlined,
+} from '@mui/icons-material';
+import CustomChip from '../../../../components/customChip';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
+import { UserAvatar } from '../../../../components/userAvatar';
 import { User } from '../../../../types/user';
 import { usePutGuardianApproval } from '../api/putGuardianApproval';
 import { usePostGuardianTerm } from '../api/postGuardianTerm';
@@ -22,8 +29,32 @@ interface ModalGuardianApprovalProps {
   open: boolean;
   user: User | null;
   eventId: string;
+  /** idade na data do evento, que é a que pede a liberação */
+  idade?: number | null;
   onClose: () => void;
 }
+
+const SITUACAO = {
+  PENDING: { rotulo: 'Aguardando', cor: 'alert' },
+  APPROVED: { rotulo: 'Autorizado', cor: 'success' },
+  REJECTED: { rotulo: 'Recusado', cor: 'canceled' },
+} as const;
+
+/** Por que o menor pode participar: o termo, ou os pais no evento */
+const MOTIVOS = [
+  {
+    pais: false,
+    icone: <DescriptionOutlined />,
+    titulo: 'Termo assinado',
+    ajuda: 'Os pais autorizam por escrito',
+  },
+  {
+    pais: true,
+    icone: <FamilyRestroomOutlined />,
+    titulo: 'Pais no evento',
+    ajuda: 'Dispensa o termo',
+  },
+];
 
 /**
  * O admin só aprova depois de abrir o termo assinado — por isso o link fica
@@ -34,17 +65,25 @@ interface ModalGuardianApprovalProps {
  * disso a inscrição ficava travada esperando um envio que já tinha acontecido
  * fora da tela — daí o anexo aqui, que grava o arquivo na inscrição do
  * participante como se ele mesmo tivesse enviado.
+ *
+ * Com os pais também no evento não há o que autorizar por escrito: escolhida
+ * essa opção, o termo sai da tela e "Aprovar" aparece sem ele.
+ *
+ * Recusar é um passo à parte: pede só o motivo, com "Voltar" para desistir.
  */
 function ModalGuardianApproval({
   open,
   user,
   eventId,
+  idade,
   onClose,
 }: ModalGuardianApprovalProps) {
+  const theme = useTheme();
   const [reason, setReason] = useState('');
   const [showReasonField, setShowReasonField] = useState(false);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviado, setEnviado] = useState(false);
+  const [paisNoEvento, setPaisNoEvento] = useState(false);
   const arquivoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -53,8 +92,9 @@ function ModalGuardianApproval({
       setShowReasonField(false);
       setArquivo(null);
       setEnviado(false);
+      setPaisNoEvento(!!user?.guardianAtEvent);
     }
-  }, [open, user?.id]);
+  }, [open, user?.id, user?.guardianAtEvent]);
 
   const { mutate, isLoading } = usePutGuardianApproval({
     onSuccess: onClose,
@@ -86,7 +126,12 @@ function ModalGuardianApproval({
   };
 
   const handleApprove = () => {
-    mutate({ eventId, userId: user.id, status: 'APPROVED' });
+    mutate({
+      eventId,
+      userId: user.id,
+      status: 'APPROVED',
+      guardianAtEvent: paisNoEvento,
+    });
   };
 
   const handleReject = () => {
@@ -98,58 +143,305 @@ function ModalGuardianApproval({
     mutate({ eventId, userId: user.id, status: 'REJECTED', reason });
   };
 
-  const styles = {
-    anexo: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 1,
-      p: 1,
-      borderRadius: 1.5,
-      border: '1px solid',
-      borderColor: 'divider',
-      bgcolor: 'background.paper',
-    },
-  };
+  const situacao =
+    SITUACAO[
+      enviado
+        ? 'PENDING' // o envio volta a inscrição para a fila, até aprovar
+        : (user.minorApprovalStatus as keyof typeof SITUACAO)
+    ] ?? SITUACAO.PENDING;
+  const verde = theme.palette.success.main;
+  const cor = theme.palette.primary.main;
+
+  /** Um arquivo em linha própria: nome comprido corta em reticências */
+  const linhaDoArquivo = (nome: string, apoio: string, acoes: ReactNode) => (
+    <Stack
+      direction="row"
+      alignItems="center"
+      gap={1.5}
+      sx={{
+        p: 1.25,
+        borderRadius: 2,
+        border: `1px solid ${theme.palette.divider}`,
+      }}
+    >
+      <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+          {nome}
+        </Typography>
+        <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+          {apoio}
+        </Typography>
+      </Box>
+      <Stack direction="row" sx={{ flexShrink: 0 }}>
+        {acoes}
+      </Stack>
+    </Stack>
+  );
+
+  const termo = arquivo ? (
+    <Stack gap={1}>
+      {linhaDoArquivo(
+        arquivo.name,
+        'Pronto para enviar',
+        <Button
+          size="small"
+          color="inherit"
+          disabled={ocupado}
+          onClick={escolherArquivo}
+        >
+          Trocar
+        </Button>
+      )}
+      <Button
+        fullWidth
+        variant="contained"
+        disabled={ocupado}
+        onClick={() =>
+          enviarTermo({ eventId, userId: user.id, termFile: arquivo })
+        }
+      >
+        {enviandoTermo ? 'Enviando…' : 'Enviar termo'}
+      </Button>
+    </Stack>
+  ) : temTermo ? (
+    linhaDoArquivo(
+      'Termo assinado',
+      enviado ? 'Anexado agora' : 'Já enviado',
+      <>
+        {/* o recém-enviado saiu deste computador, e a linha não o tem */}
+        {!enviado && (
+          <Button
+            size="small"
+            onClick={() =>
+              triggerDownload(
+                user.signedTermUrl!,
+                `termo-assinado-${user.fullName}.${extensionFromDataUri(
+                  user.signedTermUrl!
+                )}`
+              )
+            }
+          >
+            Baixar
+          </Button>
+        )}
+        <Button
+          size="small"
+          color="inherit"
+          disabled={ocupado}
+          onClick={escolherArquivo}
+        >
+          Substituir
+        </Button>
+      </>
+    )
+  ) : (
+    <ButtonBase
+      disabled={ocupado}
+      onClick={escolherArquivo}
+      sx={{
+        width: '100%',
+        flexDirection: 'column',
+        gap: 0.5,
+        px: 2,
+        py: 2.5,
+        borderRadius: 2,
+        border: `1.5px dashed ${theme.palette.border}`,
+        transition: theme.transitions.create([
+          'border-color',
+          'background-color',
+        ]),
+        '&:hover': { borderColor: cor, bgcolor: alpha(cor, 0.05) },
+        '&.Mui-focusVisible': {
+          outline: `2px solid ${cor}`,
+          outlineOffset: 2,
+        },
+      }}
+    >
+      <UploadFileOutlined sx={{ color: 'text.secondary', fontSize: 28 }} />
+      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+        Anexar termo recebido
+      </Typography>
+      <Typography
+        sx={{ fontSize: 12.5, color: 'text.secondary', textAlign: 'center' }}
+      >
+        O responsável ainda não enviou. Se entregou a você, anexe aqui (PDF ou
+        imagem).
+      </Typography>
+    </ButtonBase>
+  );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Liberação de menor de idade</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <Typography variant="body2" color="text.secondary">
-            {user.fullName} precisa de autorização dos pais/responsáveis para
-            participar deste evento.
-          </Typography>
-
-          {enviado ? (
-            <Alert severity="success" variant="outlined">
-              Termo anexado. A liberação já pode ser aprovada.
-            </Alert>
-          ) : user.signedTermUrl ? (
-            <Link
-              component="button"
-              type="button"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-              onClick={() =>
-                triggerDownload(
-                  user.signedTermUrl!,
-                  `termo-assinado-${user.fullName}.${extensionFromDataUri(
-                    user.signedTermUrl!
-                  )}`
-                )
-              }
+    <ResponsiveModal
+      open={open}
+      onClose={onClose}
+      disableClose={ocupado}
+      maxWidth="xs"
+      title={showReasonField ? 'Recusar liberação' : 'Liberação de menor'}
+      actions={
+        showReasonField ? (
+          <>
+            <Button
+              color="inherit"
+              onClick={() => setShowReasonField(false)}
+              disabled={ocupado}
             >
-              <InsertDriveFile fontSize="small" />
-              Baixar termo assinado
-            </Link>
-          ) : (
-            <Alert severity="info" variant="outlined">
-              O responsável ainda não anexou o termo assinado. Se ele entregou o
-              documento direto para você, anexe abaixo.
-            </Alert>
-          )}
+              Voltar
+            </Button>
+            <Button
+              color="error"
+              variant="outlined"
+              onClick={handleReject}
+              disabled={ocupado || !reason.trim()}
+            >
+              {isLoading ? 'Recusando…' : 'Confirmar recusa'}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              color="error"
+              onClick={handleReject}
+              disabled={ocupado}
+              sx={{ mr: 'auto' }}
+            >
+              Recusar
+            </Button>
+            <Button color="inherit" onClick={onClose} disabled={ocupado}>
+              Fechar
+            </Button>
+            {(temTermo || paisNoEvento) && (
+              <Button
+                variant="contained"
+                onClick={handleApprove}
+                disabled={ocupado}
+              >
+                {isLoading ? 'Aprovando…' : 'Aprovar'}
+              </Button>
+            )}
+          </>
+        )
+      }
+    >
+      <Stack gap={2.5}>
+        <Stack direction="row" alignItems="center" gap={1.5}>
+          <UserAvatar
+            name={user.fullName}
+            photoUrl={user.profilePhotoUrl}
+            sx={{ width: 44, height: 44 }}
+          />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+              {user.fullName}
+            </Typography>
+            {idade != null && (
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {idade} {idade === 1 ? 'ano' : 'anos'} na data do evento
+              </Typography>
+            )}
+          </Box>
+          <CustomChip
+            size="small"
+            label={situacao.rotulo}
+            customColor={theme.palette.chips[situacao.cor]}
+          />
+        </Stack>
 
-          <Box>
+        {showReasonField ? (
+          <TextField
+            label="Motivo da recusa"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            helperText="O participante vê este motivo e pode enviar outro termo."
+            multiline
+            minRows={3}
+            required
+            autoFocus
+          />
+        ) : (
+          <>
+            {/* o envio limpa a recusa no servidor: manter o motivo na tela
+              depois disso seria contar uma pendência que não existe mais */}
+            {!enviado &&
+              user.minorApprovalStatus === 'REJECTED' &&
+              user.minorApprovalRejectionReason && (
+                <Alert severity="warning" variant="outlined">
+                  Motivo da recusa anterior: {user.minorApprovalRejectionReason}
+                </Alert>
+              )}
+
+            <Box>
+              <Typography sx={{ fontSize: 14, fontWeight: 500, mb: 1 }}>
+                Como a participação está autorizada?
+              </Typography>
+              <Box
+                role="radiogroup"
+                aria-label="Como a participação está autorizada?"
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 1,
+                }}
+              >
+                {MOTIVOS.map((motivo) => {
+                  const ativo = paisNoEvento === motivo.pais;
+                  return (
+                    <ButtonBase
+                      key={motivo.titulo}
+                      role="radio"
+                      aria-checked={ativo}
+                      disabled={ocupado}
+                      onClick={() => setPaisNoEvento(motivo.pais)}
+                      sx={{
+                        flexDirection: 'column',
+                        justifyContent: 'flex-start',
+                        gap: 0.5,
+                        px: 1,
+                        py: 1.75,
+                        borderRadius: 2,
+                        border: `1px solid ${ativo ? cor : theme.palette.divider}`,
+                        bgcolor: ativo ? alpha(cor, 0.1) : 'transparent',
+                        color: ativo ? cor : 'text.secondary',
+                        transition: theme.transitions.create([
+                          'background-color',
+                          'border-color',
+                          'color',
+                        ]),
+                        '&:hover': {
+                          borderColor: ativo ? cor : alpha(cor, 0.5),
+                          bgcolor: alpha(cor, ativo ? 0.14 : 0.05),
+                        },
+                        '&.Mui-focusVisible': {
+                          outline: `2px solid ${cor}`,
+                          outlineOffset: 2,
+                        },
+                      }}
+                    >
+                      {motivo.icone}
+                      <Typography
+                        sx={{
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: 'text.primary',
+                        }}
+                      >
+                        {motivo.titulo}
+                      </Typography>
+                      <Typography
+                        sx={{
+                          fontSize: 12,
+                          lineHeight: 1.3,
+                          color: 'text.secondary',
+                        }}
+                      >
+                        {motivo.ajuda}
+                      </Typography>
+                    </ButtonBase>
+                  );
+                })}
+              </Box>
+            </Box>
+
             <input
               ref={arquivoRef}
               hidden
@@ -158,115 +450,30 @@ function ModalGuardianApproval({
               onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
             />
 
-            {arquivo ? (
-              <>
-                {/* o nome em linha própria: dentro do botão, um nome comprido
-                  estica o bloco e some em reticências */}
-                <Box sx={styles.anexo}>
-                  <InsertDriveFile fontSize="small" color="action" />
-                  <Typography
-                    variant="body2"
-                    noWrap
-                    sx={{ flex: 1, minWidth: 0 }}
-                  >
-                    {arquivo.name}
-                  </Typography>
-                  <Button
-                    size="small"
-                    color="inherit"
-                    disabled={ocupado}
-                    onClick={escolherArquivo}
-                  >
-                    Trocar
-                  </Button>
-                </Box>
-                <Button
-                  size="small"
-                  fullWidth
-                  variant="contained"
-                  sx={{ mt: 1 }}
-                  disabled={ocupado}
-                  onClick={() =>
-                    enviarTermo({ eventId, userId: user.id, termFile: arquivo })
-                  }
-                >
-                  {enviandoTermo ? 'Enviando…' : 'Enviar termo'}
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<AttachFile />}
-                disabled={ocupado}
-                onClick={escolherArquivo}
+            {paisNoEvento ? (
+              <Stack
+                direction="row"
+                gap={1.25}
+                sx={{
+                  p: 1.5,
+                  borderRadius: 2,
+                  bgcolor: alpha(verde, 0.1),
+                  border: `1px solid ${alpha(verde, 0.3)}`,
+                }}
               >
-                {temTermo ? 'Substituir termo' : 'Anexar termo recebido'}
-              </Button>
+                <CheckCircle fontSize="small" sx={{ color: verde }} />
+                <Typography sx={{ fontSize: 13 }}>
+                  Não precisa de termo. Ao aprovar, fica registrado que os pais
+                  ou responsáveis também estão no evento.
+                </Typography>
+              </Stack>
+            ) : (
+              termo
             )}
-
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block', mt: 0.75 }}
-            >
-              O arquivo é gravado na inscrição do participante (PDF ou imagem) e
-              substitui o anterior.
-            </Typography>
-          </Box>
-
-          {/* o envio acima limpa a recusa no servidor: manter o motivo na tela
-            depois disso seria contar uma pendência que não existe mais */}
-          {!enviado &&
-            user.minorApprovalStatus === 'REJECTED' &&
-            user.minorApprovalRejectionReason && (
-              <Alert severity="warning" variant="outlined">
-                Motivo da recusa anterior: {user.minorApprovalRejectionReason}
-              </Alert>
-            )}
-
-          {showReasonField && (
-            <TextField
-              label="Motivo da recusa"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              error={showReasonField && !reason.trim()}
-              helperText={
-                showReasonField && !reason.trim()
-                  ? 'Informe o motivo para recusar'
-                  : ' '
-              }
-              multiline
-              minRows={2}
-              autoFocus
-            />
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={ocupado}>
-          Fechar
-        </Button>
-        <Button
-          color="error"
-          variant={showReasonField ? 'contained' : 'text'}
-          onClick={handleReject}
-          disabled={ocupado}
-        >
-          Recusar
-        </Button>
-        {temTermo && (
-          <Button
-            color="success"
-            variant="contained"
-            onClick={handleApprove}
-            disabled={ocupado}
-          >
-            Aprovar
-          </Button>
+          </>
         )}
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </ResponsiveModal>
   );
 }
 

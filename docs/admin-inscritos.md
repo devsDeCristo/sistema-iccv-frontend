@@ -202,7 +202,7 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
 - **Liberação de menor** (coluna "Liberação"): selo colorido que responde
   "pode participar?":
   - `NOT_REQUIRED` (maior de idade): "Liberado", verde.
-  - `APPROVED`: "Autorizado" (o responsável autorizou), verde — o mesmo sim,
+  - `APPROVED`: "Autorizado" (o responsável autorizou ou está no evento), verde — o mesmo sim,
     com a diferença dita na palavra.
   - `PENDING`: "Aguardando", laranja (a cor de atenção).
   - `REJECTED`: "Recusado", vermelho.
@@ -231,15 +231,23 @@ Arquivos: `src/features/admin/events/components/modalAddUser.tsx`, `listUsers.ts
 ## Aprovação de menor (`ModalGuardianApproval`)
 
 - Aparece para inscrito que precisa de autorização dos pais/responsáveis.
+- **Desenho:** `ResponsiveModal` (folha que sobe de baixo no celular). No topo,
+  foto, nome, idade na data do evento e a situação; abaixo, dois cartões de
+  escolha, "Termo assinado" e "Pais no evento", e o que cada um pede.
 - **Termo assinado:** se já veio pelo sistema, um link para baixar. Se não
   veio — o responsável entregou em papel, mandou foto por fora — o admin pode
   **anexar o termo recebido** diretamente aqui, como se o responsável mesmo
   tivesse enviado; o arquivo (PDF ou imagem) substitui qualquer anterior.
+- **Pais no evento:** quando os pais/responsáveis também estão no evento, este
+  cartão tira o termo da tela e libera "Aprovar" sem ele. Vai no
+  `PUT` como `guardianAtEvent` e volta escolhido ao reabrir o modal. É o admin
+  quem afirma; o sistema não confere a inscrição dos pais.
 - **Aprovar** só aparece depois de existir um termo (enviado agora ou já
-  salvo) — o admin precisa ter algo para conferir antes de liberar; por isso o
-  botão some em vez de só ficar desabilitado.
-- **Recusar:** pede confirmação com motivo (campo obrigatório) antes de
-  enviar. Ao recusar, o motivo anterior (se houver) fica visível até um novo
+  salvo) ou com "Pais no evento" escolhido — fora isso, o admin precisa ter algo
+  para conferir antes de liberar; por isso o botão some em vez de só ficar
+  desabilitado.
+- **Recusar:** abre um passo só com o motivo (obrigatório), com "Voltar" para
+  desistir e "Confirmar recusa" para enviar. Ao recusar, o motivo anterior (se houver) fica visível até um novo
   envio de termo, que o zera.
 
 Arquivo: `src/features/admin/events/components/modalGuardianApproval.tsx`.

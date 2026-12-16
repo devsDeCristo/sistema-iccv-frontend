@@ -12,6 +12,8 @@ type PutGuardianApprovalProps = {
   userId: string;
   status: 'APPROVED' | 'REJECTED';
   reason?: string;
+  /** pais/responsáveis também no evento: aprova sem o termo */
+  guardianAtEvent?: boolean;
 };
 
 const putGuardianApproval = ({
@@ -19,11 +21,13 @@ const putGuardianApproval = ({
   userId,
   status,
   reason,
+  guardianAtEvent,
 }: PutGuardianApprovalProps) =>
   apiClient
     .put<boolean>(`/events/${eventId}/users/${userId}/guardian-approval`, {
       status,
       reason,
+      guardianAtEvent,
     })
     .then((response) => {
       handleResponseSuccess(

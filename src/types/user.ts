@@ -211,6 +211,8 @@ export interface User {
   minorApprovalReviewedById?: string | null;
   minorApprovalReviewedAt?: string | null;
   minorApprovalRejectionReason?: string | null;
+  /** Aprovado sem termo porque os pais/responsáveis também estão no evento */
+  guardianAtEvent?: boolean;
   /** Inscrições do usuário — o `/users` devolve o evento de cada uma */
   events?: {
     event: {

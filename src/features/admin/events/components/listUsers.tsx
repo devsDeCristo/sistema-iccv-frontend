@@ -763,6 +763,7 @@ function ListUsers({
           open={!!guardianReviewUser}
           user={guardianReviewUser}
           eventId={eventId}
+          idade={idadeNoEvento(guardianReviewUser?.birthday, event?.startDate)}
           onClose={() => setGuardianReviewUser(null)}
         />
         <Menu
