@@ -16,7 +16,7 @@ interface Props {
  * Ligada, quem se inscreve ou compra pela página do evento paga na hora: a
  * vaga só sai com o pagamento confirmado pelo gateway, e se ela acabar nesse
  * meio tempo o valor é estornado. O painel continua inscrevendo com "pagar
- * depois". Mesma caixa neutra do interruptor da cobrança online.
+ * depois". Uma linha do painel de configurações, como a cobrança online.
  */
 function PagamentoNaHora({ churchId, ligado, temGateway }: Props) {
   const theme = useTheme();
@@ -29,9 +29,6 @@ function PagamentoNaHora({ churchId, ligado, temGateway }: Props) {
         alignItems: 'flex-start',
         gap: 1.5,
         p: 2,
-        borderRadius: 2,
-        border: `1px solid ${theme.palette.divider}`,
-        backgroundColor: theme.palette.background.paperSecondary,
       }}
     >
       <LockClock sx={{ fontSize: 20, color: 'text.secondary', mt: 0.25 }} />

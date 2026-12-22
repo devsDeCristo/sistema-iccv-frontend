@@ -69,7 +69,8 @@ function Ponto({ cor }: { cor: string }) {
 }
 
 /**
- * O cartão de uma casa de pagamento.
+ * O cartão de um gateway já cadastrado na igreja (os demais ficam no
+ * "Adicionar gateway", ver `adicionarGateway.tsx`).
  *
  * A hierarquia é a da decisão: qual casa é, em que situação ela está, quanto
  * custa e o que dá para fazer com ela. Cada uma dessas quatro coisas ocupa uma
@@ -118,11 +119,9 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
   const apagado = theme.palette.text.disabled;
 
   /** A situação da casa em uma linha só — ver a nota da altura fixa acima. */
-  const situacao = !integracao.configured
-    ? { cor: apagado, texto: 'Não configurada' }
-    : ligada
-      ? { cor: verde, texto: 'Recebendo' }
-      : { cor: apagado, texto: 'Desligada' };
+  const situacao = ligada
+    ? { cor: verde, texto: 'Recebendo' }
+    : { cor: apagado, texto: 'Desligada' };
 
   return (
     <Box
@@ -153,8 +152,8 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
           // diferença entre "no ar" e "guardada" se vê antes de ler qualquer
           // palavra.
           sx={{
-            opacity: integracao.configured && !ligada ? 0.45 : 1,
-            filter: integracao.configured && !ligada ? 'grayscale(1)' : 'none',
+            opacity: ligada ? 1 : 0.45,
+            filter: ligada ? 'none' : 'grayscale(1)',
           }}
         />
 
@@ -196,7 +195,7 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
               {situacao.texto}
             </Typography>
 
-            {integracao.mode === 'SANDBOX' && integracao.configured && (
+            {integracao.mode === 'SANDBOX' && (
               <Typography variant="caption" sx={{ color: ambar }}>
                 · Sandbox
               </Typography>
@@ -204,65 +203,59 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
           </Stack>
         </Box>
 
-        {integracao.configured && (
-          <>
-            {/*
-              Substitui o antigo "Usar esta": ligar faz desta a que cobra e
-              desliga as demais. Desligar deixa a igreja sem cobrança online,
-              e por isso pede confirmação; ligar troca direto.
-            */}
-            <Tooltip
-              title={
-                ligada ? 'Desligar' : 'Definir como forma de pagamento ativa'
+        {/*
+          Substitui o antigo "Usar esta": ligar faz desta a que cobra e
+          desliga as demais. Desligar deixa a igreja sem cobrança online,
+          e por isso pede confirmação; ligar troca direto.
+        */}
+        <Tooltip
+          title={ligada ? 'Desligar' : 'Definir como forma de pagamento ativa'}
+        >
+          <Switch
+            size="small"
+            checked={ligada}
+            disabled={alternando}
+            onChange={(evento) => {
+              if (evento.target.checked) {
+                definirAtivo({ ...acao, enabled: true });
+              } else {
+                setConfirmandoDesligar(true);
               }
-            >
-              <Switch
-                size="small"
-                checked={ligada}
-                disabled={alternando}
-                onChange={(evento) => {
-                  if (evento.target.checked) {
-                    definirAtivo({ ...acao, enabled: true });
-                  } else {
-                    setConfirmandoDesligar(true);
-                  }
-                }}
-                inputProps={{ 'aria-label': `Usar ${integracao.label}` }}
-                sx={{ mt: -0.5 }}
-              />
-            </Tooltip>
+            }}
+            inputProps={{ 'aria-label': `Usar ${integracao.label}` }}
+            sx={{ mt: -0.5 }}
+          />
+        </Tooltip>
 
-            <IconButton
-              size="small"
-              onClick={(evento) => setMenu(evento.currentTarget)}
-              sx={{ mt: -0.5, mr: -0.5 }}
-            >
-              <MoreVert fontSize="small" />
-            </IconButton>
+        <IconButton
+          size="small"
+          onClick={(evento) => setMenu(evento.currentTarget)}
+          sx={{ mt: -0.5, mr: -0.5 }}
+        >
+          <MoreVert fontSize="small" />
+        </IconButton>
 
-            <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-              <MenuItem
-                onClick={() => {
-                  setMenu(null);
-                  setConfirmandoGiro(true);
-                }}
-              >
-                <Autorenew fontSize="small" sx={{ mr: 1 }} />
-                Gerar novo endereço de notificação
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setMenu(null);
-                  setConfirmandoRemocao(true);
-                }}
-                sx={{ color: theme.palette.chips.canceled }}
-              >
-                <DeleteOutline fontSize="small" sx={{ mr: 1 }} />
-                Remover credenciais
-              </MenuItem>
-            </Menu>
-          </>
-        )}
+        <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+          <MenuItem
+            onClick={() => {
+              setMenu(null);
+              setConfirmandoGiro(true);
+            }}
+          >
+            <Autorenew fontSize="small" sx={{ mr: 1 }} />
+            Gerar novo endereço de notificação
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              setMenu(null);
+              setConfirmandoRemocao(true);
+            }}
+            sx={{ color: theme.palette.chips.canceled }}
+          >
+            <DeleteOutline fontSize="small" sx={{ mr: 1 }} />
+            Remover credenciais
+          </MenuItem>
+        </Menu>
       </Box>
 
       <Typography
@@ -315,36 +308,36 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Button
             size="small"
-            variant={integracao.configured ? 'outlined' : 'contained'}
+            variant="outlined"
             startIcon={<Settings fontSize="small" />}
             onClick={onConfigurar}
           >
-            {integracao.configured ? 'Editar' : 'Configurar'}
+            Editar
           </Button>
 
-          {integracao.configured && (
-            // Botão de ícone, e não de texto: com três cartões por linha, três
-            // botões escritos quebravam em duas fileiras e desalinhavam o
-            // rodapé de um cartão para o outro.
-            <Tooltip title="Testar conexão">
-              <Box sx={{ ml: 'auto' }}>
-                <IconButton
-                  size="small"
-                  disabled={testando}
-                  onClick={(evento) => {
-                    setAncoraDoTeste(evento.currentTarget);
-                    testar(acao);
-                  }}
-                >
-                  {testando ? (
-                    <CircularProgress size={16} />
-                  ) : (
-                    <NetworkCheck fontSize="small" />
-                  )}
-                </IconButton>
-              </Box>
-            </Tooltip>
-          )}
+          {/*
+            Botão de ícone, e não de texto: com três cartões por linha, três
+            botões escritos quebravam em duas fileiras e desalinhavam o
+            rodapé de um cartão para o outro.
+          */}
+          <Tooltip title="Testar conexão">
+            <Box sx={{ ml: 'auto' }}>
+              <IconButton
+                size="small"
+                disabled={testando}
+                onClick={(evento) => {
+                  setAncoraDoTeste(evento.currentTarget);
+                  testar(acao);
+                }}
+              >
+                {testando ? (
+                  <CircularProgress size={16} />
+                ) : (
+                  <NetworkCheck fontSize="small" />
+                )}
+              </IconButton>
+            </Box>
+          </Tooltip>
         </Box>
       </Box>
 

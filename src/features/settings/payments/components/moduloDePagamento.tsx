@@ -1,11 +1,4 @@
-import {
-  Alert,
-  Box,
-  Switch,
-  Tooltip,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Box, Switch, Tooltip, Typography, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { MoneyOff, Payments } from '@mui/icons-material';
 
@@ -36,13 +29,13 @@ const AVISO_DESLIGADO =
  *
  * ## O peso visual dos dois estados
  *
- * Os dois ocupam a mesma caixa, e o que muda é a cor. Ligado fica neutro — com
- * borda e fundo de superfície, como um controle — porque pintá-lo de verde
- * botava duas faixas verdes quase iguais uma em cima da outra, esta e a de
- * "recebendo agora" logo abaixo, as duas dizendo que está tudo bem.
+ * É uma linha do painel de configurações, ao lado de "Inscrição só com
+ * pagamento". Ligado fica neutro, como as outras linhas; desligado ganha fundo
+ * âmbar: é ele que explica por que o resto da tela está vazio, e aí precisa
+ * ser lido antes de qualquer outra coisa.
  *
- * Desligado fica âmbar: é ele que explica por que o resto da tela está vazio, e
- * aí precisa ser lido antes de qualquer outra coisa.
+ * Quem não pode alternar só vê a linha quando está desligado (o pai decide):
+ * ligado é o normal, e dizê-lo seria uma linha a mais em toda visita para nada.
  */
 function ModuloDePagamento({ churchId, ligado, podeAlternar }: Props) {
   const theme = useTheme();
@@ -50,21 +43,7 @@ function ModuloDePagamento({ churchId, ligado, podeAlternar }: Props) {
 
   const alternarPara = (enabled: boolean) => alternar({ churchId, enabled });
 
-  // Quem não pode alternar só fica sabendo quando está desligado: ligado é o
-  // normal, e dizê-lo seria uma linha a mais em toda visita para nada.
-  if (!podeAlternar) {
-    if (ligado) return null;
-
-    return (
-      <Alert severity="warning" icon={<MoneyOff fontSize="small" />}>
-        <strong>A cobrança online está desligada para esta igreja.</strong>{' '}
-        {AVISO_DESLIGADO} Fale com o suporte para religar.
-      </Alert>
-    );
-  }
-
   const desligado = !ligado;
-  const cor = desligado ? theme.palette.chips.alert : theme.palette.divider;
 
   return (
     <Box
@@ -73,11 +52,9 @@ function ModuloDePagamento({ churchId, ligado, podeAlternar }: Props) {
         alignItems: 'flex-start',
         gap: 1.5,
         p: 2,
-        borderRadius: 2,
-        border: `1px solid ${desligado ? alpha(cor, 0.4) : cor}`,
         backgroundColor: desligado
           ? alpha(theme.palette.chips.alert, 0.08)
-          : theme.palette.background.paperSecondary,
+          : 'transparent',
       }}
     >
       {desligado ? (
@@ -97,19 +74,23 @@ function ModuloDePagamento({ churchId, ligado, podeAlternar }: Props) {
 
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
           {desligado
-            ? `${AVISO_DESLIGADO} As credenciais continuam guardadas: religar devolve tudo como estava.`
+            ? `${AVISO_DESLIGADO} As credenciais continuam guardadas: religar devolve tudo como estava.${podeAlternar ? '' : ' Fale com o suporte para religar.'}`
             : 'Esta igreja cobra os inscritos pelo sistema. Desligar esconde o pagamento para eles, impede novas cobranças e faz a reconciliação parar de olhar as desta igreja.'}
         </Typography>
       </Box>
 
-      <Tooltip title={ligado ? 'Desligar a cobrança desta igreja' : 'Religar'}>
-        <Switch
-          checked={ligado}
-          disabled={isLoading}
-          onChange={(evento) => alternarPara(evento.target.checked)}
-          sx={{ mt: -0.5, mr: -1 }}
-        />
-      </Tooltip>
+      {podeAlternar && (
+        <Tooltip
+          title={ligado ? 'Desligar a cobrança desta igreja' : 'Religar'}
+        >
+          <Switch
+            checked={ligado}
+            disabled={isLoading}
+            onChange={(evento) => alternarPara(evento.target.checked)}
+            sx={{ mt: -0.5, mr: -1 }}
+          />
+        </Tooltip>
+      )}
     </Box>
   );
 }

@@ -48,19 +48,24 @@ mostra e permite configurar.
 ### Cobrança online (a igreja recebe pelo site?)
 
 - **Vem com o módulo Eventos do plano da igreja e liga e desliga por igreja** (ver `docs/planos.md`): a igreja cobra pelo site com Eventos no plano **e** a cobrança ligada, se tiver gateway.
-- **O interruptor (`moduloDePagamento.tsx`)**, no topo da tela: dev e super admin ligam e desligam a cobrança da igreja (`useSetPaymentModule` → `PATCH /churches/:churchId/payment-providers/module`). Ligado, fica neutro ("Cobrança online"); desligado, âmbar, explicando que os inscritos não veem pagamento e que as credenciais continuam guardadas. O admin da igreja não alterna: só vê o aviso quando está desligada ("Fale com o suporte para religar"). Com a cobrança desligada a grade de gateways some. Saiu junto com a chegada dos planos e voltou em 13/10/2026.
+- **O interruptor (`moduloDePagamento.tsx`)**, primeira linha da seção **Configurações**: dev e super admin ligam e desligam a cobrança da igreja (`useSetPaymentModule` → `PATCH /churches/:churchId/payment-providers/module`). Ligado, fica neutro ("Cobrança online"); desligado, âmbar, explicando que os inscritos não veem pagamento e que as credenciais continuam guardadas. O admin da igreja não alterna: só vê a linha (sem chave) quando está desligada ("Fale com o suporte para religar"). Com a cobrança desligada a seção de gateways some. Saiu junto com a chegada dos planos e voltou em 13/10/2026.
 - A tela **Pagamentos** só aparece no menu, e só oferece no seletor, as igrejas com Eventos no plano. Sem nenhuma, a rota mostra que está fora do plano. O super admin vê todas: numa sem Eventos, a tela avisa que ela não recebe pelo site e não mostra a grade de gateways.
 - Sem Eventos, os inscritos não veem nada de pagamento no site e cobranças em aberto não recebem baixa automática. As credenciais cadastradas continuam guardadas.
 
-### "Recebendo agora" e a grade de gateways
+### Layout: Configurações e Gateways
 
-- **Recebendo agora:** faixa de destaque mostrando qual gateway é o padrão (`isDefault`) da igreja hoje — a pergunta mais cara da tela. Sem gateway padrão, mostra um aviso de que os inscritos não conseguem pagar pelo sistema.
-- **Um cartão por gateway**, sempre os cinco (mesmo os não configurados), mostrando: nome/logo, situação, resumo, etiquetas com os métodos de pagamento que a integração oferece pela API (vêm do backend, `paymentMethods`), tabela de taxas quando houver uma levantada, e as ações disponíveis. Até nov/2026 a tabela substituía as etiquetas; passaram a aparecer as duas porque respondem perguntas diferentes (o que a integração aceita × quanto o gateway cobra).
-- **Situação de cada cartão:** `Não configurada` → `Desligada` → `Recebendo` (ligada, que é sempre a padrão). Não existe mais "pronta para usar": só uma integração fica ligada por vez.
+- **Duas seções** (desde 22/12/2026). **Configurações**: um painel só, uma linha por chave — "Cobrança online" e "Inscrição só com pagamento" —, porque valem para a igreja toda, qualquer que seja o gateway; no meio dos cartões pareciam ser de um deles. **Gateways**: a grade dos cadastrados.
+- **Só os gateways cadastrados** (`configured`) aparecem na grade, o que recebe primeiro. O último card, tracejado, é **Adicionar gateway** (`adicionarGateway.tsx`): abre a lista dos ainda não cadastrados (logo, selo "Em teste", resumo, formas e tabela de taxas, para comparar) e escolher um abre o formulário de credenciais. Com todos cadastrados o card some. Remover as credenciais tira o gateway da grade e o devolve à lista.
+- **Saiu a faixa "Recebendo agora":** com só os cadastrados na grade, o cartão que recebe (borda e fundo verdes, sempre o primeiro) já responde para onde vai o dinheiro. Sem gateway padrão, a seção abre com o aviso de que os inscritos não conseguem pagar pelo sistema.
+
+### A grade de gateways
+
+- **Um cartão por gateway cadastrado**, mostrando: nome/logo, situação, resumo, etiquetas com os métodos de pagamento que a integração oferece pela API (vêm do backend, `paymentMethods`), tabela de taxas quando houver uma levantada, e as ações disponíveis. Até nov/2026 a tabela substituía as etiquetas; passaram a aparecer as duas porque respondem perguntas diferentes (o que a integração aceita × quanto o gateway cobra).
+- **Situação de cada cartão:** `Desligada` → `Recebendo` (ligada, que é sempre a padrão). Não existe mais "pronta para usar": só uma integração fica ligada por vez.
 - **Selo "Em teste":** aparece nos gateways que ainda não fecharam um ciclo completo em produção (hoje: Mercado Pago, InfinitePay, Ton e PayPal — só o PagBank já rodou de ponta a ponta com inscrição paga). Convite para conferir no painel do gateway se as primeiras baixas chegaram sozinhas.
-- **Modo Sandbox:** cartão e faixa "Recebendo agora" avisam quando o gateway padrão está em sandbox (pagamento de teste, dinheiro não entra de verdade).
+- **Modo Sandbox:** o cartão avisa quando o gateway padrão está em sandbox (pagamento de teste, dinheiro não entra de verdade).
 - **Chave liga/desliga no cartão:** substituiu o botão "Usar esta". Aparece no topo do cartão de integração já configurada, ao lado do menu (⋮), e **só uma fica ligada por vez**: ligar torna esta a forma de pagamento da igreja e desliga as demais (`PATCH .../:provider/enabled`). Ligar troca direto; desligar pede confirmação, porque a igreja fica sem cobrança online até ligar outra.
-- **Ações por cartão:** Configurar/Editar (abre o formulário), testar conexão (ícone, mostra o resultado num popover), e o menu (⋮) com "Gerar novo endereço de notificação" (gira o segredo do webhook) e "Remover credenciais".
+- **Ações por cartão:** Editar (abre o formulário), testar conexão (ícone, mostra o resultado num popover), e o menu (⋮) com "Gerar novo endereço de notificação" (gira o segredo do webhook) e "Remover credenciais".
 - **Cofre indisponível:** se o servidor não tiver a chave de cifragem configurada (`PAYMENT_CREDENTIALS_KEY`), a tela mostra um alerta de erro e nenhuma integração pode ser cadastrada ou usada.
 
 Arquivos: `src/features/settings/payments/components/paymentProviders.tsx`, `.../recebendoAgora.tsx`, `.../providerCard.tsx`.

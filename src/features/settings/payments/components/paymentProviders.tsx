@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { Alert, Box, Skeleton, Stack, Typography } from '@mui/material';
+import { ReactNode, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Divider,
+  Skeleton,
+  Stack,
+  Typography,
+  useTheme,
+} from '@mui/material';
 
 import { useRole } from '../../../../hooks/useRole';
 import { EscopoDeIgreja } from '../../shared/useIgrejaSelecionada';
@@ -7,12 +15,37 @@ import { ModuloDePagamento } from './moduloDePagamento';
 import { useGetPaymentProviders } from '../api/getPaymentProviders';
 import { ProviderCard } from './providerCard';
 import { ProviderForm } from './providerForm';
-import { RecebendoAgora } from './recebendoAgora';
 import { PagamentoNaHora } from './pagamentoNaHora';
+import { AdicionarGateway } from './adicionarGateway';
 import { PaymentProviderIntegration } from '../types';
 
 interface Props {
   escopo: EscopoDeIgreja;
+}
+
+/** Título de uma das duas seções da tela */
+function Secao({
+  titulo,
+  descricao,
+  children,
+}: {
+  titulo: string;
+  descricao: string;
+  children: ReactNode;
+}) {
+  return (
+    <Stack spacing={1.5}>
+      <Box>
+        <Typography fontSize={17} fontWeight={600}>
+          {titulo}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {descricao}
+        </Typography>
+      </Box>
+      {children}
+    </Stack>
+  );
 }
 
 /**
@@ -27,6 +60,7 @@ interface Props {
  * mesma pergunta, e trocar a igreja num não mudaria o outro.
  */
 function PaymentProviders({ escopo }: Props) {
+  const theme = useTheme();
   const { isSuperAdmin } = useRole();
   const [editando, setEditando] = useState<PaymentProviderIntegration | null>(
     null
@@ -52,10 +86,16 @@ function PaymentProviders({ escopo }: Props) {
     );
   }
 
-  const padrao = data?.integracoes.find((i) => i.isDefault) ?? null;
+  const integracoes = data?.integracoes ?? [];
+  const padrao = integracoes.find((i) => i.isDefault) ?? null;
+  // a que recebe vem primeiro: é a resposta para "para onde vai o dinheiro"
+  const cadastradas = integracoes
+    .filter((i) => i.configured)
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  const disponiveis = integracoes.filter((i) => !i.configured);
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={4}>
       {data && !data.cofreDisponivel && (
         <Alert severity="error">
           O servidor está sem a chave que protege as credenciais (
@@ -70,63 +110,101 @@ function PaymentProviders({ escopo }: Props) {
           <Skeleton variant="rounded" height={92} />
           <Skeleton variant="rounded" height={220} />
         </Stack>
+      ) : data && !data.eventosNoPlano ? (
+        <Alert severity="info">
+          O plano desta igreja não inclui Eventos: ela não recebe pelo site.
+        </Alert>
       ) : (
-        <>
-          {/*
-            A cobrança online é parte do módulo Eventos e, dentro dele, liga e
-            desliga por igreja: o interruptor é do dev e do super admin; o
-            admin só fica sabendo quando está desligada. Com ela desligada a
-            grade de gateways some — só ofereceria configurar o que não roda.
-          */}
-          {data && !data.eventosNoPlano && (
-            <Alert severity="info">
-              O plano desta igreja não inclui Eventos: ela não recebe pelo site.
-            </Alert>
-          )}
-          {data?.eventosNoPlano && (
-            <ModuloDePagamento
-              churchId={escopo.churchId as string}
-              ligado={data.cobrancaLigada}
-              podeAlternar={isSuperAdmin}
-            />
-          )}
-          {data?.modulePayment && (
-            <>
-              <RecebendoAgora integracao={padrao} />
+        data && (
+          <>
+            {/*
+              Configurações e gateways em seções separadas: as chaves valem
+              para a igreja toda, qualquer que seja o gateway, e no meio dos
+              cartões pareciam ser de um deles.
 
-              <PagamentoNaHora
-                churchId={escopo.churchId as string}
-                ligado={data.paymentRequired}
-                temGateway={!!padrao}
-              />
-
-              <Box
+              A cobrança online é parte do módulo Eventos e, dentro dele, liga
+              e desliga por igreja: o interruptor é do dev e do super admin; o
+              admin só vê a linha quando está desligada. Com ela desligada a
+              seção de gateways some — só ofereceria configurar o que não roda.
+            */}
+            <Secao
+              titulo="Configurações"
+              descricao="Como esta igreja cobra, valendo para qualquer gateway"
+            >
+              <Stack
+                divider={<Divider />}
                 sx={{
-                  display: 'grid',
-                  // Três por linha no desktop. Cabe desde que o cartão não carregue
-                  // texto largo — as URLs de notificação saíram dele justamente por
-                  // isso, e a tabela de taxas vive recolhida.
-                  gridTemplateColumns: {
-                    xs: '1fr',
-                    sm: '1fr 1fr',
-                    lg: 'repeat(3, 1fr)',
-                  },
-                  gap: 2,
-                  alignItems: 'stretch',
+                  borderRadius: 2,
+                  border: `1px solid ${theme.palette.divider}`,
+                  backgroundColor: theme.palette.background.paperSecondary,
+                  overflow: 'hidden',
                 }}
               >
-                {data?.integracoes.map((integracao) => (
-                  <ProviderCard
-                    key={integracao.provider}
+                {(isSuperAdmin || !data.cobrancaLigada) && (
+                  <ModuloDePagamento
                     churchId={escopo.churchId as string}
-                    integracao={integracao}
-                    onConfigurar={() => setEditando(integracao)}
+                    ligado={data.cobrancaLigada}
+                    podeAlternar={isSuperAdmin}
                   />
-                ))}
-              </Box>
-            </>
-          )}
-        </>
+                )}
+                {data.modulePayment && (
+                  <PagamentoNaHora
+                    churchId={escopo.churchId as string}
+                    ligado={data.paymentRequired}
+                    temGateway={!!padrao}
+                  />
+                )}
+              </Stack>
+            </Secao>
+
+            {data.modulePayment && (
+              <Secao
+                titulo="Gateways"
+                descricao="As contas cadastradas. Só uma recebe por vez: a da chave ligada."
+              >
+                {!padrao && (
+                  <Alert severity="warning">
+                    <strong>Nenhum gateway está recebendo.</strong> Os inscritos
+                    desta igreja não conseguem pagar pelo sistema.{' '}
+                    {cadastradas.length
+                      ? 'Ligue a chave de um dos gateways abaixo.'
+                      : 'Adicione um gateway abaixo e ligue a chave dele.'}
+                  </Alert>
+                )}
+
+                <Box
+                  sx={{
+                    display: 'grid',
+                    // Três por linha no desktop. Cabe desde que o cartão não
+                    // carregue texto largo — as URLs de notificação saíram dele
+                    // justamente por isso, e a tabela de taxas vive recolhida.
+                    gridTemplateColumns: {
+                      xs: '1fr',
+                      sm: '1fr 1fr',
+                      lg: 'repeat(3, 1fr)',
+                    },
+                    gap: 2,
+                    alignItems: 'stretch',
+                  }}
+                >
+                  {cadastradas.map((integracao) => (
+                    <ProviderCard
+                      key={integracao.provider}
+                      churchId={escopo.churchId as string}
+                      integracao={integracao}
+                      onConfigurar={() => setEditando(integracao)}
+                    />
+                  ))}
+
+                  <AdicionarGateway
+                    disponiveis={disponiveis}
+                    onEscolher={setEditando}
+                  />
+                </Box>
+              </Secao>
+            )}
+          </>
+        )
       )}
 
       <Typography variant="caption" color="text.secondary">
