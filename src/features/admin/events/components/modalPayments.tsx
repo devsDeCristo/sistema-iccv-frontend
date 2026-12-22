@@ -66,6 +66,13 @@ const lerPercentual = (valor?: string): number | null => {
     : null;
 };
 
+/**
+ * O percentual como o campo mostra: até 2 casas. O voucher em R$ grava o
+ * percentual exato (33,333…%), e o campo não pode exibir a dízima.
+ */
+const percentualDoCampo = (valor?: number | null) =>
+  valor != null ? String(Math.round(valor * 100) / 100).replace('.', ',') : '';
+
 const isImageType = (type?: string) => !!type && type.startsWith('image/');
 
 const titleMap: Record<string, string> = {
@@ -179,10 +186,7 @@ export function ModalPayment({
       reset({
         //id: payment.id,
         name: payment.fullName,
-        discountPercent:
-          payment.discountPercent != null
-            ? String(payment.discountPercent).replace('.', ',')
-            : '',
+        discountPercent: percentualDoCampo(payment.discountPercent),
         cpf: payment.cpf,
         amount: payment.amount,
         groupName: payment.groupName,
@@ -200,8 +204,12 @@ export function ModalPayment({
         status: data.status,
         method: data.method,
         // só a inscrição tem desconto: compra avulsa e diferença de troca
-        // (que já vem com o desconto do ingresso) não levam o campo
-        ...(payment?.purchaseType === 'REGISTRATION' && {
+        // (que já vem com o desconto do ingresso) não levam o campo. Só vai
+        // se mudou: reenviar o exibido arredondaria o percentual exato do
+        // voucher em R$ e mexeria nos centavos
+        ...(payment?.purchaseType === 'REGISTRATION' &&
+          data.discountPercent !==
+            percentualDoCampo(payment.discountPercent) && {
           discountPercent: lerPercentual(data.discountPercent) ?? 0,
         }),
       },

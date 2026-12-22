@@ -73,6 +73,7 @@ import {
   GroupsOutlined,
   HourglassEmptyOutlined,
   HowToReg,
+  LocalOfferOutlined,
   PaymentsOutlined,
   People,
   PeopleOutlined,
@@ -116,6 +117,7 @@ import { PaymentResponse, User } from '../../../../types/user';
 import { ListUsersWaitList } from '../../../../features/admin/events/components/listUsersWaitList';
 import { ListPayments } from '../../../../features/admin/events/components/listPayments';
 import { EstornosManuais } from '../../../../features/admin/events/components/estornosManuais';
+import { ModalVouchers } from '../../../../features/admin/events/components/modalVouchers';
 import { ListProductOrders } from '../../../../features/admin/events/components/listProductOrders';
 import {
   PAYMENT_STATUS,
@@ -223,6 +225,7 @@ function Details() {
   const [statusProdutoFiltro, setStatusProdutoFiltro] = useState('');
   const [openModalQrCode, setOpenModalQrCode] = useState(false);
   const [openQrScanner, setOpenQrScanner] = useState(false);
+  const [openVouchers, setOpenVouchers] = useState(false);
 
   const handleCloseModalQrCode = () => setOpenModalQrCode(false);
   const { data: eventData, isLoading: loadingEventDetails } = useGetEvents(
@@ -972,6 +975,14 @@ function Details() {
 
               <BotaoDaBarra
                 variant="outlined"
+                onClick={() => setOpenVouchers(true)}
+                startIcon={<LocalOfferOutlined />}
+              >
+                Gerar voucher
+              </BotaoDaBarra>
+
+              <BotaoDaBarra
+                variant="outlined"
                 onClick={handleExportPayments}
                 startIcon={<Download />}
               >
@@ -1273,6 +1284,11 @@ function Details() {
         eventId={id || ''}
       />
 
+      <ModalVouchers
+        open={openVouchers}
+        eventId={eventId}
+        onClose={() => setOpenVouchers(false)}
+      />
       <ModalQrCode
         open={openModalQrCode}
         handleClose={handleCloseModalQrCode}

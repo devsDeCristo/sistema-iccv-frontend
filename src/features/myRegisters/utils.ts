@@ -9,7 +9,7 @@ import { paymentsWithRoles } from './types';
  * aceita cobrar de novo. Contado como resolvido, o ingresso dizia "Tudo pago"
  * e escondia o botão Pagar de quem nunca pagou.
  */
-const STATUS_RESOLVIDOS = ['PAID', 'IN_ANALYSIS', 'REFUNDED'];
+export const STATUS_RESOLVIDOS = ['PAID', 'IN_ANALYSIS', 'REFUNDED'];
 
 /**
  * Quantos pagamentos do evento ainda esperam a pessoa.

@@ -34,6 +34,7 @@ import CustomChip from '../../../components/customChip';
 import { PaymentProductItem } from '../../admin/events/types';
 import { descreverItem } from '../../admin/events/products';
 import { formatCurrency } from '../../../utils';
+import { CampoDoVoucher } from './campoDoVoucher';
 
 interface ItemDePagamento {
   /** identifica o item na seleção: inscrição e compra avulsa não colidem */
@@ -168,6 +169,12 @@ export function ModalPayment({
   });
 
   const escolhidos = itens.filter((i) => selecionados.includes(i.key));
+
+  /**
+   * Voucher: vale para um ingresso (o desconto mora na inscrição), o primeiro
+   * marcado. Aplicado, a lista recarrega e o desconto aparece na hora.
+   */
+  const alvoDoVoucher = escolhidos.find((i) => i.roleId && !i.paymentId);
   const total = escolhidos.reduce(
     (soma, i) => soma + (Number(i.amount) || 0),
     0
@@ -464,6 +471,17 @@ export function ModalPayment({
                 </ButtonBase>
               );
             })}
+
+            {alvoDoVoucher && (
+              <CampoDoVoucher
+                eventId={eventId}
+                userId={userId}
+                roleId={alvoDoVoucher.roleId!}
+                rotulo={[alvoDoVoucher.groupName, alvoDoVoucher.name]
+                  .filter(Boolean)
+                  .join(' — ')}
+              />
+            )}
 
             {/* o total do que está marcado, além do botão */}
             {escolhidos.length > 0 && (

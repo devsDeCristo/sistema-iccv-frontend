@@ -88,13 +88,36 @@ Eventos › o evento, `ModalTesoureiros`); ver `docs/tesouraria.md`, seção
   do gateway se perdeu. Fica fora do alcance de quem administra porque cada
   clique gera uma chamada ao gateway por cobrança pendente — num evento
   grande isso vira uma rajada de chamadas na conta da igreja.
+- **Gerar voucher** (quem vê a aba: admin, tesouraria e tesoureiro(a) do
+  evento): abre o modal **Vouchers de desconto** (`modalVouchers.tsx`), com
+  80% da largura e da altura da página no computador (`maxWidth={false}` e o
+  papel do `Dialog` em 80vw × 80vh; a lista rola dentro); no celular, a folha
+  de baixo na altura máxima. Os cupons dividem a linha em grade (mínimo de
+  380px cada: 2 a 3 por linha no computador, 1 no celular).
+  - **Novo voucher**, numa superfície no tom dos cards: o tipo (**%** ou
+    **R$**, botões alternados), o desconto (vermelho acima de 100%; vírgula é o decimal, e o ponto não
+    entra — "1.500" seria R$ 1,50), a quantidade (1 a 100) e "Gerar" (Enter
+    no campo também gera).
+  - **Abas de status** (`NavTabs`, só ícone e contagem no celular): Todos,
+    Disponíveis, Usados, Cancelados. Ao lado, **Copiar disponíveis** copia
+    todos os códigos livres, um por linha, para distribuir.
+  - **Cada voucher é um cupom** no desenho de ingresso (`useEstiloDeIngresso`,
+    com picote e furos): no corpo, o código em monoespaçado, copiar e — se
+    ainda disponível — cancelar (ações na linha); o chip de status e, quando
+    alguém digitou o código já usado ou cancelado, "Tentaram reusar N vezes"
+    (alerta, com a última pessoa e a data na dica); embaixo, quem gerou, quem
+    usou (quando e em qual ingresso) ou quando foi cancelado. No canhoto, o
+    selo na cor do status e o desconto ("10%" ou "R$ 50,00"). Cancelado fica
+    apagado e com o código riscado.
+  - Sem vouchers, um estado vazio com ícone e explicação.
+  Regras no backend, em `docs/pagamentos.md` › Voucher de desconto.
 - **Ações por linha** (menu de três pontos):
   - **Editar:** abre o modal de detalhes/edição do pagamento.
   - **Extornar:** presente no menu mas **desativado** (sem ação) — não
     implementado ainda.
   - **Ver histórico:** linha do tempo da cobrança.
 
-Arquivos: `src/features/admin/events/components/listPayments.tsx`, `cardsPayments.tsx`, `src/features/admin/events/api/postReconcilePayments.tsx`.
+Arquivos: `src/features/admin/events/components/listPayments.tsx`, `cardsPayments.tsx`, `src/features/admin/events/api/postReconcilePayments.tsx`, `api/vouchers.ts`, `components/modalVouchers.tsx`.
 
 ## Editar pagamento (`ModalPayment`)
 
@@ -217,6 +240,15 @@ leva adiante o último gateway conhecido — da criação do link ou da própria
 cobrança. Para passos de antes desse campo existir, vale o gateway gravado hoje
 na cobrança. Até 11/11/2026 o rótulo estava fixo como "Retorno do PagBank" e
 mentia nas cobranças pagas pelos outros quatro gateways.
+
+## Percentual quebrado do voucher em R$ (22/12/2026)
+
+O voucher de valor fixo grava na inscrição o percentual exato (33,333…%).
+Por isso: `formatarPercentual` (em `taxaDeServico.ts`, usado na lista e agora
+no histórico) mostra até 2 casas; o campo "Desconto Aplicado" do modal de
+edição abre com 2 casas (`percentualDoCampo`) e **só envia o desconto se a
+pessoa mudou o campo** — reenviar o exibido arredondaria o percentual e mexeria
+nos centavos do valor devido. O servidor trata ausente como "não mexi".
 
 ## Diferença de troca de ingresso (08/12/2026)
 

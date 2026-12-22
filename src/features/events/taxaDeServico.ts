@@ -21,7 +21,7 @@ export function comTaxa(valor: number, percentual?: number | null): number {
 
 /** `4.98` → `4,98%` */
 export const formatarPercentual = (percentual: number) =>
-  `${String(percentual).replace('.', ',')}%`;
+  `${String(Math.round(percentual * 100) / 100).replace('.', ',')}%`;
 
 /**
  * A frase da taxa para quando o valor ainda não tem forma escolhida: "+ taxa

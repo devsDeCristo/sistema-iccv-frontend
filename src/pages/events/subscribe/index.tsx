@@ -28,7 +28,7 @@ import {
   idadeDoTermo,
 } from '../../../features/admin/events/constants';
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowForward, Check } from '@mui/icons-material';
 import { usePostRegisterUserInEvent } from '../../../features/admin/events/api/postRegisterUserInEvent';
 import Swal from 'sweetalert2';
@@ -63,9 +63,15 @@ import {
   ItemDoResumo,
   ProdutoDoResumo,
   SubscribeSummary,
+  descontoDoVoucher,
 } from '../../../features/events/components/subscribeSummary';
 import { AZUL_VIVO, VIOLETA_VIVO } from '../../../themes';
 import { comSelo } from '../../../components/temaDosAlertas/comSelo';
+import {
+  VoucherConferido,
+  conferirVoucher,
+  resgatarVoucher,
+} from '../../../features/admin/events/api/vouchers';
 
 function Subscribe() {
   const { id } = useParams();
@@ -229,13 +235,27 @@ function Subscribe() {
     navigate('/eventos/' + id);
   };
 
-  // variante esgotada não conta: produto sem nada à venda nem aparece
-  const produtosAVenda = (event?.products ?? []).filter((produto) =>
-    produto.variants.some((variante) => temDisponivel(variante.available))
+  // variante esgotada não conta: produto sem nada à venda nem aparece.
+  // Memorizada: a loja repassa a sacola ao resumo num efeito que depende desta
+  // lista, e uma lista nova a cada render fazia o efeito rodar em laço
+  const produtosAVenda = useMemo(
+    () =>
+      (event?.products ?? []).filter((produto) =>
+        produto.variants.some((variante) => temDisponivel(variante.available))
+      ),
+    [event?.products]
   );
   const [groupRolesSelected, setGroupRolesSelected] = useState<
     GroupRole[] | null
   >(null);
+
+  /**
+   * O voucher do resumo: conferido sem gastar enquanto a pessoa escolhe, e
+   * gasto logo que a inscrição for confirmada (antes da loja e do pagamento).
+   */
+  const [voucher, setVoucher] = useState<VoucherConferido | null>(null);
+  /** o voucher zerou um ingresso: o aviso final diz isso, e não "gratuito" */
+  const quitadoPeloVoucher = useRef(false);
 
   /**
    * A sacola da loja, espelhada aqui para o resumo somar ingresso e produto no
@@ -420,9 +440,11 @@ function Subscribe() {
     if (!pagarAgora && paymentIds.length === 0 && precoDosIngressos === 0) {
       Swal.fire({
         title: comSelo('Inscrito!', 'Inscrição(ões) realizada(s) com sucesso!'),
-        text: allRegistered
-          ? 'Seu ingresso é gratuito: não há nada a pagar.'
-          : 'Algumas inscrições ficaram na lista de espera. As confirmadas são gratuitas: não há nada a pagar.',
+        text: quitadoPeloVoucher.current
+          ? 'Seu ingresso foi quitado pelo voucher: não há nada a pagar.'
+          : allRegistered
+            ? 'Seu ingresso é gratuito: não há nada a pagar.'
+            : 'Algumas inscrições ficaram na lista de espera. As confirmadas são gratuitas: não há nada a pagar.',
         icon: 'success',
         confirmButtonText: 'OK',
       }).then(() => {
@@ -474,13 +496,13 @@ function Subscribe() {
 
   const { mutate: mutateRegisterUserInEvent, isLoading: isLoadingRegister } =
     usePostRegisterUserInEvent({
-      onSuccess: (data: any) => {
+      onSuccess: async (data: any) => {
         setInscricaoAguardandoTermo(null);
 
         const payload = data as any[];
         // inscrição só com pagamento: o ingresso pago ainda não é inscrição,
         // é a cobrança que vira inscrição quando o pagamento for aprovado
-        const pendentes: string[] = payload
+        let pendentes: string[] = payload
           .filter((i) => i.type === 'PENDING_PAYMENT')
           .map((i) => i.data.paymentId);
         pendentesDaInscricao.current = pendentes;
@@ -497,7 +519,7 @@ function Subscribe() {
         }
 
         // só as confirmadas: lista de espera não tem o que pagar
-        const roleId = payload
+        let roleId: string[] = payload
           .filter((i) => i.type === 'REGISTERED')
           .map((i) => i.roleId);
         const allRegistered = payload.every((i) => i.type !== 'WAITLIST');
@@ -518,6 +540,75 @@ function Subscribe() {
             navigate('/eventos/' + id);
           });
           return;
+        }
+
+        /**
+         * O voucher vai para o primeiro ingresso pago, o mesmo do resumo (na
+         * ordem dos grupos do evento; se aquele foi para a espera, o próximo):
+         * o confirmado ou, na inscrição só com pagamento, o que espera o
+         * pagamento (a intenção). Se ele zerou o ingresso, o servidor já
+         * quitou — e, na intenção, já confirmou a vaga —, e o ingresso sai da
+         * lista do pagamento. Sem mais nada a pagar nem loja, a inscrição
+         * termina aqui, sem "pagar agora?" e sem a escolha da forma. Com
+         * loja, a oferta aparece como para o ingresso gratuito. Recusado
+         * (alguém usou antes, a vaga acabou), sai o toast e o fluxo segue com
+         * o valor cheio.
+         */
+        if (voucher) {
+          const regras = (event?.groupRoles ?? []).map((grupo) =>
+            (grupo.roles ?? []).map((role) => role.id)
+          );
+          const posicao = (regra: string) =>
+            regras.findIndex((doGrupo) => doGrupo.includes(regra));
+          const precoDaRegra = (regra: string) =>
+            (event?.groupRoles ?? [])
+              .flatMap((grupo) => grupo.roles ?? [])
+              .find((role) => role.id === regra)?.price ?? 0;
+          const pagaveis = payload
+            .filter(
+              (i) =>
+                (i.type === 'REGISTERED' || i.type === 'PENDING_PAYMENT') &&
+                precoDaRegra(i.roleId) > 0
+            )
+            .sort((a, b) => posicao(a.roleId) - posicao(b.roleId));
+          const alvo = pagaveis[0];
+          if (alvo) {
+            const resultado = await resgatarVoucher(event!.id, userId, {
+              code: voucher.code,
+              roleRegistrationId: alvo.roleId,
+            }).catch(() => null);
+            // gasto, o resumo segue com ele até a pessoa sair; recusado, sai
+            if (!resultado) setVoucher(null);
+            if (resultado?.paid) {
+              quitadoPeloVoucher.current = true;
+              // pago, o ingresso não vai mais ao checkout
+              if (alvo.type === 'PENDING_PAYMENT') {
+                pendentes = pendentes.filter((p) => p !== alvo.data.paymentId);
+                pendentesDaInscricao.current = pendentes;
+              } else {
+                roleId = roleId.filter((regra) => regra !== alvo.roleId);
+              }
+            }
+            if (
+              resultado?.paid &&
+              pagaveis.length === 1 &&
+              produtosAVenda.length === 0
+            ) {
+              saidaLiberada.current = true;
+              Swal.fire({
+                title: comSelo(
+                  'Inscrito!',
+                  'Inscrição(ões) realizada(s) com sucesso!'
+                ),
+                text: allRegistered
+                  ? 'Seu ingresso foi quitado pelo voucher: não há nada a pagar.'
+                  : 'Algumas inscrições ficaram na lista de espera. A confirmada foi quitada pelo voucher: não há nada a pagar.',
+                icon: 'success',
+                confirmButtonText: 'OK',
+              }).then(() => navigate('/eventos/' + id));
+              return;
+            }
+          }
         }
 
         // produtos só depois da inscrição confirmada, e antes do pagamento:
@@ -668,11 +759,13 @@ function Subscribe() {
       };
     });
 
-  // inscrição só com pagamento, e há ingresso pago escolhido: o botão final
-  // leva ao pagamento, e não a uma inscrição que já estaria feita
+  // inscrição só com pagamento, e sobra o que pagar depois do voucher: o botão
+  // final leva ao pagamento, e não a uma inscrição que já estaria feita
   const pagaNaHora =
     !!event?.church?.paymentRequired &&
-    itensDoResumo.some((item) => (item.preco ?? 0) > 0);
+    itensDoResumo.reduce((soma, item) => soma + (item.preco ?? 0), 0) +
+      produtosNaSacola.reduce((soma, p) => soma + p.preco * p.quantidade, 0) >
+      descontoDoVoucher(itensDoResumo, voucher);
 
   /**
    * Os passos da régua. "Produtos" só existe quando o evento tem o que vender —
@@ -902,6 +995,21 @@ function Subscribe() {
                 mostrarValores
                 recebePagamentoOnline={recebePagamentoOnline}
                 taxaDeServico={event?.church?.serviceFee}
+                voucher={voucher}
+                // inscrição feita, o voucher já foi gasto (ou recusado): um
+                // código conferido agora apareceria no resumo sem nunca ser
+                // gasto, e o ✕ tiraria do resumo um desconto que já vale
+                onAplicarVoucher={
+                  ofertaDeProdutos
+                    ? undefined
+                    : async (codigo) =>
+                        setVoucher(
+                          await conferirVoucher(event!.id, userId, codigo)
+                        )
+                }
+                onRemoverVoucher={
+                  ofertaDeProdutos ? undefined : () => setVoucher(null)
+                }
               />
             </Grid>
           </Grid>

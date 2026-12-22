@@ -31,7 +31,8 @@ import { descreverItem } from '../../admin/events/products';
 import { ehCorHex } from '../../admin/events/eventColors';
 import { PaymentProductItem } from '../../admin/events/types';
 import { paymentsWithRoles } from '../types';
-import { pagamentosEmAberto, valorEmAberto } from '../utils';
+import { STATUS_RESOLVIDOS, pagamentosEmAberto, valorEmAberto } from '../utils';
+import { CampoDoVoucher } from './campoDoVoucher';
 import { formatCurrency } from '../../../utils';
 
 /** Valor em reais; zero é "Grátis", e não "R$ 0,00" */
@@ -319,6 +320,17 @@ function ModalIngresso({
     (c) => c.difference
   );
   const podePagar = payment.modulePayment && emAberto > 0;
+  /**
+   * O voucher vale em qualquer configuração de pagamento. Onde a igreja cobra
+   * pelo site, o campo está no modal do "Pagar"; onde não cobra, fica aqui, no
+   * primeiro ingresso pago ainda em aberto.
+   */
+  const alvoDoVoucher = payment.modulePayment
+    ? undefined
+    : payment.registeredRoles.find(
+        (papel) =>
+          papel.price > 0 && !STATUS_RESOLVIDOS.includes(papel.paymentStatus)
+      );
   const pendencias = pendenciasDa(payment, emAberto, onAnexarTermo);
 
   // os dois cantos côncavos de cada metade formam os furos do picote
@@ -703,6 +715,16 @@ function ModalIngresso({
                 : theme.palette.chips.alert
             }
           />
+          {alvoDoVoucher && (
+            <CampoDoVoucher
+              eventId={payment.eventId}
+              userId={
+                JSON.parse(localStorage.getItem('user') || '{}')?.id ?? ''
+              }
+              roleId={alvoDoVoucher.roleId}
+              rotulo={`${alvoDoVoucher.group} — ${alvoDoVoucher.description}`}
+            />
+          )}
         </Box>
         <Stack direction="row" gap={1} justifyContent="flex-end">
           {payment.certificateAvailable && (

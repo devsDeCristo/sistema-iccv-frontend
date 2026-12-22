@@ -118,6 +118,50 @@ function GuardianTermDialog({
 const RAIO_DO_FURO = 12;
 
 /**
+ * Os itens do modal de pagamento, a partir do evento como está agora: o modal
+ * os recalcula a cada recarga, e o voucher aplicado ali (que muda o valor, ou
+ * quita o ingresso) aparece na hora.
+ */
+function itensDoPagamento(paymentData: paymentsWithRoles) {
+  const dataArray=[...paymentData.registeredRoles,...paymentData.waitlistRoles].map((role:any)=>{
+    
+    return {
+      key: `inscricao:${role.roleId}`,
+      method: role.paymentMethod||'',
+      roleId: role.roleId,
+      tipo: paymentData.registeredRoles.includes(role) ? ('REGISTERED' as const) : ('WAITLIST' as const),
+      status: role.paymentStatus||'WAITING',
+      name: role.description || "aaaa",
+      groupName: role.group,
+      products: role.products ?? [],
+      // o cobrado de fato (com produtos e desconto); sem pagamento, o preço
+      amount: role.amount ?? role.price,
+      // o preço do ingresso sozinho, para a linha dele no detalhe
+      price: role.price,
+    };
+  });
+ 
+  // compras de produto feitas depois da inscrição: cada uma é um pagamento
+  // próprio, e vai para o checkout pelo id dele
+  const compras = (paymentData.productPurchases ?? []).map((compra) => ({
+    key: `compra:${compra.id}`,
+    paymentId: compra.id,
+    method: compra.method || '',
+    tipo: 'REGISTERED' as const,
+    status: compra.status || 'WAITING',
+    name: compra.difference
+      ? `Diferença da troca — ${compra.difference.description}`
+      : 'Compra de produtos',
+    groupName: compra.difference?.group ?? '',
+    diferenca: !!compra.difference,
+    products: compra.productItems,
+    amount: compra.amount,
+  }));
+
+  return [...dataArray, ...compras];
+}
+
+/**
  * A inscrição no formato de ingresso: a parte principal com o evento (capa,
  * nome, local e os tipos de ingresso) e, depois do picote, o canhoto com a
  * situação da inscrição e dos pagamentos.
@@ -144,7 +188,11 @@ function EventCard({
 }) {
   const navigate = useNavigate();
   const theme = useTheme();
-  const [dataModal, setDataModal] = React.useState<any>(null);
+  const [pagamentoAberto, setPagamentoAberto] = React.useState(false);
+  const dataModal = React.useMemo(
+    () => (pagamentoAberto ? itensDoPagamento(payment) : null),
+    [pagamentoAberto, payment]
+  );
   const [guardianModalOpen, setGuardianModalOpen] = React.useState(false);
   const [detalhesAbertos, setDetalhesAbertos] = React.useState(false);
   const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
@@ -191,47 +239,12 @@ function EventCard({
     })),
   ];
 
-  function handleOpenModal(paymentData: paymentsWithRoles & { data: PaymentData }) {
-    const dataArray=[...paymentData.registeredRoles,...paymentData.waitlistRoles].map((role:any)=>{
-      
-      return {
-        key: `inscricao:${role.roleId}`,
-        method: role.paymentMethod||'',
-        roleId: role.roleId,
-        tipo: paymentData.registeredRoles.includes(role) ? 'REGISTERED' : 'WAITLIST',
-        status: role.paymentStatus||'WAITING',
-        name: role.description || "aaaa",
-        groupName: role.group,
-        products: role.products ?? [],
-        // o cobrado de fato (com produtos e desconto); sem pagamento, o preço
-        amount: role.amount ?? role.price,
-        // o preço do ingresso sozinho, para a linha dele no detalhe
-        price: role.price,
-      };
-    });
-   
-    // compras de produto feitas depois da inscrição: cada uma é um pagamento
-    // próprio, e vai para o checkout pelo id dele
-    const compras = (paymentData.productPurchases ?? []).map((compra) => ({
-      key: `compra:${compra.id}`,
-      paymentId: compra.id,
-      method: compra.method || '',
-      tipo: 'REGISTERED' as const,
-      status: compra.status || 'WAITING',
-      name: compra.difference
-        ? `Diferença da troca — ${compra.difference.description}`
-        : 'Compra de produtos',
-      groupName: compra.difference?.group ?? '',
-      diferenca: !!compra.difference,
-      products: compra.productItems,
-      amount: compra.amount,
-    }));
-
-    setDataModal([...dataArray, ...compras]);
+  function handleOpenModal() {
+    setPagamentoAberto(true);
   }
 
   const handleCloseModal = () => {
-    setDataModal(null);
+    setPagamentoAberto(false);
   }
 
   const raio = Number(theme.shape.borderRadius) * 3;
@@ -562,7 +575,7 @@ function EventCard({
         onVerEvento={() => navigate(`/eventos/${payment.eventId}`)}
         onPagar={() => {
           setDetalhesAbertos(false);
-          handleOpenModal(payment);
+          handleOpenModal();
         }}
         onAnexarTermo={() => setGuardianModalOpen(true)}
       />

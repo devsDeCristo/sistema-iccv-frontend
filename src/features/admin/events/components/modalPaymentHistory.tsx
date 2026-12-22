@@ -22,6 +22,7 @@ import {
   PaymentStatus,
 } from '../../../../types/user';
 import { AbasDosPagamentos } from './abasDosPagamentos';
+import { formatarPercentual } from '../../../events/taxaDeServico';
 import {
   PaymentLog,
   PaymentLogSource,
@@ -97,7 +98,7 @@ function valorLegivel(campo: string, valor: unknown): string {
     return PAYMENT_METHODS(valor as PaymentMethod) ?? String(valor);
   // registros de antes do percentual guardavam só o id do desconto
   if (campo === 'discountId') return 'aplicado';
-  if (campo === 'discountPercent') return `${String(valor).replace('.', ',')}%`;
+  if (campo === 'discountPercent') return formatarPercentual(Number(valor));
 
   return String(valor);
 }
