@@ -197,13 +197,8 @@ export const myTheme = (
           },
         },
       },
-      /**
-       * Filtro e busca rápida das tabelas sem acento: "felix" acha "Félix".
-       * Vale para todo DataGrid do sistema, sem precisar repetir em cada um.
-       */
-      MuiDataGrid: {
-        defaultProps: { ignoreDiacritics: true },
-      },
+      // sem `MuiDataGrid.defaultProps`: com ele, a tabela refaz todas as células
+      // a cada medida. O `ignoreDiacritics` vai em cada DataGrid
       /**
        * O botão principal (cheio) é laranja em todo o sistema; o de contorno
        * acompanha a cor do lugar. Só o `primary` é acertado aqui: `error`,

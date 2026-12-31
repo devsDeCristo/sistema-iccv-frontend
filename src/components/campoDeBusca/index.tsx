@@ -1,4 +1,4 @@
-import { Ref } from 'react';
+import { ReactNode, Ref } from 'react';
 import { Close, Search } from '@mui/icons-material';
 import {
   IconButton,
@@ -18,6 +18,8 @@ interface CampoDeBuscaProps {
   autoFocus?: boolean;
   /** Para devolver o foco à busca (o balcão do check-in) */
   inputRef?: Ref<HTMLInputElement>;
+  /** Outro jeito de procurar, no fim do campo: ler o QR do crachá */
+  noFim?: ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -29,6 +31,7 @@ function CampoDeBusca({
   rotulo,
   autoFocus,
   inputRef,
+  noFim,
   sx,
 }: CampoDeBuscaProps) {
   return (
@@ -45,15 +48,18 @@ function CampoDeBusca({
             <Search sx={{ fontSize: 20, color: 'text.secondary' }} />
           </InputAdornment>
         ),
-        endAdornment: valor && (
+        endAdornment: (valor || noFim) && (
           <InputAdornment position="end" sx={{ mr: -1 }}>
-            <IconButton
-              aria-label="Limpar busca"
-              onClick={() => onChange('')}
-              sx={{ width: { xs: 40, lg: 32 }, height: { xs: 40, lg: 32 } }}
-            >
-              <Close sx={{ fontSize: 18 }} />
-            </IconButton>
+            {valor && (
+              <IconButton
+                aria-label="Limpar busca"
+                onClick={() => onChange('')}
+                sx={{ width: { xs: 40, lg: 32 }, height: { xs: 40, lg: 32 } }}
+              >
+                <Close sx={{ fontSize: 18 }} />
+              </IconButton>
+            )}
+            {noFim}
           </InputAdornment>
         ),
       }}

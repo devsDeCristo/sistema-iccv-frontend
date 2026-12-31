@@ -1,14 +1,20 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from 'react-query';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { ptBR as textosPtBR } from '@mui/x-date-pickers/locales';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { ptBR } from 'date-fns/locale';
 import { queryClient } from './config/lib/react-query/query-client.ts';
 import 'react-toastify/dist/ReactToastify.css';
 import './index.css';
 import App from './App.tsx';
+
+// aba aberta desde antes de uma atualização pede um arquivo que não existe mais:
+// recarrega uma vez, e se ainda falhar a tela mostra o erro
+window.addEventListener('vite:preloadError', (evento) => {
+  const ultima = Number(sessionStorage.getItem('recarregou') ?? 0);
+  if (Date.now() - ultima < 30_000) return;
+  sessionStorage.setItem('recarregou', String(Date.now()));
+  evento.preventDefault();
+  window.location.reload();
+});
 
 const container = document.getElementById('root');
 const root = createRoot(container as Element);
@@ -16,17 +22,7 @@ const root = createRoot(container as Element);
 root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      {/* sem o locale, o calendário dos seletores de data sai em inglês */}
-      <LocalizationProvider
-        dateAdapter={AdapterDateFns}
-        adapterLocale={ptBR}
-        // os textos do calendário e o "DD/MM/AAAA" do campo vazio
-        localeText={
-          textosPtBR.components.MuiLocalizationProvider.defaultProps.localeText
-        }
-      >
-        <App />
-      </LocalizationProvider>
+      <App />
     </QueryClientProvider>
   </React.StrictMode>
 );

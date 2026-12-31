@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Stack, TextField, useTheme } from '@mui/material';
+import {
+  Alert,
+  Button,
+  Stack,
+  TextField,
+  Typography,
+  useTheme,
+} from '@mui/material';
 import {
   Add,
   BlockOutlined,
@@ -10,12 +17,14 @@ import {
   HourglassEmptyOutlined,
   LockOpenOutlined,
   LockOutlined,
-  Badge,
+  WorkOutline,
 } from '@mui/icons-material';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { NavTabs } from '../../../components/navTabs';
 import { Header } from '../../../components/header';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { Buscando } from '../../../components/loading/buscando';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { ResponsiveModal } from '../../../components/responsiveModal';
 import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
@@ -55,7 +64,9 @@ function OportunidadesAdmin() {
   const [recusando, setRecusando] = useState<OportunidadeDaIgreja | null>(null);
   const [motivo, setMotivo] = useState('');
 
-  const { data, isFetching } = useOportunidadesDaIgreja(churchId);
+  const { data, isError, isFetching, refetch } =
+    useOportunidadesDaIgreja(churchId);
+  const carregando = isFetching && !data;
   const salvar = useSalvarOportunidade();
   const excluir = useExcluirOportunidade();
   const decidir = useDecidirProposta();
@@ -96,7 +107,7 @@ function OportunidadesAdmin() {
   const acoesDaLinha = (o: OportunidadeDaIgreja): AcaoDaLinha[] => {
     const excluirAcao = {
       titulo: 'Excluir',
-      icone: <DeleteOutline fontSize="small" />,
+      icone: <DeleteOutline />,
       onClick: () => setExcluindo(o),
       cor: theme.palette.error.main,
     };
@@ -104,18 +115,18 @@ function OportunidadesAdmin() {
       return [
         {
           titulo: 'Revisar e editar',
-          icone: <EditOutlined fontSize="small" />,
+          icone: <EditOutlined />,
           onClick: () => navigate(`/admin/oportunidades/${o.id}`),
         },
         {
           titulo: 'Aprovar',
-          icone: <CheckCircleOutline fontSize="small" />,
+          icone: <CheckCircleOutline />,
           onClick: () => setAprovando(o),
           cor: theme.palette.success.main,
         },
         {
           titulo: 'Recusar',
-          icone: <BlockOutlined fontSize="small" />,
+          icone: <BlockOutlined />,
           onClick: () => {
             setMotivo('');
             setRecusando(o);
@@ -128,21 +139,25 @@ function OportunidadesAdmin() {
     return [
       {
         titulo: 'Editar',
-        icone: <EditOutlined fontSize="small" />,
+        icone: <EditOutlined />,
         onClick: () => navigate(`/admin/oportunidades/${o.id}`),
       },
       {
         titulo: o.encerrada ? 'Reabrir' : 'Encerrar',
-        icone: o.encerrada ? (
-          <LockOpenOutlined fontSize="small" />
-        ) : (
-          <LockOutlined fontSize="small" />
-        ),
+        icone: o.encerrada ? <LockOpenOutlined /> : <LockOutlined />,
         onClick: () => abrirOuEncerrar(o),
       },
       excluirAcao,
     ];
   };
+
+  // enquanto carrega, a aba fica sem número em vez de dizer zero
+  const opcaoDaAba = (value: Aba, label: string, icon: JSX.Element) => ({
+    value,
+    label,
+    icon,
+    contagem: data ? porAba[value].length : undefined,
+  });
 
   return (
     <PageStyle>
@@ -150,100 +165,137 @@ function OportunidadesAdmin() {
         title="Oportunidades"
         modulo="oportunidades"
         description="Vagas de emprego para os membros da igreja"
-        acaoAoLado
+        lugarDaMarcaDagua={{ left: 460 }}
+        resumo={
+          churchId &&
+          carregando && <Buscando>Buscando as oportunidades</Buscando>
+        }
       >
         <ChurchScopeBar escopo={escopo} oQueMuda="as oportunidades" />
+        {churchId && (
+          <Button
+            variant="contained"
+            size="large"
+            startIcon={<Add />}
+            onClick={() => navigate('/admin/oportunidades/nova')}
+          >
+            Nova oportunidade
+          </Button>
+        )}
       </Header>
 
       {!churchId ? (
-        <Alert severity="info">
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo={
+            escopo.semIgreja
+              ? 'Você não administra nenhuma igreja'
+              : 'Escolha a igreja'
+          }
+        >
           {escopo.semIgreja
-            ? 'Você não administra nenhuma igreja. As oportunidades são por igreja.'
+            ? 'As oportunidades são por igreja.'
             : 'Escolha no topo da página de qual igreja são as oportunidades.'}
-        </Alert>
+        </EstadoVazio>
       ) : (
         <>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            justifyContent="space-between"
-            alignItems={{ xs: 'stretch', md: 'center' }}
-            gap={2}
-            sx={{ mb: 2 }}
-          >
-            <NavTabs
-              value={aba}
-              onChange={(nova) => setParams({ aba: nova }, { replace: true })}
-              options={[
-                {
-                  value: 'pendentes',
-                  label: 'Pendentes',
-                  icon: <HourglassEmptyOutlined fontSize="small" />,
-                  contagem: porAba.pendentes.length,
-                },
-                {
-                  value: 'abertas',
-                  label: 'Abertas',
-                  icon: <Badge fontSize="small" />,
-                  contagem: porAba.abertas.length,
-                },
-                {
-                  value: 'encerradas',
-                  label: 'Encerradas',
-                  icon: <LockOutlined fontSize="small" />,
-                  contagem: porAba.encerradas.length,
-                },
-                {
-                  value: 'recusadas',
-                  label: 'Recusadas',
-                  icon: <BlockOutlined fontSize="small" />,
-                  contagem: porAba.recusadas.length,
-                },
-              ]}
-            />
-            <Button
-              variant="contained"
-              startIcon={<Add />}
-              onClick={() => navigate('/admin/oportunidades/nova')}
-              sx={{ textTransform: 'none', borderRadius: 2 }}
-            >
-              Nova oportunidade
-            </Button>
-          </Stack>
-
           {aba === 'pendentes' && porAba.pendentes.length > 0 && (
             <Alert severity="info" sx={{ mb: 2 }}>
               Propostas dos membros, ainda fora do ar. Revise (dá para editar
-              antes) e aprove para publicar, ou recuse — a recusada fica em
+              antes) e aprove para publicar, ou recuse: a recusada fica em
               Recusadas, e quem propôs vê o motivo.
             </Alert>
           )}
 
           <ListaDaIgreja
+            abas={
+              <NavTabs
+                value={aba}
+                onChange={(nova) => setParams({ aba: nova }, { replace: true })}
+                sx={{
+                  '& .MuiTab-root': { px: { xs: 1.25, lg: 1.5 }, gap: 0.75 },
+                  '& .MuiTab-iconWrapper': {
+                    display: { xs: 'none', sm: 'inline-flex' },
+                    m: 0,
+                    fontSize: 18,
+                  },
+                  '& .MuiTabs-scrollButtons.Mui-disabled': { display: 'none' },
+                }}
+                options={[
+                  opcaoDaAba(
+                    'pendentes',
+                    'Pendentes',
+                    <HourglassEmptyOutlined />
+                  ),
+                  opcaoDaAba('abertas', 'Abertas', <WorkOutline />),
+                  opcaoDaAba('encerradas', 'Encerradas', <LockOutlined />),
+                  opcaoDaAba('recusadas', 'Recusadas', <BlockOutlined />),
+                ]}
+              />
+            }
             oportunidades={porAba[aba]}
-            carregando={isFetching && !data}
-            onInteressados={(o) =>
+            carregando={carregando}
+            erro={isError}
+            onTentar={refetch}
+            onCandidaturas={(o) =>
               navigate(`/admin/oportunidades/${o.id}/candidaturas`)
             }
             acoesDaLinha={acoesDaLinha}
           />
 
-          <ConfirmModal
+          <ResponsiveModal
             open={!!aprovando}
             onClose={() => setAprovando(null)}
+            disableClose={decidir.isLoading}
+            maxWidth="xs"
             title="Aprovar a proposta?"
-            message={`“${aprovando?.title ?? ''}” vai ao ar para os membros, que são avisados, e ${aprovando?.proposedBy?.fullName ?? 'quem propôs'} passa a ver os candidatos.`}
-            confirmLabel="Aprovar"
-            onConfirm={() =>
-              aprovando &&
-              decidir.mutate(
-                { churchId, id: aprovando.id, decisao: 'aprovar' },
-                {
-                  onSuccess: () => setAprovando(null),
-                  onError: () => setAprovando(null),
-                }
-              )
+            actions={
+              <>
+                <Button
+                  size="large"
+                  onClick={() => setAprovando(null)}
+                  disabled={decidir.isLoading}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="large"
+                  variant="contained"
+                  autoFocus
+                  disabled={decidir.isLoading}
+                  sx={{
+                    '&:not(.Mui-disabled)': {
+                      color: '#fff',
+                      backgroundColor: '#17694F',
+                      '&:hover': { backgroundColor: '#125540' },
+                    },
+                  }}
+                  onClick={() =>
+                    aprovando &&
+                    decidir.mutate(
+                      { churchId, id: aprovando.id, decisao: 'aprovar' },
+                      { onSettled: () => setAprovando(null) }
+                    )
+                  }
+                >
+                  Aprovar
+                </Button>
+              </>
             }
-          />
+          >
+            <Typography
+              sx={{
+                fontSize: 14,
+                color: 'text.secondary',
+                '& strong': { fontWeight: 600, color: 'text.primary' },
+              }}
+            >
+              <strong>“{aprovando?.title}”</strong> vai ao ar para os membros,
+              que são avisados, e{' '}
+              {aprovando?.proposedBy?.fullName ?? 'quem propôs'} passa a ver os
+              candidatos.
+            </Typography>
+          </ResponsiveModal>
 
           <ResponsiveModal
             open={!!recusando}
@@ -254,13 +306,14 @@ function OportunidadesAdmin() {
             actions={
               <>
                 <Button
-                  color="inherit"
+                  size="large"
                   onClick={() => setRecusando(null)}
                   disabled={decidir.isLoading}
                 >
                   Cancelar
                 </Button>
                 <Button
+                  size="large"
                   variant="contained"
                   color="error"
                   disabled={decidir.isLoading}
@@ -273,10 +326,7 @@ function OportunidadesAdmin() {
                         decisao: 'recusar',
                         motivo,
                       },
-                      {
-                        onSuccess: () => setRecusando(null),
-                        onError: () => setRecusando(null),
-                      }
+                      { onSettled: () => setRecusando(null) }
                     )
                   }
                 >
@@ -307,6 +357,7 @@ function OportunidadesAdmin() {
           <ConfirmModal
             open={!!excluindo}
             onClose={() => setExcluindo(null)}
+            perigo
             title="Excluir oportunidade?"
             message={`“${excluindo?.title ?? ''}” sai do sistema, com as candidaturas e os currículos.${excluindo?.status === 'APPROVED' ? ' Para só tirar dos membros, encerre.' : ''}`}
             alerta={

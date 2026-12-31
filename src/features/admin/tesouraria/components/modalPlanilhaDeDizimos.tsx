@@ -3,15 +3,17 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   MenuItem,
   Stack,
   TextField,
   Typography,
+  Theme,
+  useTheme,
 } from '@mui/material';
 import { UploadFile } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 
+import CustomChip from '../../../../components/customChip';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { formatCurrency } from '../../../../utils';
 import { useImportarPlanilha, usePreviaDaPlanilha } from '../api';
@@ -33,26 +35,25 @@ interface Props {
 type Linha = LinhaDaPlanilha & { previa: LinhaDaPrevia | null };
 
 /** O que a linha pede: escolher entre homônimos, ou conferir o parecido */
-function marca(l: Linha, escolha: string) {
+function marca(l: Linha, escolha: string, cores: Theme['palette']['chips']) {
   if (l.anonimo || !l.previa) return null;
-  const chip = (label: string, color: 'warning' | 'default') => (
-    <Chip
+  const chip = (label: string, cor: string) => (
+    <CustomChip
       size="small"
-      color={color}
-      variant={color === 'default' ? 'outlined' : 'filled'}
+      customColor={cor}
       label={label}
       sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
     />
   );
   // sem candidato, a linha entra sem vínculo; o chip diz o porquê
   if (!l.previa.candidatos.length && escolha === SEM_VINCULO) {
-    return chip('Não encontrado', 'default');
+    return chip('Não encontrado', cores.default);
   }
   if (escolha === PULAR && l.previa.escolhido === null) {
-    return chip('Escolha', 'warning');
+    return chip('Escolha', cores.alert);
   }
   if (escolha === l.previa.escolhido && !l.previa.exato) {
-    return chip('Confira', 'warning');
+    return chip('Confira', cores.alert);
   }
   return null;
 }
@@ -72,6 +73,7 @@ function ModalPlanilhaDeDizimos({
   anoInicial,
   onClose,
 }: Props) {
+  const theme = useTheme();
   const previa = usePreviaDaPlanilha();
   const importar = useImportarPlanilha();
   const [ano, setAno] = useState(anoInicial);
@@ -185,14 +187,19 @@ function ModalPlanilhaDeDizimos({
       title="Importar planilha de dízimos"
       actions={
         <>
-          <Button onClick={fechar} disabled={ocupado} color="inherit">
+          <Button
+            size="large"
+            onClick={fechar}
+            disabled={ocupado}
+            color="inherit"
+          >
             Cancelar
           </Button>
           {linhas && (
             <Button
               variant="contained"
+              size="large"
               onClick={enviar}
-              sx={{ textTransform: 'none' }}
               disabled={ocupado || !vaoEntrar.length}
             >
               {importar.isLoading
@@ -209,7 +216,7 @@ function ModalPlanilhaDeDizimos({
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={2}
-          alignItems={{ sm: 'center' }}
+          alignItems={{ sm: 'flex-end' }}
         >
           <TextField
             select
@@ -231,7 +238,7 @@ function ModalPlanilhaDeDizimos({
             variant="outlined"
             startIcon={<UploadFile />}
             disabled={ocupado}
-            sx={{ textTransform: 'none' }}
+            size="large"
           >
             {previa.isLoading
               ? 'Procurando as pessoas…'
@@ -270,38 +277,46 @@ function ModalPlanilhaDeDizimos({
             </Typography>
             <Box
               sx={{
-                maxHeight: { sm: 420 },
-                overflowY: 'auto',
                 border: 1,
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 3,
               }}
             >
               {linhas.map((l, i) => (
-                <Stack
+                <Box
                   key={`${l.nome}-${i}`}
-                  direction={{ xs: 'column', sm: 'row' }}
-                  spacing={{ xs: 1, sm: 2 }}
-                  alignItems={{ sm: 'center' }}
                   sx={{
-                    px: 2,
-                    py: 1.25,
-                    borderBottom: 1,
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr) auto',
+                      sm: 'minmax(0, 1fr) auto 300px',
+                    },
+                    alignItems: 'center',
+                    gap: { xs: '8px 12px', sm: 2 },
+                    minHeight: 56,
+                    py: 1,
+                    pl: 2,
+                    pr: 1.5,
+                    borderTop: i ? 1 : 0,
                     borderColor: 'divider',
                   }}
                 >
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontSize={14} noWrap title={l.nome}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography
+                      noWrap
+                      title={l.nome}
+                      sx={{ fontSize: 14, fontWeight: 500 }}
+                    >
                       {l.nome}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography sx={{ fontSize: 13 }} color="text.secondary">
                       {formatCurrency(l.total)} no ano
                     </Typography>
                   </Box>
-                  {marca(l, escolhas[i])}
+                  {/* a caixa segura a coluna quando não há marca */}
+                  <Box>{marca(l, escolhas[i], theme.palette.chips)}</Box>
                   <TextField
                     select
-                    size="small"
                     value={escolhas[i]}
                     disabled={ocupado}
                     onChange={(e) =>
@@ -309,7 +324,8 @@ function ModalPlanilhaDeDizimos({
                         atual.map((v, j) => (j === i ? e.target.value : v))
                       )
                     }
-                    sx={{ width: { xs: '100%', sm: 300 } }}
+                    inputProps={{ 'aria-label': `Quem é ${l.nome}` }}
+                    sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
                     SelectProps={{
                       // no campo, só o nome: o CPF e a situação ficam na lista
                       renderValue: (valor) =>
@@ -350,7 +366,7 @@ function ModalPlanilhaDeDizimos({
                     </MenuItem>
                     <MenuItem value={PULAR}>Não importar</MenuItem>
                   </TextField>
-                </Stack>
+                </Box>
               ))}
             </Box>
           </>

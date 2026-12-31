@@ -7,6 +7,7 @@ import {
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { EstadoVazio } from '../../../../components/estadoVazio';
+import { PontoAoVivo } from '../../../../components/pontoAoVivo';
 import { CORES_DO_MODULO } from '../../../../constants/identidadeDosModulos';
 import { CORES } from '../../../../themes/cores';
 import { formatCurrency } from '../../../../utils';
@@ -85,21 +86,9 @@ function EventoDeAgora({ event }: { event: DashboardEvent }) {
             backgroundColor: '#17694F',
             fontSize: 13,
             fontWeight: 600,
-            '&::before': {
-              content: '""',
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              backgroundColor: '#8FF0CB',
-              animation: 'pulsar 2s infinite',
-              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-            },
-            '@keyframes pulsar': {
-              from: { boxShadow: '0 0 0 0 rgba(143, 240, 203, .65)' },
-              '70%, to': { boxShadow: '0 0 0 8px transparent' },
-            },
           }}
         >
+          <PontoAoVivo sx={{ backgroundColor: '#8FF0CB' }} />
           Acontecendo agora
         </Box>
         <Typography

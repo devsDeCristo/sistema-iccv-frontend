@@ -341,7 +341,7 @@ function Form({
           helperText:
             cpfTravado && 'Para alterar o CPF, fale com a organização',
         })}
-        <Box sx={{ gridColumn: LARGURA.terco, minWidth: 0 }}>
+        <Box sx={{ gridColumn: LARGURA.tercoOuInteiro, minWidth: 0 }}>
           {readOnly ? (
             <Leitura rotulo="Data de nascimento">
               {mostra(values.birthday ? formatDate(values.birthday) : '')}
@@ -371,7 +371,7 @@ function Form({
             />
           )}
         </Box>
-        {campo('cellphone', 'Celular', 'terco', telefone)}
+        {campo('cellphone', 'Celular', 'tercoOuInteiro', telefone)}
         {!comResponsavel &&
           campo(
             'emergencyContact',

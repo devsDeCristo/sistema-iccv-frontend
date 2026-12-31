@@ -1,13 +1,12 @@
-import { alpha, Box, Card, Stack, Typography, useTheme } from '@mui/material';
-import { ReceiptLong } from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
+import { ReactNode } from 'react';
+import { Box, Typography, useTheme } from '@mui/material';
+import { GridColDef } from '@mui/x-data-grid';
 
 import CustomChip from '../../../../../components/customChip';
 import {
-  cardTabelaSx,
-  dataGridSx,
-} from '../../../../../components/listPageStyles';
-import { formatCurrency } from '../../../../../utils';
+  TabelaDeLancamentos,
+  ValorDoLancamento,
+} from '../../components/tabelaDeLancamentos';
 import {
   LancamentoDaTesouraria,
   ROTULO_DA_ORIGEM,
@@ -19,6 +18,9 @@ const dataCurta = (dia: string) => dia.split('-').reverse().join('/');
 
 interface Props {
   lancamentos: LancamentoDaTesouraria[];
+  carregando?: boolean;
+  /** as abas de entradas e saídas, em cima da tabela */
+  barra?: ReactNode;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * Só leitura no MVP; o mesmo desenho do livro-caixa (entrada com "+", saída
  * com "−", para a cor não ser o único sinal).
  */
-function TabelaDaTesouraria({ lancamentos }: Props) {
+function TabelaDaTesouraria({ lancamentos, carregando, barra }: Props) {
   const theme = useTheme();
   const verde = theme.palette.chips.success;
   const vermelho = theme.palette.chips.canceled;
@@ -45,11 +47,18 @@ function TabelaDaTesouraria({ lancamentos }: Props) {
       flex: 2,
       minWidth: 240,
       renderCell: ({ row }) => (
-        <Box sx={{ minWidth: 0, py: 1 }}>
-          <Typography fontSize={14} noWrap title={row.descricao}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            noWrap
+            title={row.descricao}
+            sx={{ fontSize: 14, fontWeight: 500, lineHeight: 1.35 }}
+          >
             {row.descricao}
           </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
+          <Typography
+            noWrap
+            sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}
+          >
             {/* de onde veio, de que banco e, no do sistema, a conciliação */}
             {ROTULO_DA_ORIGEM[row.origem]}
             {row.banco ? ` · ${row.banco}` : ''}
@@ -80,60 +89,25 @@ function TabelaDaTesouraria({ lancamentos }: Props) {
       valueGetter: ({ row }) =>
         row.tipo === 'INCOME' ? row.valor : -row.valor,
       renderCell: ({ row }) => (
-        <Typography
-          fontSize={14}
-          fontWeight={600}
-          sx={{ color: row.tipo === 'INCOME' ? verde : vermelho }}
-        >
-          {row.tipo === 'INCOME' ? '+ ' : '− '}
-          {formatCurrency(row.valor)}
-        </Typography>
+        <ValorDoLancamento entrada={row.tipo === 'INCOME'} valor={row.valor} />
       ),
     },
   ];
 
   return (
-    <Card elevation={0} sx={cardTabelaSx}>
-      <DataGrid
-        rows={lancamentos}
-        columns={columns}
-        getRowHeight={() => 'auto'}
-        autoHeight
-        disableRowSelectionOnClick
-        pageSizeOptions={[25, 50, 100]}
-        initialState={{
-          pagination: { paginationModel: { pageSize: 25 } },
-          sorting: { sortModel: [{ field: 'data', sort: 'desc' }] },
-        }}
-        columnHeaderHeight={44}
-        sx={{
-          ...dataGridSx(theme),
-          '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
-            minHeight: 56,
-          },
-          '& .MuiDataGrid-row:hover': {
-            backgroundColor: alpha(theme.palette.primary.main, 0.04),
-          },
-        }}
-        localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-        slots={{
-          noRowsOverlay: () => (
-            <Stack
-              height="100%"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1}
-              py={5}
-            >
-              <ReceiptLong sx={{ fontSize: 34, color: 'text.disabled' }} />
-              <Typography color="text.secondary">
-                Nenhum lançamento no período
-              </Typography>
-            </Stack>
-          ),
-        }}
-      />
-    </Card>
+    <TabelaDeLancamentos
+      linhas={lancamentos}
+      colunas={columns}
+      ordemInicial={[{ field: 'data', sort: 'desc' }]}
+      carregando={carregando}
+      barra={barra}
+      noCartao={{
+        descricao: { order: 1, flex: '1 1 calc(100% - 150px)' },
+        valor: { order: 2, ml: 'auto', pr: 1 },
+        data: { order: 3, fontSize: 13, color: 'text.secondary' },
+        categoria: { order: 4 },
+      }}
+    />
   );
 }
 

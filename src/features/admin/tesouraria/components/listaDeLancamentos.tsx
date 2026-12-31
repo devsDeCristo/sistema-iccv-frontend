@@ -1,29 +1,23 @@
+import { ReactNode } from 'react';
 import {
   Box,
-  Card,
   IconButton,
   Stack,
   Tooltip,
   Typography,
-  alpha,
   useTheme,
 } from '@mui/material';
 import {
-  AccountBalance,
+  AccountBalanceOutlined,
   DeleteOutline,
   EditOutlined,
-  ReceiptLong,
 } from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
+import { GridColDef } from '@mui/x-data-grid';
 
 import CustomChip from '../../../../components/customChip';
-import {
-  cardTabelaSx,
-  dataGridSx,
-} from '../../../../components/listPageStyles';
-import { formatCurrency } from '../../../../utils';
 import { ROTULO_DA_CATEGORIA, ROTULO_DA_FORMA } from '../constants';
 import { Lancamento } from '../types';
+import { TabelaDeLancamentos, ValorDoLancamento } from './tabelaDeLancamentos';
 
 /** "2026-10-03" → "03/10/2026", sem passar por fuso */
 const dataCurta = (dia: string) => dia.split('-').reverse().join('/');
@@ -36,9 +30,14 @@ const situacao = (l: Lancamento) =>
       ? 'Não consta no banco'
       : 'Pendente';
 
+/** No cartão, os dados de apoio */
+const apagado = { fontSize: 13, color: 'text.secondary' };
+
 interface Props {
   lancamentos: Lancamento[];
   carregando: boolean;
+  /** a busca e os filtros, em cima da tabela */
+  barra: ReactNode;
   onEditar: (lancamento: Lancamento) => void;
   onApagar: (lancamento: Lancamento) => void;
 }
@@ -51,6 +50,7 @@ interface Props {
 function ListaDeLancamentos({
   lancamentos,
   carregando,
+  barra,
   onEditar,
   onApagar,
 }: Props) {
@@ -62,27 +62,37 @@ function ListaDeLancamentos({
     {
       field: 'date',
       headerName: 'Data',
-      width: 110,
+      width: 104,
       valueFormatter: ({ value }) => dataCurta(value as string),
     },
     {
       field: 'description',
       headerName: 'Descrição',
-      flex: 2,
-      minWidth: 220,
+      flex: 1.7,
+      minWidth: 160,
       renderCell: ({ row }) => (
-        <Box sx={{ minWidth: 0, py: 1 }}>
-          <Typography fontSize={14} noWrap title={row.description}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            noWrap
+            title={row.description}
+            sx={{ fontSize: 14, fontWeight: 500, lineHeight: 1.35 }}
+          >
             {row.description}
           </Typography>
           {(row.bankAccount || row.payerName) && (
-            <Stack direction="row" spacing={0.5} alignItems="center">
+            <Stack
+              direction="row"
+              alignItems="center"
+              gap={0.5}
+              sx={{ fontSize: 12, color: 'text.secondary' }}
+            >
               {row.source === 'PLUGGY' && (
-                <AccountBalance
-                  sx={{ fontSize: 12, color: 'text.secondary' }}
-                />
+                <AccountBalanceOutlined sx={{ fontSize: 14 }} />
               )}
-              <Typography variant="caption" color="text.secondary" noWrap>
+              <Typography
+                noWrap
+                sx={{ fontSize: 'inherit', lineHeight: 1.4, color: 'inherit' }}
+              >
                 {[row.bankAccount, row.payerName].filter(Boolean).join(' · ')}
               </Typography>
             </Stack>
@@ -93,7 +103,7 @@ function ListaDeLancamentos({
     {
       field: 'category',
       headerName: 'Categoria',
-      width: 190,
+      width: 160,
       valueGetter: ({ row }) => ROTULO_DA_CATEGORIA[row.category],
       renderCell: ({ row }) => (
         <CustomChip
@@ -107,21 +117,14 @@ function ListaDeLancamentos({
       field: 'user',
       headerName: 'Dizimista',
       flex: 1,
-      minWidth: 150,
+      minWidth: 110,
       valueGetter: ({ row }) => row.user?.fullName ?? '',
-      renderCell: ({ value }) => (
-        <Typography
-          fontSize={14}
-          color={value ? 'text.primary' : 'text.disabled'}
-        >
-          {value || '—'}
-        </Typography>
-      ),
+      valueFormatter: ({ value }) => value || '—',
     },
     {
       field: 'method',
       headerName: 'Forma',
-      width: 120,
+      width: 112,
       valueGetter: ({ row }) => (row.method ? ROTULO_DA_FORMA[row.method] : ''),
     },
     {
@@ -129,7 +132,7 @@ function ListaDeLancamentos({
       headerName: 'Conciliação',
       description:
         'Conciliado: o lançamento manual e a transação do banco foram ligados na tela de Conciliação. Não consta no banco: dinheiro que não passou pelo banco.',
-      width: 170,
+      width: 160,
       valueGetter: ({ row }) => situacao(row),
       renderCell: ({ row }) => (
         <CustomChip
@@ -148,27 +151,20 @@ function ListaDeLancamentos({
     {
       field: 'amount',
       headerName: 'Valor',
-      width: 140,
+      width: 128,
       align: 'right',
       headerAlign: 'right',
-      // exportação com o sinal: saída sai negativa na planilha
+      // com o sinal, a saída ordena abaixo da entrada
       valueGetter: ({ row }) =>
         row.type === 'INCOME' ? row.amount : -row.amount,
       renderCell: ({ row }) => (
-        <Typography
-          fontSize={14}
-          fontWeight={600}
-          sx={{ color: row.type === 'INCOME' ? verde : vermelho }}
-        >
-          {row.type === 'INCOME' ? '+ ' : '− '}
-          {formatCurrency(row.amount)}
-        </Typography>
+        <ValorDoLancamento entrada={row.type === 'INCOME'} valor={row.amount} />
       ),
     },
     {
       field: 'acoes',
       headerName: '',
-      width: 96,
+      width: 88,
       sortable: false,
       filterable: false,
       disableExport: true,
@@ -176,7 +172,11 @@ function ListaDeLancamentos({
       renderCell: ({ row }) => (
         <Stack direction="row">
           <Tooltip title="Editar">
-            <IconButton size="small" onClick={() => onEditar(row)}>
+            <IconButton
+              size="small"
+              aria-label={`Editar ${row.description}`}
+              onClick={() => onEditar(row)}
+            >
               <EditOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -191,6 +191,7 @@ function ListaDeLancamentos({
             <span>
               <IconButton
                 size="small"
+                aria-label={`Apagar ${row.description}`}
                 disabled={row.source === 'PLUGGY'}
                 onClick={() => onApagar(row)}
                 sx={{ '&:hover': { color: vermelho } }}
@@ -205,45 +206,22 @@ function ListaDeLancamentos({
   ];
 
   return (
-    <Card elevation={0} sx={cardTabelaSx}>
-      <DataGrid
-        rows={lancamentos}
-        columns={columns}
-        loading={carregando}
-        getRowHeight={() => 'auto'}
-        autoHeight
-        disableRowSelectionOnClick
-        pageSizeOptions={[25, 50, 100]}
-        initialState={{ pagination: { paginationModel: { pageSize: 25 } } }}
-        columnHeaderHeight={44}
-        sx={{
-          ...dataGridSx(theme),
-          '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
-            minHeight: 56,
-          },
-          '& .MuiDataGrid-row:hover': {
-            backgroundColor: alpha(theme.palette.primary.main, 0.04),
-          },
-        }}
-        localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-        slots={{
-          noRowsOverlay: () => (
-            <Stack
-              height="100%"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1}
-              py={5}
-            >
-              <ReceiptLong sx={{ fontSize: 34, color: 'text.disabled' }} />
-              <Typography color="text.secondary">
-                Nenhum lançamento no período
-              </Typography>
-            </Stack>
-          ),
-        }}
-      />
-    </Card>
+    <TabelaDeLancamentos
+      linhas={lancamentos}
+      colunas={columns}
+      carregando={carregando}
+      barra={barra}
+      noCartao={{
+        description: { order: 1, flex: '1 1 calc(100% - 150px)' },
+        amount: { order: 2, ml: 'auto', pr: 1 },
+        date: { order: 3, ...apagado },
+        method: { order: 4, ...apagado },
+        user: { order: 5, flex: { sm: 1 }, ...apagado },
+        category: { order: 6 },
+        conciliado: { order: 7 },
+        acoes: { order: 8, ml: 'auto' },
+      }}
+    />
   );
 }
 

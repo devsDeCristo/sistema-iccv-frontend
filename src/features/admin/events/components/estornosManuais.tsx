@@ -1,15 +1,6 @@
-import {
-  Box,
-  Button,
-  Paper,
-  Stack,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import { Undo } from '@mui/icons-material';
-import Swal from 'sweetalert2';
-
+import { useState } from 'react';
+import { Alert, Box, Button, Stack } from '@mui/material';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
 import { formatCPF, formatCurrency } from '../../../../utils';
 import {
   EstornoManual,
@@ -22,7 +13,7 @@ const oQueFoiPago = (estorno: EstornoManual) =>
     estorno.intentRole &&
       [estorno.intentRole.group?.name, estorno.intentRole.description]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
     ...estorno.productItems.map(
       (item) =>
         `${item.quantity}× ${item.variant.product.name} (${item.variant.name})`
@@ -37,80 +28,74 @@ const oQueFoiPago = (estorno: EstornoManual) =>
  * devolver; cada linha tem a própria ação.
  */
 function EstornosManuais({ eventId }: { eventId: string }) {
-  const theme = useTheme();
   const { data: estornos } = useGetManualRefunds(eventId);
   const { mutate: marcar, isLoading } = useMarcarEstornado();
+  const [conferindo, setConferindo] = useState<EstornoManual | null>(null);
 
   if (!estornos?.length) return null;
 
-  const confirmar = (estorno: EstornoManual) =>
-    Swal.fire({
-      title: 'Já devolveu o valor?',
-      text: `Marque como estornado só depois de devolver ${formatCurrency(
-        estorno.amount
-      )} a ${estorno.user?.fullName ?? 'esta pessoa'}.`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Marcar como estornado',
-      cancelButtonText: 'Voltar',
-    }).then(({ isConfirmed }) => isConfirmed && marcar(estorno.id));
-
   return (
-    <Paper
-      sx={{
-        p: 2,
-        border: `1px solid ${alpha(theme.palette.chips.alert, 0.4)}`,
-        backgroundColor: alpha(theme.palette.chips.alert, 0.06),
-      }}
+    <Alert
+      severity="warning"
+      sx={{ borderRadius: 3, '& .MuiAlert-message': { flex: 1 } }}
     >
-      <Typography fontWeight={700}>Estornos a fazer</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        Estas pessoas pagaram, mas a vaga ou o estoque acabou antes da
-        confirmação, e o gateway não devolveu o valor sozinho. Elas já receberam
-        um e-mail dizendo que a organização vai devolver.
-      </Typography>
-
-      <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
-        {estornos.map((estorno) => (
-          <Stack
-            key={estorno.id}
-            direction={{ xs: 'column', sm: 'row' }}
-            alignItems={{ sm: 'center' }}
-            gap={1}
-            sx={{ py: 1 }}
-          >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography fontWeight={600}>
-                {estorno.user?.fullName ?? '—'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {[
-                  estorno.user?.cpf && formatCPF(estorno.user.cpf),
-                  estorno.user?.email,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {oQueFoiPago(estorno)}
-              </Typography>
+      A vaga ou o estoque acabou antes de o pagamento ser confirmado, e o
+      gateway não devolveu sozinho. Estas pessoas já receberam um e-mail dizendo
+      que a organização vai devolver.
+      {estornos.map((estorno) => (
+        <Stack
+          key={estorno.id}
+          direction={{ xs: 'column', sm: 'row' }}
+          alignItems={{ sm: 'center' }}
+          gap={1}
+          sx={{ mt: 1 }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box component="b" sx={{ fontWeight: 600, color: 'warning.main' }}>
+              Estorno a fazer: {estorno.user?.fullName ?? 'pessoa sem cadastro'}
+              , {formatCurrency(estorno.amount)}
             </Box>
-            <Typography fontWeight={700}>
-              {formatCurrency(estorno.amount)}
-            </Typography>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<Undo />}
-              disabled={isLoading}
-              onClick={() => confirmar(estorno)}
-            >
-              Marcar como estornado
-            </Button>
-          </Stack>
-        ))}
-      </Stack>
-    </Paper>
+            <Box sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {[
+                oQueFoiPago(estorno),
+                estorno.user?.cpf && `CPF ${formatCPF(estorno.user.cpf)}`,
+                estorno.user?.email,
+              ]
+                .filter(Boolean)
+                .join('; ')}
+            </Box>
+          </Box>
+          <Button
+            variant="outlined"
+            disabled={isLoading}
+            onClick={() => setConferindo(estorno)}
+            sx={{ flexShrink: 0, minHeight: { xs: 44, lg: 36 } }}
+          >
+            Já estornei
+          </Button>
+        </Stack>
+      ))}
+      <ConfirmModal
+        open={!!conferindo}
+        onClose={() => setConferindo(null)}
+        title="Já devolveu o valor?"
+        message={
+          conferindo && (
+            <>
+              Marque como estornado só depois de devolver{' '}
+              <strong>{formatCurrency(conferindo.amount)}</strong> a{' '}
+              {conferindo.user?.fullName ?? 'esta pessoa'}.
+            </>
+          )
+        }
+        confirmLabel="Marcar como estornado"
+        cancelLabel="Voltar"
+        onConfirm={() => {
+          if (conferindo) marcar(conferindo.id);
+          setConferindo(null);
+        }}
+      />
+    </Alert>
   );
 }
 

@@ -6,6 +6,7 @@ import {
   RoomOutlined,
 } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
+import { PontoAoVivo } from '../../../components/pontoAoVivo';
 import { COR_DA_MARCA, ROXO_VIVO } from '../../../themes/cores';
 import { emAndamento } from '../../admin/events/utils/eventStatus';
 import { Event } from '../../admin/events/types';
@@ -51,23 +52,9 @@ function Selo({
         fontSize: 13,
         fontWeight: 600,
         whiteSpace: 'nowrap',
-        ...(aoVivo && {
-          '&::before': {
-            content: '""',
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: '#8FF0CB',
-            animation: 'pulsar 2s infinite',
-            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-          },
-          '@keyframes pulsar': {
-            from: { boxShadow: '0 0 0 0 rgba(143, 240, 203, .65)' },
-            '70%, to': { boxShadow: '0 0 0 8px transparent' },
-          },
-        }),
       }}
     >
+      {aoVivo && <PontoAoVivo sx={{ backgroundColor: '#8FF0CB' }} />}
       {children}
     </Box>
   );

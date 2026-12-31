@@ -1,12 +1,20 @@
 import { Navigate, Route } from 'react-router-dom';
 import { TemaDoModulo } from '../../../components/temaDoModulo';
-import { Events } from '..';
-import { EventsDetails } from '../details';
-import { Subscribe } from '../subscribe';
-import { EventProducts } from '../products';
-import { EventPixPayment } from '../pix';
-import { EventQuadrante } from '../quadrante';
-import { HistoricoDeEventos } from '../historico';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const Events = sobDemanda(() => import('..'), 'Events');
+const EventsDetails = sobDemanda(() => import('../details'), 'EventsDetails');
+const Subscribe = sobDemanda(() => import('../subscribe'), 'Subscribe');
+const EventProducts = sobDemanda(() => import('../products'), 'EventProducts');
+const EventPixPayment = sobDemanda(() => import('../pix'), 'EventPixPayment');
+const EventQuadrante = sobDemanda(
+  () => import('../quadrante'),
+  'EventQuadrante'
+);
+const HistoricoDeEventos = sobDemanda(
+  () => import('../historico'),
+  'HistoricoDeEventos'
+);
 
 function RoutesEvents() {
   return (

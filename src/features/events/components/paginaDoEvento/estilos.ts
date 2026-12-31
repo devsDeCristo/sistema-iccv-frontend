@@ -25,6 +25,27 @@ export const anima = (animacao: string) => ({
 });
 
 /**
+ * A faixa rasgada que corre para o lado. Ela desliza inteira, com uma volta de
+ * sobra à esquerda: mover a máscara redesenhava a página a cada quadro.
+ */
+export const rasgoQueCorre = (
+  altura: number,
+  topo: number,
+  cor = 'var(--primaria)'
+) => ({
+  overflow: 'hidden',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: '0 0 0 -600px',
+    backgroundColor: cor,
+    ...rasgado(600, altura, topo),
+    ...anima('correrORasgo 30s linear infinite'),
+  },
+  '@keyframes correrORasgo': { to: { transform: 'translateX(600px)' } },
+});
+
+/**
  * Uma animação que acompanha a rolagem, sem JavaScript: o navegador liga o
  * andamento dela à posição do elemento na tela.
  */

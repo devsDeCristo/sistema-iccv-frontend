@@ -2,33 +2,18 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
-  Chip,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  FormLabel,
-  Grid,
-  InputLabel,
-  ListItemText,
-  MenuItem,
-  OutlinedInput,
-  Radio,
-  RadioGroup,
-  Select,
   Stack,
-  Switch,
   TextField,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { pdf } from '@react-pdf/renderer';
+import { CheckBoxOutlineBlank } from '@mui/icons-material';
 import FileSaver from 'file-saver';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
-import PdfEnvelope from '../../../../../components/pdfEnvelope';
-import PdfEnvelopePhoto from '../../../../../components/pdfEnvelopePhoto';
+import { CartaoDeEscolha } from '../../../../../components/cartaoDeEscolha';
+import { FiltroEmBotoes } from '../../../../../components/filtroEmBotoes';
 import { ResponsiveModal } from '../../../../../components/responsiveModal';
 import { SelectField } from '../../../../../components/selectField';
 import { useFiltroSalvo } from '../../../../../hooks/useFiltroSalvo';
@@ -37,6 +22,10 @@ import { User } from '../../../../../types/user';
 import { EventDetails, Team } from '../../types';
 import { EnvelopeKind, PdfDocType, PdfGroupBy, PdfScope } from './types';
 import { postGenerateBadges } from '../../api/postGenerateBadges';
+import { LinhaComChave } from '../cadastro/pecas';
+import { ChipsDeMarcar } from '../painel/chipsDeMarcar';
+import { ladoALado } from '../painel/estilos';
+import { Parte } from '../painel/pecasDoPainel';
 import { ProgressoDoPdf } from './progressoDoPdf';
 import {
   buildSections,
@@ -109,8 +98,10 @@ const SAVED_SCOPES: PdfScope[] = [
 const keepKnown = (saved: unknown, known: string[]) =>
   Array.isArray(saved) ? saved.filter((name) => known.includes(name)) : [];
 
-/** No celular o menu não pode passar da tela */
-const MENU_PROPS = { PaperProps: { sx: { maxHeight: 320 } } };
+const emOpcoes = (nomes: string[]) =>
+  nomes.map((nome) => ({ valor: nome, rotulo: nome }));
+const pessoas = (gente: User[]) =>
+  `${gente.length} ${gente.length === 1 ? 'pessoa' : 'pessoas'}`;
 
 function ModalGeneratePdf({
   open,
@@ -302,6 +293,10 @@ function ModalGeneratePdf({
           // logo e capa só são baixadas aqui — ver `loadEventImages`
           const eventoComImagens = (await loadEventImages?.()) ?? event;
 
+          const [{ pdf }, { default: PdfEnvelope }] = await Promise.all([
+            import('@react-pdf/renderer'),
+            import('../../../../../components/pdfEnvelope'),
+          ]);
           blob = await pdf(
             <PdfEnvelope
               data={[]}
@@ -314,6 +309,10 @@ function ModalGeneratePdf({
           fileName = 'envelopes-cartas.pdf';
         } else {
           const eventoComImagens = (await loadEventImages?.()) ?? event;
+          const [{ pdf }, { default: PdfEnvelopePhoto }] = await Promise.all([
+            import('@react-pdf/renderer'),
+            import('../../../../../components/pdfEnvelopePhoto'),
+          ]);
           blob = await pdf(
             <PdfEnvelopePhoto
               event={eventoComImagens}
@@ -339,296 +338,216 @@ function ModalGeneratePdf({
     }, 50);
   }
 
+  const quemEntra: { valor: PdfScope; titulo: string; apoio: string }[] = [
+    {
+      valor: 'selected',
+      titulo: 'Só os selecionados',
+      apoio: pessoas(selectedUsers),
+    },
+    {
+      valor: 'filtered',
+      titulo: 'Os que estão na tela',
+      apoio: pessoas(filteredUsers),
+    },
+    {
+      valor: 'all',
+      titulo: 'O evento inteiro',
+      apoio: `${pessoas(allUsers)}, sem os filtros`,
+    },
+    { valor: 'teams', titulo: 'Por equipe', apoio: 'Escolha as equipes' },
+    { valor: 'groups', titulo: 'Por grupo', apoio: 'Escolha os grupos' },
+    {
+      valor: 'blank',
+      titulo: 'Sem nome',
+      apoio: `${isBadge ? 'Crachás' : 'Envelopes'} em branco`,
+    },
+  ];
+
   return (
     <ResponsiveModal
       open={open}
       onClose={closeAndSave}
       disableClose={isGenerating}
-      title={isBadge ? 'PDF Crachás' : 'PDF Envelopes'}
+      title={isBadge ? 'PDF dos crachás' : 'PDF dos envelopes'}
       actions={
         <>
-          <Button
-            onClick={closeAndSave}
-            disabled={isGenerating}
-            fullWidth={isMobile}
+          <Typography
+            sx={{
+              display: { xs: 'none', sm: 'block' },
+              flex: 1,
+              alignSelf: 'center',
+              fontSize: 14,
+              color: 'text.secondary',
+            }}
           >
+            {quantidade} {quantidade === 1 ? itemLabel.slice(0, -1) : itemLabel}
+          </Typography>
+          <Button size="large" onClick={closeAndSave} disabled={isGenerating}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={onGenerate}
             disabled={isGenerating}
-            fullWidth={isMobile}
           >
-            {isGenerating ? 'Gerando...' : 'Gerar PDF'}
+            {isGenerating ? 'Gerando…' : 'Gerar PDF'}
           </Button>
         </>
       }
     >
       <ProgressoDoPdf ativo={isGenerating} titulo={tituloDoProgresso}>
-        <Stack gap={3}>
+        <Stack gap={2}>
           {type && savedConfigs[type] && (
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              gap={1}
+            <Alert
+              severity="info"
+              action={
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => applyConfig({})}
+                  disabled={isGenerating}
+                >
+                  Restaurar padrão
+                </Button>
+              }
             >
-              <Typography variant="caption" color="text.secondary">
-                Usando a última configuração usada em {itemLabel}.
-              </Typography>
-              <Button
-                size="small"
-                onClick={() => applyConfig({})}
-                disabled={isGenerating}
-              >
-                Restaurar padrão
-              </Button>
-            </Stack>
+              Como na última vez que você gerou {itemLabel}.
+            </Alert>
           )}
 
           {!isBadge && (
-            <>
-              <FormControl>
-                <FormLabel>Tipo</FormLabel>
-                <RadioGroup
-                  row
-                  value={envelopeKind}
-                  onChange={(e) =>
-                    setEnvelopeKind(e.target.value as EnvelopeKind)
-                  }
-                >
-                  <FormControlLabel
-                    value="letter"
-                    control={<Radio size="small" />}
-                    label="Cartas (com nome)"
-                  />
-                  <FormControlLabel
-                    value="photo"
-                    control={<Radio size="small" />}
-                    label="Fotos (sem nome)"
-                  />
-                </RadioGroup>
-              </FormControl>
-              <Divider />
-            </>
+            <Parte titulo="Tipo">
+              <FiltroEmBotoes
+                rotulo="Tipo"
+                valor={envelopeKind}
+                onChange={setEnvelopeKind}
+                opcoes={[
+                  { valor: 'letter', rotulo: 'Cartas (com nome)' },
+                  { valor: 'photo', rotulo: 'Fotos (sem nome)' },
+                ]}
+              />
+            </Parte>
           )}
 
-          <FormControl>
-            <FormLabel>Registros a imprimir</FormLabel>
-            <RadioGroup
-              value={scope}
-              onChange={(e) => setScope(e.target.value as PdfScope)}
-            >
-              <FormControlLabel
-                value="selected"
-                disabled={selectedUsers.length === 0}
-                control={<Radio size="small" />}
-                label={`Somente selecionados (${selectedUsers.length})`}
-              />
-              <FormControlLabel
-                value="filtered"
-                control={<Radio size="small" />}
-                label={`Apenas os mostrados na tela/filtrados (${filteredUsers.length})`}
-              />
-              <FormControlLabel
-                value="all"
-                control={<Radio size="small" />}
-                label={`Todos os usuários do evento (${allUsers.length}) — ignora os filtros`}
-              />
-
-              <FormControlLabel
-                value="teams"
-                control={<Radio size="small" />}
-                label="Selecionar equipe(s)"
-              />
-              {scope === 'teams' && (
-                <Box sx={{ pl: { xs: 0, sm: 4 }, pb: 1 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="pdf-teams-label">Equipes</InputLabel>
-                    <Select
-                      labelId="pdf-teams-label"
-                      multiple
-                      value={scopeTeams}
-                      onChange={(e) =>
-                        setScopeTeams(e.target.value as string[])
-                      }
-                      input={<OutlinedInput label="Equipes" />}
-                      MenuProps={MENU_PROPS}
-                      renderValue={(selected) => (
-                        <Box
-                          sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}
-                        >
-                          {selected.map((name) => (
-                            <Chip key={name} label={name} size="small" />
-                          ))}
-                        </Box>
-                      )}
-                    >
-                      {teamNames.length === 0 && (
-                        <MenuItem disabled value="">
-                          Nenhuma equipe cadastrada
-                        </MenuItem>
-                      )}
-                      {teamNames.map((name) => (
-                        <MenuItem key={name} value={name}>
-                          <Checkbox
-                            size="small"
-                            checked={scopeTeams.includes(name)}
-                          />
-                          <ListItemText primary={name} />
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Box>
-              )}
-
-              <FormControlLabel
-                value="groups"
-                control={<Radio size="small" />}
-                label="Selecionar grupo(s) de inscrição"
-              />
-              {scope === 'groups' && (
-                <Box sx={{ pl: { xs: 0, sm: 4 }, pb: 1 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="pdf-groups-label">
-                      Grupos de inscrição
-                    </InputLabel>
-                    <Select
-                      labelId="pdf-groups-label"
-                      multiple
-                      value={scopeGroups}
-                      onChange={(e) =>
-                        setScopeGroups(e.target.value as string[])
-                      }
-                      input={<OutlinedInput label="Grupos de inscrição" />}
-                      MenuProps={MENU_PROPS}
-                      renderValue={(selected) => (
-                        <Box
-                          sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}
-                        >
-                          {selected.map((name) => (
-                            <Chip key={name} label={name} size="small" />
-                          ))}
-                        </Box>
-                      )}
-                    >
-                      {groupNames.length === 0 && (
-                        <MenuItem disabled value="">
-                          Nenhum grupo cadastrado
-                        </MenuItem>
-                      )}
-                      {groupNames.map((name) => (
-                        <MenuItem key={name} value={name}>
-                          <Checkbox
-                            size="small"
-                            checked={scopeGroups.includes(name)}
-                          />
-                          <ListItemText primary={name} />
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Box>
-              )}
-
-              <FormControlLabel
-                value="blank"
-                control={<Radio size="small" />}
-                label={`${isBadge ? 'Crachás' : 'Envelopes'} sem nome`}
-              />
-              {isBlankScope && (
-                <Box sx={{ pl: { xs: 0, sm: 4 }, pb: 1 }}>
-                  <TextField
-                    size="small"
-                    type="number"
-                    label="Quantidade"
-                    value={blankCount}
-                    onChange={(e) =>
-                      setBlankCount(Math.max(0, Number(e.target.value)))
-                    }
-                    inputProps={{ min: 1, inputMode: 'numeric' }}
-                    sx={{ width: { xs: '100%', sm: 160 } }}
-                  />
-                </Box>
-              )}
-            </RadioGroup>
-
-            {!isBlankScope && (
-              <Typography variant="caption" color="text.secondary" mt={1}>
-                {`${resolvedUsers.length} registro(s) selecionado(s)`}
-              </Typography>
-            )}
-          </FormControl>
-
-          <Divider />
-
-          <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} md={4}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={alphabetical}
-                    disabled={isBlankScope}
-                    onChange={(e) => setAlphabetical(e.target.checked)}
-                  />
-                }
-                label="Ordem alfabética"
-              />
-            </Grid>
-            {isBadge && (
-              <Grid item xs={12} md={4}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={withQrCode}
-                      onChange={(e) => setWithQrCode(e.target.checked)}
-                    />
+          <Parte titulo="Quem entra">
+            <Box role="radiogroup" aria-label="Quem entra" sx={ladoALado}>
+              {quemEntra.map(({ valor, titulo, apoio }) => (
+                <CartaoDeEscolha
+                  key={valor}
+                  marcado={scope === valor}
+                  onEscolher={() => setScope(valor)}
+                  titulo={titulo}
+                  apoio={apoio}
+                  impedido={
+                    valor === 'selected' &&
+                    !selectedUsers.length && <CheckBoxOutlineBlank />
                   }
-                  label="QR code"
                 />
-              </Grid>
-            )}
-            {isBadge && (
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Agrupar por"
-                  native={isMobile}
-                  value={groupBy}
-                  disabled={isBlankScope}
-                  onChange={(value) => setGroupBy(value as PdfGroupBy)}
-                  options={GROUP_BY_OPTIONS}
+              ))}
+            </Box>
+          </Parte>
+
+          {scope === 'teams' && (
+            <Parte titulo="Equipes">
+              {teamNames.length ? (
+                <ChipsDeMarcar
+                  rotulo="Equipes"
+                  opcoes={emOpcoes(teamNames)}
+                  marcados={scopeTeams}
+                  onChange={setScopeTeams}
                 />
-              </Grid>
-            )}
-            {usesNames && (
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Formatação dos nomes"
-                  native={isMobile}
-                  value={nameCase}
-                  disabled={isBlankScope}
-                  onChange={(value) => setNameCase(value as PdfNameCase)}
-                  options={NAME_CASE_OPTIONS}
+              ) : (
+                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                  Nenhuma equipe cadastrada.
+                </Typography>
+              )}
+            </Parte>
+          )}
+          {scope === 'groups' && (
+            <Parte titulo="Grupos de inscrição">
+              {groupNames.length ? (
+                <ChipsDeMarcar
+                  rotulo="Grupos de inscrição"
+                  opcoes={emOpcoes(groupNames)}
+                  marcados={scopeGroups}
+                  onChange={setScopeGroups}
                 />
-              </Grid>
-            )}
-          </Grid>
+              ) : (
+                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                  Nenhum grupo cadastrado.
+                </Typography>
+              )}
+            </Parte>
+          )}
+          {isBlankScope && (
+            <TextField
+              type="number"
+              label="Quantidade"
+              value={blankCount}
+              onChange={(e) =>
+                setBlankCount(Math.max(0, Number(e.target.value)))
+              }
+              inputProps={{ min: 1, inputMode: 'numeric' }}
+              sx={{ width: { xs: 1, sm: 160 } }}
+            />
+          )}
+
+          <Parte titulo="Como sai no papel">
+            <Stack gap={1.5}>
+              {!isBlankScope && (
+                <LinhaComChave
+                  titulo="Ordem alfabética"
+                  apoio="Pelo nome da pessoa"
+                  ligado={alphabetical}
+                  onMudar={setAlphabetical}
+                />
+              )}
+              {isBadge && (
+                <LinhaComChave
+                  titulo="QR code"
+                  apoio="O leitor do check-in acha a pessoa por ele"
+                  ligado={withQrCode}
+                  onMudar={setWithQrCode}
+                />
+              )}
+              {!isBlankScope && usesNames && (
+                <Box sx={{ ...ladoALado, gap: 1.5, pt: 1 }}>
+                  {isBadge && (
+                    <SelectField
+                      label="Agrupar por"
+                      native={isMobile}
+                      value={groupBy}
+                      onChange={(value) => setGroupBy(value as PdfGroupBy)}
+                      options={GROUP_BY_OPTIONS}
+                    />
+                  )}
+                  <SelectField
+                    label="Formatação dos nomes"
+                    native={isMobile}
+                    value={nameCase}
+                    onChange={(value) => setNameCase(value as PdfNameCase)}
+                    options={NAME_CASE_OPTIONS}
+                  />
+                </Box>
+              )}
+            </Stack>
+          </Parte>
 
           {isBadge && !withQrCode && (
             <Alert severity="warning">
               Sem QR code o crachá sai só com o nome, e a entrada não pode ser
-              registrada pelo leitor — a conferência tem que ser na lista.
+              registrada pelo leitor: a conferência tem que ser na lista.
             </Alert>
           )}
 
           {isBadge && groupBy !== 'none' && !isBlankScope && (
             <Alert severity="info">
-              O nome da {groupBy === 'team' ? 'equipe' : 'grupo de inscrição'}{' '}
-              sai em letra minúscula no cabeçalho de todas as folhas, fora da
-              área do crachá. Cada {groupBy === 'team' ? 'equipe' : 'grupo'}{' '}
-              começa em uma folha nova.
+              O nome{' '}
+              {groupBy === 'team' ? 'da equipe' : 'do grupo de inscrição'} sai
+              em letra minúscula no cabeçalho de todas as folhas, fora da área
+              do crachá. Cada {groupBy === 'team' ? 'equipe' : 'grupo'} começa
+              em uma folha nova.
             </Alert>
           )}
         </Stack>

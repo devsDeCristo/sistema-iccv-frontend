@@ -1,6 +1,12 @@
 import { alpha, Theme } from '@mui/material';
 
 /**
+ * A linha do tamanho do que tem dentro. Função única: uma nova a cada redesenho
+ * fazia a tabela medir todas as linhas de novo.
+ */
+export const alturaAutomatica = () => 'auto' as const;
+
+/**
  * Visual das tabelas do sistema, num lugar só: o cabeçalho não se separa por cor
  * de fundo, e sim pela letra menor e pela linha. O contorno da superfície é do
  * `MuiPaper` do tema.
@@ -94,6 +100,55 @@ export const dataGridSx = (theme: Theme) => ({
       outline: 'none',
     },
 });
+
+/** As linhas viram uma grade de cards; as medidas em linha do DataGrid saem */
+export const emCardsSx = {
+  '& .MuiDataGrid-columnHeaders': {
+    border: 0,
+    '& .MuiDataGrid-columnHeadersInner': { transform: 'none !important' },
+    '& .MuiDataGrid-columnHeader:not([data-field="__check__"])': {
+      display: 'none',
+    },
+    '& .MuiDataGrid-columnHeader[data-field="__check__"]': {
+      overflow: 'visible',
+      justifyContent: 'flex-start',
+      pl: { xs: 1, sm: 1.5 },
+      '& .MuiDataGrid-columnHeaderDraggableContainer': { width: 'auto' },
+      '&::after': {
+        content: '"Marcar todos"',
+        fontSize: 13,
+        whiteSpace: 'nowrap',
+        color: 'text.secondary',
+      },
+    },
+  },
+  '& .MuiDataGrid-virtualScroller': {
+    height: 'auto !important',
+    overflow: 'visible !important',
+  },
+  '& .MuiDataGrid-virtualScrollerContent': {
+    width: '100% !important',
+    height: 'auto !important',
+    minHeight: '0 !important',
+  },
+  '& .MuiDataGrid-virtualScrollerRenderZone': {
+    '--folga': '8px',
+    position: 'static',
+    transform: 'none !important',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(248px, 100%), 1fr))',
+    gap: 1.5,
+    width: '100%',
+    px: { xs: 1.5, sm: 2 },
+    pt: 0.5,
+    pb: 2,
+  },
+  '&.MuiDataGrid-root--densityCompact .MuiDataGrid-virtualScrollerRenderZone': {
+    '--folga': '4px',
+  },
+  '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-virtualScrollerRenderZone':
+    { '--folga': '12px' },
+};
 
 /**
  * Casca do Card que envolve a tabela. O raio de 12px é o das superfícies de

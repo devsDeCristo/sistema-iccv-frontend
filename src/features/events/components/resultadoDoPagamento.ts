@@ -1,5 +1,3 @@
-import Swal from 'sweetalert2';
-
 import { SituacaoDoPagamento } from '../api/acompanharPagamento';
 
 /**
@@ -64,10 +62,11 @@ export const pagamentoEmAndamento = (
  * O resultado do pagamento, o mesmo na tela da inscrição e na página do
  * evento (para onde o gateway devolve quem pagou).
  */
-export const avisarResultadoDoPagamento = ({
+export const avisarResultadoDoPagamento = async ({
   state,
   refunded,
 }: SituacaoDoPagamento) => {
+  const { default: Swal } = await import('sweetalert2');
   if (state === 'CONFIRMED') {
     return Swal.fire({
       title: 'Inscrição confirmada!',

@@ -87,15 +87,22 @@ export function calculateAge(birthday: Date, atDate: Date): number {
   return age;
 }
 
+// criar o formatador é o que custa, e as tabelas usam estes em cada célula
+const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const REAIS = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
 export function formatDateTime(date?: Date | string | null) {
-  if (!date) return '';
-  return new Date(date).toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  if (!date || Number.isNaN(+new Date(date))) return '';
+  return DATA_E_HORA.format(new Date(date));
 }
 
 const relativo = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
@@ -179,7 +186,10 @@ export function formatNameCase(
 
   const capitalizado = name
     .toLowerCase()
-    .replace(/(^|\s|')([a-zà-ú])/g, (_, prefix, letter) => prefix + letter.toUpperCase());
+    .replace(
+      /(^|\s|')([a-zà-ú])/g,
+      (_, prefix, letter) => prefix + letter.toUpperCase()
+    );
 
   // em português o conector fica minúsculo: "Maria de Fatima", não
   // "Maria De Fatima". No começo do nome ele é maiúsculo como qualquer palavra
@@ -198,10 +208,7 @@ export function formatNameCase(
  * `R$1234,50` e sem separador de milhar —, nenhum deles o do país.
  */
 export const formatCurrency = (value?: number | null): string =>
-  new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value || 0);
+  REAIS.format(value || 0);
 
 /**
  * Texto para comparar em buscas: sem acento e em minúsculas ("Félix" →
@@ -209,7 +216,10 @@ export const formatCurrency = (value?: number | null): string =>
  * "felix" achar "Félix" e vice-versa.
  */
 export const semAcento = (texto?: string | null): string =>
-  (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  (texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 export const removeMask = (value: string): string => {
   return value.replace(/\D/g, '');
@@ -249,18 +259,16 @@ export const formatState = (value: string): string => {
   return value.replace(/[^\p{L}]/gu, '').slice(0, 2);
 };
 
-
-export function sanitizePrice(input: string): number | null{
-  if (!input) return null
+export function sanitizePrice(input: string): number | null {
+  if (!input) return null;
 
   // normaliza vírgula para ponto
   let v = input.replace(',', '');
 
   // remove qualquer caractere que não seja dígito ou ponto (remove '-' e letras)
   v = v.replace(/[^0-9.]/g, '');
-  
-  return Number(v);
 
+  return Number(v);
 }
 
 export function sanitizeInteger(input: string): string {

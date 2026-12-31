@@ -1,6 +1,11 @@
 import { Route } from 'react-router-dom';
-import { Login } from '..';
-import { ForgotPassword } from '../forgotPassword';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const Login = sobDemanda(() => import('..'), 'Login');
+const ForgotPassword = sobDemanda(
+  () => import('../forgotPassword'),
+  'ForgotPassword'
+);
 
 function RoutesLogin() {
   return (

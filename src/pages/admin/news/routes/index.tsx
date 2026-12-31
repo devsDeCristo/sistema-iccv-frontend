@@ -1,8 +1,10 @@
 import { Route } from 'react-router-dom';
-import { NewsAdmin } from '..';
 import { RequireRole } from '../../../../components/requireRole';
 import { ADMIN_ROLES } from '../../../../constants/roles';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const NewsAdmin = sobDemanda(() => import('..'), 'NewsAdmin');
 
 function RoutesNewsAdmin() {
   return (

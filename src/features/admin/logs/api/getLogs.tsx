@@ -1,11 +1,7 @@
 import { UseQueryOptions, useQuery } from 'react-query';
 import { apiClient } from '../../../../config/lib/axios/api-client';
 import { handleResponseThrowError } from '../../../../utils/service';
-import {
-  GET_LOGS,
-  GET_LOG_OPERATIONS,
-  GET_LOGIN_ATTEMPTS,
-} from '../constants';
+import { GET_LOGS, GET_LOG_OPERATIONS, GET_LOGIN_ATTEMPTS } from '../constants';
 
 export type LogChange = {
   field: string;
@@ -223,9 +219,7 @@ const getLoginAttempts = (params: GetLoginAttemptsParams) =>
     .then((response) => response.data)
     .catch(handleResponseThrowError());
 
-export const useGetLoginAttempts = (
-  params: GetLoginAttemptsParams
-) =>
+export const useGetLoginAttempts = (params: GetLoginAttemptsParams) =>
   useQuery<Awaited<ReturnType<typeof getLoginAttempts>>>(
     [GET_LOGIN_ATTEMPTS, params],
     () => getLoginAttempts(params),

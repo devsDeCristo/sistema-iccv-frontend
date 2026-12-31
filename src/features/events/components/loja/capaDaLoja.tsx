@@ -12,7 +12,7 @@ import {
   anima,
   LETRA_DE_CARTAZ,
   naRegua,
-  rasgado,
+  rasgoQueCorre,
 } from '../paginaDoEvento/estilos';
 import { BOTAO_DA_CAPA } from '../paginaDoEvento/moldura';
 
@@ -74,10 +74,7 @@ function CapaDaLoja({ event, quantos, onVoltar }: CapaDaLojaProps) {
       zIndex: 1,
       inset: '0 0 auto',
       height: 14,
-      backgroundColor: 'var(--primaria)',
-      ...rasgado(600, 20, -4),
-      '@keyframes correrORasgo': { to: { maskPosition: '600px -4px' } },
-      ...anima('correrORasgo 30s linear infinite'),
+      ...rasgoQueCorre(20, -4),
     },
     logo: {
       display: 'block',

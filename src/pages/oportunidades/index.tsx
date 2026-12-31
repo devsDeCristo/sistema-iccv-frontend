@@ -1,34 +1,29 @@
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  InputAdornment,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { Add, AssignmentOutlined, Search, Badge } from '@mui/icons-material';
+import { alpha, Box, Button, Typography } from '@mui/material';
+import { Add, AssignmentOutlined, BadgeOutlined } from '@mui/icons-material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
-import { getStoredUser } from '../../auth/session';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../components/listPageStyles';
+import { CampoDeBusca } from '../../components/campoDeBusca';
+import { EstadoVazio } from '../../components/estadoVazio';
+import { Buscando } from '../../components/loading/buscando';
+import { NavTabs } from '../../components/navTabs';
 import {
   Intervalo,
   SeletorDeIntervalo,
 } from '../../components/seletorDeIntervalo';
+import { getStoredUser } from '../../auth/session';
 import { useOportunidadesAbertas } from '../../features/oportunidades/api';
-import { CardDaVaga } from '../../features/oportunidades/components/cardDaVaga';
+import { semAcento } from '../../features/oportunidades/candidaturas';
+import { gradeDeVagasSx } from '../../features/oportunidades/gradeDeVagas';
+import {
+  CardDaVaga,
+  ContratoCarregando,
+} from '../../features/oportunidades/components/cardDaVaga';
 import { MinhasPropostas } from '../../features/oportunidades/components/minhasPropostas';
-import { NavTabs } from '../../components/navTabs';
 import { ModalDetalhesDaVaga } from '../../features/oportunidades/components/modalDetalhesDaVaga';
+import { SemVagas } from '../../features/oportunidades/components/semVagas';
 import { OportunidadeDoMembro } from '../../features/oportunidades/types';
 
 /**
@@ -39,17 +34,11 @@ import { OportunidadeDoMembro } from '../../features/oportunidades/types';
  * A vaga aberta no modal fica no endereço (`?vaga=<id>`): a notificação e o
  * voltar da página de candidatura caem direto nela.
  */
-/** Para a busca: sem acento e sem caixa, "Gestão" acha "gestao" */
-const semAcento = (texto: string) =>
-  texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 function Oportunidades() {
   const igreja = getStoredUser()?.memberChurch;
   const podeVer = !!igreja?.modulos?.includes('OPPORTUNITIES');
-  const { data, isLoading } = useOportunidadesAbertas(podeVer);
+  const { data, isLoading, isError, refetch } =
+    useOportunidadesAbertas(podeVer);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   // a aba fica no endereço: o aviso de proposta aprovada/recusada cai nela
@@ -103,160 +92,170 @@ function Oportunidades() {
             ? `Vagas de emprego divulgadas pela ${igreja?.name}`
             : 'Vagas de emprego divulgadas pela igreja'
         }
-        acaoAoLado
+        lugarDaMarcaDagua={{ left: 460 }}
+        resumo={
+          podeVer && isLoading && <Buscando>Buscando as oportunidades</Buscando>
+        }
       >
         {/* qualquer membro propõe; a vaga só vai ao ar com o aval do admin */}
         {podeVer && (
           <Button
             variant="contained"
+            size="large"
             startIcon={<Add />}
             onClick={() => navigate('/oportunidades/propor')}
-            sx={{ textTransform: 'none', borderRadius: 2 }}
           >
             Propor vaga
           </Button>
         )}
       </Header>
 
-      {podeVer && (
-        <Box sx={{ mb: 2 }}>
-          <NavTabs
-            value={aba}
-            onChange={(nova) =>
-              setParams(nova === 'propostas' ? { aba: nova } : {}, {
-                replace: true,
-              })
-            }
-            options={[
-              {
-                value: 'vagas',
-                label: 'Vagas',
-                icon: <Badge fontSize="small" />,
-              },
-              {
-                value: 'propostas',
-                label: 'Minhas propostas',
-                icon: <AssignmentOutlined fontSize="small" />,
-              },
-            ]}
-          />
-        </Box>
-      )}
-
       {!podeVer ? (
-        <Alert severity="info">
-          {igreja
-            ? `A ${igreja.name} ainda não divulga oportunidades por aqui.`
-            : 'As oportunidades são só para os membros da igreja.'}
-        </Alert>
-      ) : aba === 'propostas' ? (
-        <MinhasPropostas />
-      ) : isLoading ? (
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}>
-          <CircularProgress />
-        </Box>
-      ) : !data?.length ? (
-        <Stack alignItems="center" spacing={1} sx={{ py: 6 }}>
-          <Badge sx={{ fontSize: 40, color: 'text.disabled' }} />
-          <Typography color="text.secondary" textAlign="center">
-            Nenhuma vaga aberta no momento.
-          </Typography>
-        </Stack>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo={
+            igreja
+              ? `A ${igreja.name} ainda não divulga oportunidades por aqui`
+              : 'As oportunidades são só para os membros da igreja'
+          }
+        />
       ) : (
         <>
-          <Paper
+          <Box
             sx={{
-              ...superficieSx,
-              ...barraLarguraCheiaNoCelularSx,
-              p: 2,
-              mb: 3,
+              display: 'flex',
+              flexWrap: { xs: 'wrap', md: 'nowrap' },
+              alignItems: 'center',
+              gap: { xs: 1.5, md: 1 },
+              mb: 2,
             }}
           >
-            <Stack
-              direction="row"
-              spacing={2}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              <TextField
-                placeholder="Pesquisar vaga por nome"
-                size="small"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                sx={{ width: { xs: '100%', sm: 300 } }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <SeletorDeIntervalo
-                label="Publicada entre"
-                value={periodo}
-                onChange={setPeriodo}
-                semHora
-                semInicio="qualquer data"
-                semFim="hoje"
-                disableFuture
-              />
-            </Stack>
-          </Paper>
-
-          {!porMes.length && (
-            <Typography
-              color="text.secondary"
-              textAlign="center"
-              sx={{ py: 4 }}
-            >
-              Nenhuma vaga com esse nome ou nesse período.
-            </Typography>
-          )}
-
-          <Stack gap={4}>
-            {porMes.map(([mes, vagas]) => (
-              <Box key={mes}>
-                {/* o mesmo título de grupo do histórico de eventos */}
-                <Stack
-                  direction="row"
-                  alignItems="baseline"
-                  gap={1}
-                  sx={{ mb: 1.5 }}
-                >
-                  <Typography sx={{ fontSize: '1.125rem', fontWeight: 700 }}>
-                    {mes}
-                  </Typography>
-                  <Typography
-                    sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
-                  >
-                    {vagas.length === 1 ? '1 vaga' : `${vagas.length} vagas`}
-                  </Typography>
-                </Stack>
-                <Box
+            <NavTabs
+              value={aba}
+              onChange={(nova) =>
+                setParams(nova === 'propostas' ? { aba: nova } : {}, {
+                  replace: true,
+                })
+              }
+              options={[
+                { value: 'vagas', label: 'Vagas', icon: <BadgeOutlined /> },
+                {
+                  value: 'propostas',
+                  label: 'Minhas propostas',
+                  icon: <AssignmentOutlined />,
+                },
+              ]}
+              sx={{
+                flex: { xs: '1 0 100%', md: 'none' },
+                '& .MuiTab-root': {
+                  flex: { xs: '1 0 auto', md: 'none' },
+                  px: { xs: 1, sm: 2 },
+                },
+              }}
+            />
+            {aba === 'vagas' && !!data?.length && (
+              <>
+                <CampoDeBusca
+                  valor={busca}
+                  onChange={setBusca}
+                  exemplo="Pesquisar vaga por nome"
+                  rotulo="Pesquisar vaga por nome"
                   sx={{
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: '1fr',
-                      sm: 'repeat(2, minmax(0, 1fr))',
-                      md: 'repeat(3, minmax(0, 1fr))',
-                    },
-                    gap: 2,
+                    flex: { xs: '1 0 100%', sm: 1, md: '0 1 300px' },
+                    ml: { md: 'auto' },
                   }}
-                >
-                  {vagas.map((vaga) => (
-                    <CardDaVaga
-                      key={vaga.id}
-                      vaga={vaga}
-                      interessei={vaga.interessei}
-                      onAbrir={() => abrir(vaga.id)}
-                    />
-                  ))}
+                />
+                <SeletorDeIntervalo
+                  compacto
+                  label="Publicada entre"
+                  value={periodo}
+                  onChange={setPeriodo}
+                  semHora
+                  semInicio="qualquer data"
+                  semFim="hoje"
+                  disableFuture
+                  sx={{ flex: { xs: '1 0 100%', sm: 'none' } }}
+                />
+              </>
+            )}
+          </Box>
+
+          {aba === 'propostas' ? (
+            <MinhasPropostas />
+          ) : isLoading ? (
+            <Box sx={gradeDeVagasSx} aria-busy>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <ContratoCarregando key={i} />
+              ))}
+            </Box>
+          ) : isError && !data ? (
+            <SemVagas
+              titulo="Não deu para buscar as vagas"
+              acao={
+                <Button variant="outlined" onClick={() => refetch()}>
+                  Tentar de novo
+                </Button>
+              }
+            />
+          ) : !data?.length ? (
+            <SemVagas titulo="Nenhuma vaga aberta no momento" />
+          ) : !porMes.length ? (
+            <SemVagas titulo="Nenhuma vaga com esse nome ou nesse período" />
+          ) : (
+            <Box sx={{ display: 'grid', gap: 3 }}>
+              {porMes.map(([mes, vagas]) => (
+                <Box key={mes} component="section" aria-label={mes}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      mb: 1.5,
+                      '&::after': {
+                        content: '""',
+                        flex: 1,
+                        height: '1px',
+                        backgroundColor: 'divider',
+                      },
+                    }}
+                  >
+                    <Typography
+                      component="h2"
+                      sx={{ fontSize: 18, fontWeight: 600 }}
+                    >
+                      {mes}
+                    </Typography>
+                    <Box
+                      component="span"
+                      sx={{
+                        px: 1,
+                        borderRadius: 3,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        lineHeight: '24px',
+                        color: 'primary.main',
+                        backgroundColor: ({ palette }) =>
+                          alpha(palette.secondary.main, 0.14),
+                      }}
+                    >
+                      {vagas.length === 1 ? '1 vaga' : `${vagas.length} vagas`}
+                    </Box>
+                  </Box>
+                  <Box sx={gradeDeVagasSx}>
+                    {vagas.map((vaga, i) => (
+                      <CardDaVaga
+                        key={vaga.id}
+                        vaga={vaga}
+                        ordem={i}
+                        interessei={vaga.interessei}
+                        onAbrir={() => abrir(vaga.id)}
+                      />
+                    ))}
+                  </Box>
                 </Box>
-              </Box>
-            ))}
-          </Stack>
+              ))}
+            </Box>
+          )}
         </>
       )}
 

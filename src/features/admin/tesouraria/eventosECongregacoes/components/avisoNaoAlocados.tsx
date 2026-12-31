@@ -53,14 +53,27 @@ function AvisoNaoAlocados({ tipo }: { tipo: TipoDaTesouraria }) {
   return (
     <Alert
       severity="warning"
-      sx={{ mb: 2 }}
+      sx={{
+        mb: 2,
+        alignItems: 'center',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        '& .MuiAlert-message': { flex: { xs: '1 1 70%', sm: 1 } },
+        '& .MuiAlert-action': {
+          alignItems: 'center',
+          p: 0,
+          m: 0,
+          pl: { sm: 2 },
+          width: { xs: '100%', sm: 'auto' },
+        },
+      }}
       action={
         <Button
           component={Link}
           to={DE[tipo].lista}
           color="inherit"
-          size="small"
-          sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
+          variant="outlined"
+          fullWidth
+          sx={{ whiteSpace: 'nowrap' }}
         >
           Ver não alocados
         </Button>

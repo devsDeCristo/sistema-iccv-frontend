@@ -5,6 +5,7 @@ import {
   GridToolbarContainer,
   GridToolbarDensitySelector,
   GridToolbarExport,
+  GridToolbarExportProps,
   GridToolbarFilterButton,
 } from '@mui/x-data-grid';
 import { CampoDeBusca } from '../campoDeBusca';
@@ -22,6 +23,8 @@ interface BarraDaTabelaProps {
   antes?: ReactNode;
   /** No fim da linha: a troca entre tabela e cards */
   depois?: ReactNode;
+  /** O que sai no arquivo e no papel: só as linhas marcadas, por exemplo */
+  exportar?: GridToolbarExportProps;
 }
 
 // sem isto o TypeScript não aceita as props da barra em `slotProps.toolbar`
@@ -44,6 +47,7 @@ function BarraDaTabela({
   ocultas,
   antes,
   depois,
+  exportar,
 }: BarraDaTabelaProps) {
   // com mais peças na linha, na tela média a busca fica sozinha na de cima
   const cheia = !!(antes || depois);
@@ -108,7 +112,7 @@ function BarraDaTabela({
       />
       <GridToolbarFilterButton />
       <GridToolbarDensitySelector />
-      <GridToolbarExport />
+      <GridToolbarExport {...exportar} />
       {depois}
     </GridToolbarContainer>
   );

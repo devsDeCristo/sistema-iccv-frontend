@@ -4,19 +4,19 @@ import {
   alpha,
   Box,
   Button,
-  darken,
-  Divider,
-  MenuItem,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   useTheme,
 } from '@mui/material';
 import {
   AccountBalanceWalletOutlined,
-  CalendarTodayOutlined,
+  Check,
   Church,
-  PhoneOutlined,
+  Close,
+  Schedule,
 } from '@mui/icons-material';
 
 import CustomChip from '../../../components/customChip';
@@ -37,6 +37,7 @@ import {
   SolicitacaoDaIgreja,
   StatusDaSolicitacao,
 } from '../types';
+import { Carimbo } from './folhaDoPedido';
 import { ListaDeProdutos } from './listaDeProdutos';
 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
@@ -47,7 +48,7 @@ type SituacaoAMao = (typeof ANTES_DA_DECISAO)[number];
 const aMao = (status: StatusDaSolicitacao): status is SituacaoAMao =>
   (ANTES_DA_DECISAO as readonly string[]).includes(status);
 
-/** Uma das duas confirmações: "Pastor · Aprovou · Maria, 07/11" */
+/** Uma das duas confirmações: "Pastor · Aprovou", quem e quando */
 function Confirmacao({
   rotulo,
   Icone,
@@ -61,46 +62,70 @@ function Confirmacao({
   quem: string | undefined;
   quando: string | null;
 }) {
-  const theme = useTheme();
+  const { palette } = useTheme();
   const cor =
-    decisao === true
-      ? theme.palette.chips.success
-      : decisao === false
-        ? theme.palette.chips.canceled
-        : theme.palette.chips.pending;
+    decisao === null
+      ? palette.text.secondary
+      : decisao
+        ? palette.chips.success
+        : palette.chips.canceled;
+  const Sinal = decisao === null ? Schedule : decisao ? Check : Close;
+
   return (
     <Stack
       direction="row"
       alignItems="center"
-      gap={1.25}
+      gap={1.5}
       sx={{
         flex: 1,
         minWidth: 0,
-        p: 1.25,
-        borderRadius: 2,
-        border: `1px solid ${alpha(cor, 0.35)}`,
-        bgcolor: alpha(cor, 0.06),
+        minHeight: 56,
+        px: 1.5,
+        py: 1,
+        borderRadius: '10px',
+        border: '1px solid',
+        ...(decisao === null
+          ? { borderStyle: 'dashed', borderColor: 'border' }
+          : {
+              borderColor: alpha(cor, 0.42),
+              backgroundColor: alpha(cor, 0.08),
+            }),
       }}
     >
-      <Icone sx={{ color: cor, fontSize: 22 }} />
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+      <Box
+        sx={{
+          flex: 'none',
+          display: 'grid',
+          placeItems: 'center',
+          width: 32,
+          height: 32,
+          borderRadius: '9px',
+          color: cor,
+          backgroundColor: alpha(cor, 0.14),
+          '& svg': { fontSize: 20 },
+        }}
+      >
+        <Icone />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>
           {rotulo} ·{' '}
-          {decisao === true
-            ? 'Aprovou'
-            : decisao === false
-              ? 'Recusou'
-              : 'Aguardando'}
+          {decisao === null ? 'Aguardando' : decisao ? 'Aprovou' : 'Recusou'}
         </Typography>
-        <Typography variant="caption" color="text.secondary" noWrap>
+        <Typography
+          sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}
+        >
           {decisao === null
             ? 'Ainda não decidiu'
             : `${quem ?? 'Conta excluída'}${quando ? `, ${data(quando)}` : ''}`}
         </Typography>
       </Box>
+      <Sinal aria-hidden sx={{ flex: 'none', fontSize: 20, color: cor }} />
     </Stack>
   );
 }
+
+const tituloSx = { fontSize: 14, fontWeight: 600 };
 
 interface Props {
   churchId: string;
@@ -130,8 +155,7 @@ interface Props {
  *
  * Os demais (o admin, dev e super admin) acompanham: põem em análise antes de
  * qualquer decisão e escrevem a resposta ao membro (Salvar). Recusar encerra a
- * solicitação para todos, então pede confirmação ali mesmo — o SweetAlert do
- * resto do sistema abriria por baixo desta janela.
+ * solicitação para todos, então pede confirmação ali mesmo.
  */
 function ModalDaSolicitacao({
   churchId,
@@ -140,6 +164,7 @@ function ModalDaSolicitacao({
   onClose,
 }: Props) {
   const theme = useTheme();
+  const { error, secondary } = theme.palette;
   const [status, setStatus] = useState<StatusDaSolicitacao>('REQUESTED');
   const [resposta, setResposta] = useState('');
   const [aceitos, setAceitos] = useState<Set<string>>(new Set());
@@ -224,7 +249,6 @@ function ModalDaSolicitacao({
       { onSuccess: onClose }
     );
 
-  const cor = s ? corDoStatus(theme, s.status) : theme.palette.text.secondary;
   const ocupado = mudar.isLoading || decidir.isLoading;
   const mudou = !!s && (status !== s.status || resposta !== (s.response ?? ''));
   const rotuloDoLado = lado === 'PASTOR' ? 'pastor' : 'tesouraria';
@@ -239,10 +263,11 @@ function ModalDaSolicitacao({
       title="Solicitação"
       actions={
         <>
-          <Button onClick={onClose} disabled={ocupado} color="inherit">
+          <Button size="large" onClick={onClose} disabled={ocupado}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant={possoDecidir ? 'outlined' : 'contained'}
             disabled={ocupado || !mudou}
             onClick={salvar}
@@ -253,156 +278,118 @@ function ModalDaSolicitacao({
       }
     >
       {s && (
-        <Stack spacing={2.5} sx={{ pt: 1 }}>
-          {/* quem pediu, a situação e a data: o que o admin lê primeiro */}
-          <Stack
-            direction="row"
-            alignItems="flex-start"
-            justifyContent="space-between"
-            flexWrap="wrap"
-            gap={1.5}
-          >
-            <Stack
-              direction="row"
-              alignItems="center"
-              gap={1.5}
-              sx={{ minWidth: 0 }}
-            >
-              <UserAvatar
-                name={s.requester.fullName}
-                photoUrl={s.requester.profilePhotoUrl ?? undefined}
-                sx={{ width: 44, height: 44, fontSize: 16 }}
-              />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 15, fontWeight: 600 }} noWrap>
-                  {s.requester.fullName}
+        <Stack gap={2}>
+          {/* quem pediu, para falar com a pessoa antes de decidir */}
+          <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1.5}>
+            <UserAvatar
+              name={s.requester.fullName}
+              photoUrl={s.requester.profilePhotoUrl ?? undefined}
+              sx={{ width: 44, height: 44, fontSize: 16 }}
+            />
+            <Box sx={{ flex: '1 1 120px', minWidth: 0 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>
+                {s.requester.fullName}
+              </Typography>
+              {s.requester.cellphone && (
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  {formatPhoneNumber(s.requester.cellphone)}
                 </Typography>
-                {s.requester.cellphone && (
-                  <Stack direction="row" alignItems="center" gap={0.5}>
-                    <PhoneOutlined
-                      sx={{ fontSize: 14, color: 'text.secondary' }}
-                    />
-                    <Typography variant="caption" color="text.secondary">
-                      {formatPhoneNumber(s.requester.cellphone)}
-                    </Typography>
-                  </Stack>
-                )}
-              </Box>
-            </Stack>
-            <Stack alignItems={{ xs: 'flex-start', sm: 'flex-end' }} gap={0.5}>
-              <Stack
-                direction="row"
-                alignItems="center"
-                flexWrap="wrap"
-                gap={0.75}
-                sx={{ justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}
-              >
-                <CustomChip
-                  size="small"
-                  icon={iconeDoMinisterio(s.ministry)}
-                  label={nomeDoMinisterio(s)}
-                  customColor={theme.palette.secondary.main}
-                  sx={{ '& .MuiChip-icon': { color: 'inherit', fontSize: 15 } }}
-                />
-                {/* a situação de agora, na mesma etiqueta do card do membro */}
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  gap={0.75}
-                  sx={{
-                    px: 1.25,
-                    py: 0.5,
-                    borderRadius: 1.5,
-                    bgcolor: darken(cor, 0.35),
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 7,
-                      height: 7,
-                      borderRadius: '50%',
-                      bgcolor: '#fff',
-                    }}
-                  />
-                  <Typography
-                    sx={{ fontSize: 12, fontWeight: 700, color: '#fff' }}
-                  >
-                    {ROTULO_DO_STATUS[s.status]}
-                  </Typography>
-                </Stack>
-              </Stack>
-              <Stack direction="row" alignItems="center" gap={0.5}>
-                <CalendarTodayOutlined
-                  sx={{ fontSize: 14, color: 'text.secondary' }}
-                />
-                <Typography variant="caption" color="text.secondary">
-                  Pedido em {data(s.createdAt)}
-                </Typography>
-              </Stack>
-            </Stack>
+              )}
+            </Box>
+            <Carimbo status={s.status} />
           </Stack>
 
-          <Divider />
-
-          <Stack spacing={1} alignItems="flex-start">
+          <Box>
             <Typography
-              sx={{ fontSize: 20, fontWeight: 700, overflowWrap: 'anywhere' }}
+              component="h3"
+              sx={{
+                fontSize: 18,
+                fontWeight: 700,
+                lineHeight: 1.3,
+                overflowWrap: 'anywhere',
+              }}
             >
               {s.title}
             </Typography>
             <Typography
-              variant="body2"
-              sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
+              sx={{
+                mt: 0.5,
+                fontSize: 14,
+                lineHeight: 1.5,
+                color: 'text.secondary',
+                whiteSpace: 'pre-line',
+                overflowWrap: 'anywhere',
+              }}
             >
               {s.description}
             </Typography>
-          </Stack>
-
-          <Stack spacing={1}>
-            <Stack direction="row" alignItems="baseline" gap={1}>
-              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                Produtos
-              </Typography>
-              <Typography
-                variant="caption"
-                color={
-                  possoDecidir && !aceitos.size ? 'error' : 'text.secondary'
-                }
-              >
-                {possoDecidir
-                  ? `${aceitos.size} de ${total} aprovados por você · marque os que aprova`
-                  : s.status === 'CANCELED'
-                    ? 'Quem pediu cancelou antes da decisão'
-                    : RESPONDIDA[s.status]
-                      ? comTesouraria
-                        ? 'Entra o que o pastor e a tesouraria aprovaram'
-                        : 'Entra o que o pastor aprovou'
-                      : comTesouraria
-                        ? 'O resultado sai quando os dois decidirem'
-                        : 'O resultado sai quando o pastor decidir'}
+            <Stack
+              direction="row"
+              flexWrap="wrap"
+              alignItems="center"
+              gap={1.5}
+              sx={{ mt: 1.5 }}
+            >
+              <CustomChip
+                size="small"
+                icon={iconeDoMinisterio(s.ministry)}
+                label={nomeDoMinisterio(s)}
+                customColor={theme.palette.primary.main}
+                sx={{ '& .MuiChip-icon': { color: 'inherit', fontSize: 16 } }}
+              />
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                Pedido em {data(s.createdAt)}
               </Typography>
             </Stack>
+          </Box>
+
+          <Box>
+            <Typography component="h4" sx={tituloSx}>
+              Produtos
+            </Typography>
+            <Typography
+              sx={{
+                mb: 1,
+                fontSize: 13,
+                lineHeight: 1.4,
+                ...(possoDecidir && !aceitos.size
+                  ? { color: 'error.main', fontWeight: 600 }
+                  : { color: 'text.secondary' }),
+              }}
+            >
+              {possoDecidir
+                ? `${aceitos.size} de ${total} aprovados por você · marque os que aprova`
+                : s.status === 'CANCELED'
+                  ? 'Quem pediu cancelou antes da decisão'
+                  : RESPONDIDA[s.status]
+                    ? comTesouraria
+                      ? 'Entra o que o pastor e a tesouraria aprovaram'
+                      : 'Entra o que o pastor aprovou'
+                    : comTesouraria
+                      ? 'O resultado sai quando os dois decidirem'
+                      : 'O resultado sai quando o pastor decidir'}
+            </Typography>
             <ListaDeProdutos
               produtos={s.items}
-              marcar={{
-                marcados: possoDecidir
+              marcados={
+                possoDecidir
                   ? aceitos
-                  : new Set(s.items.filter((p) => p.accepted).map((p) => p.id)),
-                ...(possoDecidir && { onAlternar: alternar, bloqueados }),
-                // sozinho, o que o pastor marcou já é o resultado (✓/✗)
-                ...(comTesouraria && {
-                  etiquetas: [
-                    { rotulo: 'Pastor', de: (p) => p.pastorAccepted },
-                    { rotulo: 'Tesouraria', de: (p) => p.treasuryAccepted },
-                  ],
-                }),
-              }}
+                  : new Set(s.items.filter((p) => p.accepted).map((p) => p.id))
+              }
+              onAlternar={possoDecidir ? alternar : undefined}
+              bloqueados={bloqueados}
+              // sozinho, o que o pastor marcou já é o resultado (✓/✗)
+              etiquetas={
+                comTesouraria
+                  ? [
+                      { rotulo: 'Pastor', de: (p) => p.pastorAccepted },
+                      { rotulo: 'Tesouraria', de: (p) => p.treasuryAccepted },
+                    ]
+                  : undefined
+              }
             />
-          </Stack>
+          </Box>
 
-          {/* as confirmações: quem já decidiu, quem falta (sem o módulo
-              Tesouraria, só a do pastor — a não ser que a tesouraria já
-              tenha decidido antes de o módulo sair) */}
           {/* cancelada, ninguém chegou a decidir: o aviso no lugar dos quadros */}
           {s.status === 'CANCELED' ? (
             <Alert severity="info">
@@ -410,8 +397,8 @@ function ModalDaSolicitacao({
               tesouraria decidir.
             </Alert>
           ) : (
-            <Stack spacing={1}>
-              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+            <Stack gap={1}>
+              <Typography component="h4" sx={tituloSx}>
                 Aprovação
               </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} gap={1}>
@@ -422,6 +409,7 @@ function ModalDaSolicitacao({
                   quem={s.pastor?.fullName}
                   quando={s.pastorAt}
                 />
+                {/* sem a tesouraria no trâmite, só se ela decidiu antes */}
                 {(comTesouraria || s.treasuryDecision !== null) && (
                   <Confirmacao
                     rotulo="Tesouraria"
@@ -453,114 +441,153 @@ function ModalDaSolicitacao({
           )}
 
           {/* a decisão de quem pode decidir: aprovar os marcados ou recusar */}
-          {possoDecidir &&
-            (confirmandoRecusa ? (
-              <Alert
-                severity="error"
-                action={
-                  <Stack direction="row" gap={1}>
+          {possoDecidir && (
+            <Stack
+              gap={1.5}
+              sx={{
+                px: 2,
+                pt: 1.5,
+                pb: 2,
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: alpha(
+                  confirmandoRecusa ? error.main : secondary.main,
+                  0.34
+                ),
+                backgroundColor: alpha(
+                  confirmandoRecusa ? error.main : secondary.main,
+                  0.08
+                ),
+                '& strong': { fontWeight: 700, color: 'primary.main' },
+              }}
+            >
+              <Typography
+                role={confirmandoRecusa ? 'alert' : undefined}
+                sx={{ fontSize: 14, lineHeight: 1.45 }}
+              >
+                {confirmandoRecusa ? (
+                  <>
+                    {comTesouraria
+                      ? `Recusar encerra a solicitação, mesmo que ${
+                          lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'
+                        } ${outra ? 'já tenha aprovado' : 'aprove depois'}.`
+                      : 'Recusar encerra a solicitação.'}{' '}
+                    Escreva o motivo na resposta, abaixo.
+                  </>
+                ) : (
+                  <>
+                    Sua decisão como <strong>{rotuloDoLado}</strong>
+                    {!comTesouraria
+                      ? ': ela fecha a solicitação, com os produtos que você aprovar.'
+                      : outra
+                        ? `: ${lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'} já aprovou, e entra só o que os dois aprovarem.`
+                        : `: depois falta ${lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'}.`}
+                  </>
+                )}
+              </Typography>
+              <Stack direction="row" justifyContent="flex-end" gap={1}>
+                {confirmandoRecusa ? (
+                  <>
                     <Button
                       color="inherit"
-                      size="small"
                       disabled={ocupado}
                       onClick={() => setConfirmandoRecusa(false)}
                     >
                       Voltar
                     </Button>
                     <Button
-                      color="error"
-                      size="small"
                       variant="contained"
+                      color="error"
                       disabled={ocupado || semMotivo}
                       onClick={() => enviarDecisao(false)}
                     >
                       Sim, recusar
                     </Button>
-                  </Stack>
-                }
-              >
-                {comTesouraria
-                  ? `Recusar encerra a solicitação, mesmo que ${
-                      lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'
-                    } ${outra ? 'já tenha aprovado' : 'aprove depois'}.`
-                  : 'Recusar encerra a solicitação.'}{' '}
-                Escreva o motivo na resposta, abaixo.
-              </Alert>
-            ) : (
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ sm: 'center' }}
-                gap={1.5}
-                sx={{
-                  p: 1.5,
-                  borderRadius: 2,
-                  bgcolor: alpha(theme.palette.primary.main, 0.06),
-                }}
-              >
-                <Typography variant="body2" sx={{ flex: 1 }}>
-                  Sua decisão como <strong>{rotuloDoLado}</strong>
-                  {!comTesouraria
-                    ? ': ela fecha a solicitação, com os produtos que você aprovar.'
-                    : outra
-                      ? `: ${lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'} já aprovou, e entra só o que os dois aprovarem.`
-                      : `: depois falta ${lado === 'PASTOR' ? 'a tesouraria' : 'o pastor'}.`}
-                </Typography>
-                <Stack direction="row" gap={1}>
-                  <Button
-                    color="error"
-                    disabled={ocupado}
-                    onClick={() => {
-                      setConfirmandoRecusa(true);
-                      // o motivo é obrigatório: leva a pessoa até o campo
-                      campoDaResposta.current?.focus();
-                    }}
-                  >
-                    Recusar
-                  </Button>
-                  <Button
-                    variant="contained"
-                    disabled={ocupado || !aceitos.size}
-                    onClick={() => enviarDecisao(true)}
-                  >
-                    {decidir.isLoading
-                      ? 'Enviando…'
-                      : aceitos.size === total
-                        ? 'Aprovar tudo'
-                        : `Aprovar ${aceitos.size} de ${total}`}
-                  </Button>
-                </Stack>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      disabled={ocupado}
+                      onClick={() => {
+                        setConfirmandoRecusa(true);
+                        // o motivo é obrigatório: leva a pessoa até o campo
+                        campoDaResposta.current?.focus();
+                      }}
+                    >
+                      Recusar
+                    </Button>
+                    <Button
+                      variant="contained"
+                      startIcon={<Check />}
+                      disabled={ocupado || !aceitos.size}
+                      onClick={() => enviarDecisao(true)}
+                      sx={{
+                        '&:not(.Mui-disabled)': {
+                          color: '#fff',
+                          backgroundColor: '#17694F',
+                          '&:hover': { backgroundColor: '#125540' },
+                        },
+                      }}
+                    >
+                      {decidir.isLoading
+                        ? 'Enviando…'
+                        : aceitos.size === total
+                          ? 'Aprovar tudo'
+                          : `Aprovar ${aceitos.size} de ${total}`}
+                    </Button>
+                  </>
+                )}
               </Stack>
-            ))}
-
-          <Divider />
+            </Stack>
+          )}
 
           {/* à mão, só antes de qualquer decisão */}
           {aMao(s.status) && (
-            <TextField
-              select
-              label="Situação"
-              helperText={
-                comTesouraria
-                  ? 'Aprovar e recusar são do pastor e da tesouraria'
-                  : 'Aprovar e recusar são do pastor'
-              }
-              value={status}
-              onChange={(e) => setStatus(e.target.value as StatusDaSolicitacao)}
-            >
-              {ANTES_DA_DECISAO.map((opcao) => {
-                const Icone = ICONE_DO_STATUS[opcao];
-                return (
-                  <MenuItem key={opcao} value={opcao}>
-                    <Stack direction="row" alignItems="center" gap={1}>
-                      <Icone
-                        sx={{ fontSize: 18, color: corDoStatus(theme, opcao) }}
-                      />
+            <Box>
+              <Typography component="h4" sx={{ ...tituloSx, mb: 1 }}>
+                Situação
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                aria-label="Situação"
+                value={status}
+                onChange={(_, nova: SituacaoAMao | null) =>
+                  nova && setStatus(nova)
+                }
+              >
+                {ANTES_DA_DECISAO.map((opcao) => {
+                  const Icone = ICONE_DO_STATUS[opcao];
+                  const cor = corDoStatus(theme, opcao);
+                  return (
+                    <ToggleButton
+                      key={opcao}
+                      value={opcao}
+                      sx={{
+                        gap: 1,
+                        '&.Mui-selected, &.Mui-selected:hover': {
+                          color: cor,
+                          fontWeight: 600,
+                          backgroundColor: alpha(cor, 0.12),
+                        },
+                      }}
+                    >
+                      <Icone sx={{ fontSize: 18 }} />
                       {ROTULO_DO_STATUS[opcao]}
-                    </Stack>
-                  </MenuItem>
-                );
-              })}
-            </TextField>
+                    </ToggleButton>
+                  );
+                })}
+              </ToggleButtonGroup>
+              <Typography
+                sx={{ mt: 0.5, fontSize: 13, color: 'text.secondary' }}
+              >
+                {comTesouraria
+                  ? 'Aprovar e recusar são do pastor e da tesouraria'
+                  : 'Aprovar e recusar são do pastor'}
+              </Typography>
+            </Box>
           )}
           <TextField
             label="Resposta para quem pediu"

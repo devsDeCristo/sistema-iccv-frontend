@@ -10,7 +10,10 @@ administra a plataforma inteira.
 - **Acesso:** sem login — o link sai da tela de login e do cadastro, antes de haver conta.
 - **Conteúdo:** vem do servidor (`useGetTerms`), não é texto fixo no front. Mostra a versão vigente com data de publicação, um bloco "Em resumo" (quando a versão tem frases de resumo) e o texto completo.
 - **Índice:** gerado a partir dos títulos (`<h2>`) do texto, numerados automaticamente por contador de CSS — quem escreve não numera.
-- **Erro ao carregar:** alerta pedindo para tentar de novo.
+  No computador fica preso na borda da folha, em marcadores coloridos, e o da seção que está sendo lida se destaca.
+- **Erro ao carregar:** alerta com o botão "Tentar de novo".
+- **Tema:** claro ou escuro, trocado ali mesmo.
+- **Aparência do texto:** `src/features/terms/folha.ts`, a mesma no editor.
 - **HTML do editor:** passa por `prepararTermos` antes de ir para a tela (`dangerouslySetInnerHTML`), que limpa o conteúdo para só as tags de texto permanecerem.
 
 Arquivo: `src/pages/terms/index.tsx`.
@@ -49,8 +52,10 @@ cadastro. Ver `docs/login-e-cadastro.md`.
 - **Publicar nova versão:**
   - Cria uma versão nova; a versão anterior não é alterada — é o texto que alguém aceitou, e permanece disponível no histórico.
   - Interruptor **"Mudança relevante"**: liga quando a mudança altera o que é coletado, para que serve, com quem é compartilhado, valores ou responsabilidades. Ligado, todo mundo (inclusive quem publicou) precisa aceitar de novo no próximo acesso, via `TermsGate`. Desligado, é tratado como correção de texto e ninguém precisa reaceitar.
+  - Publicar pede confirmação (`publicarVersao.tsx`).
   - Botão "Publicar" só habilita quando o texto ou o resumo mudaram em relação à versão vigente carregada.
 - **Histórico:** lista todas as versões publicadas, com data, quem publicou ("Publicado por Fulano"; versão sem autor — a primeira, que veio da migration, ou de uma conta apagada — mostra "Publicado pelo sistema"), se exigiu novo aceite ("Exigiu novo aceite" / "Correção") e quantos aceites cada versão tem registrado. É possível carregar o texto de uma versão antiga de volta no editor (não republica sozinho — precisa clicar em "Publicar" de novo).
+- **Carregar uma versão antiga** no editor pede confirmação quando há texto escrito e ainda não publicado.
 - **Link "Ver página pública":** abre `/termos` em nova aba.
 
 Arquivo: `src/pages/settings/terms/index.tsx`.

@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Box, CircularProgress } from '@mui/material';
+import { Alert } from '@mui/material';
 import { toast } from 'react-toastify';
 
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
+import { EstadoVazio } from '../../components/estadoVazio';
+import { Buscando } from '../../components/loading/buscando';
+import { Voltar } from '../../features/admin/users/components/voltar';
 import { getStoredUser } from '../../auth/session';
 import {
   caminhoDaProposta,
@@ -12,6 +15,7 @@ import {
   useMinhasPropostas,
   useSalvarProposta,
 } from '../../features/oportunidades/api';
+import { FormularioCarregando } from '../../features/oportunidades/components/formularioCarregando';
 import { FormularioDaVaga } from '../../features/oportunidades/components/formularioDaVaga';
 import { DadosDaOportunidade } from '../../features/oportunidades/types';
 
@@ -45,8 +49,15 @@ function Proposta() {
           ? existente?.title
           : `Sugira uma vaga para os membros da ${igreja?.name ?? 'igreja'}`
       }
-      pageBack={VOLTAR}
-      buttonBack
+      resumo={id && isLoading && <Buscando>Buscando a proposta</Buscando>}
+      lugarDaMarcaDagua={{ left: 460 }}
+      acimaDoTitulo={
+        id ? (
+          <Voltar semHistorico={VOLTAR}>Minhas propostas</Voltar>
+        ) : (
+          <Voltar semHistorico="/oportunidades">Oportunidades</Voltar>
+        )
+      }
     />
   );
 
@@ -54,20 +65,22 @@ function Proposta() {
     return (
       <PageStyle>
         {cabecalho}
-        <Alert severity="info">
-          {igreja
-            ? `A ${igreja.name} ainda não divulga oportunidades por aqui.`
-            : 'As oportunidades são só para os membros da igreja.'}
-        </Alert>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo={
+            igreja
+              ? `A ${igreja.name} ainda não divulga oportunidades por aqui`
+              : 'As oportunidades são só para os membros da igreja'
+          }
+        />
       </PageStyle>
     );
   }
   if (id && isLoading) {
     return (
       <PageStyle>
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
+        {cabecalho}
+        <FormularioCarregando />
       </PageStyle>
     );
   }
@@ -76,11 +89,14 @@ function Proposta() {
     return (
       <PageStyle>
         {cabecalho}
-        <Alert severity="info">
-          {existente
-            ? 'Esta proposta já foi decidida pelo admin e não pode mais ser editada.'
-            : 'Proposta não encontrada.'}
-        </Alert>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo={
+            existente
+              ? 'Esta proposta já foi decidida pelo admin e não pode mais ser editada'
+              : 'Proposta não encontrada'
+          }
+        />
       </PageStyle>
     );
   }

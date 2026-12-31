@@ -1,15 +1,8 @@
 import { useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-  useTheme,
-} from '@mui/material';
+import { Box, Button, TextField, Typography } from '@mui/material';
 import { Download } from '@mui/icons-material';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 
 interface ModalQrCodeProps {
   open: boolean;
@@ -19,8 +12,6 @@ interface ModalQrCodeProps {
 function ModalQrCode({ open, handleClose }: ModalQrCodeProps) {
   const qrRef = useRef<HTMLCanvasElement>(null);
   const [url, setUrl] = useState<string>('');
-  const theme = useTheme();
-  const colorMode = theme.palette.mode;
   const downloadQRCode = () => {
     const canvas = qrRef.current;
     if (!canvas) return;
@@ -46,68 +37,73 @@ function ModalQrCode({ open, handleClose }: ModalQrCodeProps) {
     a.click();
   };
 
+  const fechar = () => {
+    setUrl('');
+    handleClose();
+  };
+
   return (
-    <Dialog
+    <ResponsiveModal
       open={open}
-      onClose={() => {
-        setUrl('');
-        handleClose();
-      }}
-      maxWidth="sm"
-      sx={{
-        minWidth: '340px',
-      }}
-      fullWidth
+      onClose={fechar}
+      maxWidth="xs"
+      title="Gerar QR Code"
+      actions={
+        <>
+          <Button size="large" onClick={fechar}>
+            Fechar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            startIcon={<Download />}
+            disabled={!url}
+            onClick={downloadQRCode}
+          >
+            Baixar PNG
+          </Button>
+        </>
+      }
     >
-      <DialogTitle sx={{ pb: 0 }}>Gerar QR Code</DialogTitle>
-      <DialogContent sx={{ mt: 0, height: 'fit-content' }}>
-        <TextField
-          label="Insira a URL para gerar o QR Code"
-          fullWidth
-          margin="normal"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
+      <TextField
+        fullWidth
+        autoFocus
+        label="Link"
+        placeholder="https://"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        sx={{ mt: 1 }}
+      />
+      {/* claro nos dois temas: é o papel em que o código vai ser lido */}
+      <Box
+        sx={{
+          display: 'grid',
+          placeItems: 'center',
+          minHeight: 260,
+          mt: 2,
+          p: 2,
+          borderRadius: 3,
+          ...(url
+            ? { backgroundColor: '#fff' }
+            : { border: '2px dashed', borderColor: 'border' }),
+        }}
+      >
         {url ? (
-          <div style={{ textAlign: 'center', padding: 20 }}>
-            <div>
-              <QRCodeCanvas
-                value={url}
-                size={400}
-                bgColor={colorMode === 'dark' ? '#ffffff' : '#EDEDED'}
-                fgColor={'#000000'}
-                level={'H'}
-                ref={qrRef}
-                style={{
-                  maxWidth: '200px',
-                  maxHeight: '200px',
-                  width: '100%',
-                  height: 'auto'
-                }}
-              />
-            </div>
-          </div>
-        ) : null}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, pt: 0 }}>
-        <Button
-          onClick={() => {
-            setUrl('');
-            handleClose();
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button
-          variant="contained"
-          disabled={!url}
-          onClick={downloadQRCode}
-          startIcon={<Download />}
-        >
-          Baixar QR Code
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <QRCodeCanvas
+            ref={qrRef}
+            value={url}
+            size={400}
+            level="H"
+            style={{ width: 220, height: 220 }}
+          />
+        ) : (
+          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            Cole um link e o código aparece aqui.
+          </Typography>
+        )}
+      </Box>
+    </ResponsiveModal>
   );
 }
+
 export default ModalQrCode;

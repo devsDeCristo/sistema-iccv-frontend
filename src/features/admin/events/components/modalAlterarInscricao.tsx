@@ -1,21 +1,14 @@
 import { ReactNode, useEffect, useState } from 'react';
-import {
-  alpha,
-  Box,
-  Button,
-  LinearProgress,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { ArrowForward, WarningAmberRounded } from '@mui/icons-material';
+import { Alert, alpha, Box, Button, Typography, useTheme } from '@mui/material';
+import { ArrowForward } from '@mui/icons-material';
+import { CartaoDeEscolha } from '../../../../components/cartaoDeEscolha';
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import CustomChip from '../../../../components/customChip';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
 import { User } from '../../../../types/user';
 import { formatCurrency } from '../../../../utils';
+import { emVariasLinhas, lotacaoDoGrupo } from './painel/estilos';
 import { usePutAlterarInscricao } from '../api/putAlterarInscricao';
 import { toast } from 'react-toastify';
 import {
@@ -51,20 +44,6 @@ type Inscricao = {
 };
 
 /**
- * A vaga do grupo como o servidor conta: os inscritos de todas as regras dele
- * contra a capacidade. Capacidade vazia é sem limite; zero é cheio.
- */
-const vagasDo = (grupo?: GroupRole) => {
-  const inscritos = (grupo?.roles ?? []).reduce(
-    (total, regra) => total + (regra.registered ?? 0),
-    0
-  );
-  const capacidade = grupo?.capacity ?? null;
-  if (capacidade === null) return { inscritos, capacidade, cabe: true };
-  return { inscritos, capacidade, cabe: inscritos < capacidade };
-};
-
-/**
  * Troca a regra da pessoa no grupo da aba aberta, ou leva a pessoa para outro
  * grupo. As inscrições dela nos outros grupos ficam como estão.
  *
@@ -82,7 +61,7 @@ export function ModalAlterarInscricao({
   grupos,
   grupoAtual,
 }: Props) {
-  const theme = useTheme();
+  const { palette } = useTheme();
   const inscricoes = (user?.groupsRegistration ?? []) as Inscricao[];
   const atual = inscricoes.find((g) => g.name === grupoAtual);
   const regraAtual = atual?.roles[0];
@@ -101,8 +80,9 @@ export function ModalAlterarInscricao({
   const regraNova = regras.find((r) => r.id === regraId);
   const mudouDeGrupo = !!grupoId && grupoId !== atual?.id;
   const mudou = !!regraId && regraId !== regraAtual?.id;
-  const vagas = vagasDo(grupo);
-  const semVaga = mudouDeGrupo && !vagas.cabe;
+  // a vaga como o servidor conta: os inscritos de todas as regras do grupo
+  const livres = grupo ? lotacaoDoGrupo(grupo).livres : null;
+  const semVaga = mudouDeGrupo && livres === 0;
 
   // a pessoa já está nesse outro grupo: o servidor recusa duas regras no
   // mesmo grupo
@@ -158,72 +138,40 @@ export function ModalAlterarInscricao({
     ['PAID', 'IN_ANALYSIS'].includes(regraAtual?.paymentStatus ?? '');
   const diferenca = regraNova ? regraNova.price - (regraAtual?.price ?? 0) : 0;
 
-  const cartao = (
+  const lado = (
     rotulo: string,
-    nomeDoGrupo: ReactNode,
+    nomeDoGrupo: string | undefined,
     regra: { description: string; price: number } | undefined,
     destaque: boolean,
     aviso?: ReactNode
   ) => (
     <Box
-      sx={{
+      sx={(theme) => ({
         flex: 1,
         minWidth: 0,
-        p: 1.75,
-        borderRadius: 2,
-        border: 1,
-        borderStyle: regra ? 'solid' : 'dashed',
-        borderColor: destaque ? 'primary.main' : 'divider',
-        bgcolor: destaque
-          ? alpha(theme.palette.primary.main, 0.06)
+        p: 1.5,
+        borderRadius: 2.5,
+        border: `1px ${regra ? 'solid' : 'dashed'}`,
+        borderColor: destaque ? 'primary.main' : 'border',
+        backgroundColor: destaque
+          ? alpha(theme.palette.primary.main, 0.08)
           : 'transparent',
-        transition: 'border-color .2s, background-color .2s',
-      }}
+      })}
     >
-      <Typography
-        fontSize={11}
-        fontWeight={700}
-        letterSpacing="0.08em"
-        color={destaque ? 'primary.main' : 'text.secondary'}
-        textTransform="uppercase"
-      >
+      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
         {rotulo}
       </Typography>
-      <Typography fontWeight={700} noWrap sx={{ mt: 0.5 }}>
-        {nomeDoGrupo || '—'}
+      <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+        {nomeDoGrupo || 'Sem grupo'}
       </Typography>
-      {regra ? (
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          flexWrap="wrap"
-          sx={{ mt: 1 }}
-        >
-          <CustomChip
-            size="small"
-            label={regra.description}
-            customColor={theme.palette.chips.info}
-          />
-          <Typography fontSize={13} color="text.secondary">
-            {formatCurrency(regra.price)}
-          </Typography>
-        </Stack>
-      ) : (
-        <Typography fontSize={13} color="text.secondary" sx={{ mt: 1 }}>
-          Escolha a regra
-        </Typography>
-      )}
+      <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+        {regra
+          ? `${regra.description}, ${formatCurrency(regra.price)}`
+          : 'Escolha a regra'}
+      </Typography>
       {aviso}
     </Box>
   );
-
-  const percentual =
-    vagas.capacidade && vagas.capacidade > 0
-      ? Math.min(100, (vagas.inscritos / vagas.capacidade) * 100)
-      : 100;
-  const livres =
-    vagas.capacidade === null ? 0 : vagas.capacidade - vagas.inscritos;
 
   return (
     <ResponsiveModal
@@ -231,20 +179,15 @@ export function ModalAlterarInscricao({
       onClose={onClose}
       disableClose={isLoading}
       maxWidth="sm"
-      title={
-        <>
-          Alterar inscrição
-          <Typography component="span" display="block" color="text.secondary">
-            {user?.fullName}
-          </Typography>
-        </>
-      }
+      title="Alterar inscrição"
+      subtitulo={user?.fullName}
       actions={
         <>
-          <Button onClick={onClose} disabled={isLoading}>
+          <Button size="large" onClick={onClose} disabled={isLoading}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={salvar}
             disabled={!mudou || semVaga || isLoading}
@@ -254,13 +197,15 @@ export function ModalAlterarInscricao({
         </>
       }
     >
-      {/* de → para: a inscrição de hoje e como ela fica */}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems="stretch"
-        gap={1.5}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: 'stretch',
+          gap: 1,
+        }}
       >
-        {cartao(
+        {lado(
           'Atual',
           atual?.name,
           regraAtual,
@@ -269,7 +214,7 @@ export function ModalAlterarInscricao({
           pago && (
             <CustomChip
               size="small"
-              sx={{ mt: 1 }}
+              sx={{ mt: 0.75 }}
               label={
                 regraAtual?.paymentStatus === 'PAID'
                   ? 'Já pago'
@@ -277,163 +222,120 @@ export function ModalAlterarInscricao({
               }
               customColor={
                 regraAtual?.paymentStatus === 'PAID'
-                  ? theme.palette.chips.success
-                  : theme.palette.chips.alert
+                  ? palette.chips.success
+                  : palette.chips.alert
               }
             />
           )
         )}
-        <Box
+        <ArrowForward
+          aria-hidden
           sx={{
             alignSelf: 'center',
-            color: mudou ? 'primary.main' : 'text.disabled',
-            display: 'flex',
-            transform: { xs: 'rotate(90deg)', sm: 'none' },
+            fontSize: 20,
+            color: mudou ? 'primary.main' : 'text.secondary',
+            rotate: { xs: '90deg', sm: 'none' },
           }}
-        >
-          <ArrowForward />
-        </Box>
-        {cartao('Nova', grupo?.name, regraNova, mudou)}
-      </Stack>
+        />
+        {lado('Nova', grupo?.name, regraNova, mudou)}
+      </Box>
 
-      <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} sx={{ mt: 3 }}>
-        <TextField
-          select
-          fullWidth
-          size="small"
-          label="Grupo"
-          value={grupoId}
-          onChange={(e) => trocarGrupo(e.target.value)}
-          disabled={isLoading}
-        >
-          {grupos.map((g) => (
-            <MenuItem key={g.id} value={g.id} disabled={jaEstaEm(g.id)}>
-              {g.name}
-              {g.id === atual?.id ? ' · atual' : ''}
-              {jaEstaEm(g.id) ? ' · a pessoa já está nele' : ''}
-            </MenuItem>
-          ))}
-        </TextField>
+      <Typography
+        component="h3"
+        sx={{ mt: 2.5, mb: 1, fontSize: 14, fontWeight: 600 }}
+      >
+        Grupo
+      </Typography>
+      <FiltroEmBotoes
+        rotulo="Grupo"
+        valor={grupoId}
+        onChange={trocarGrupo}
+        opcoes={grupos.map((g) => ({
+          valor: g.id ?? '',
+          rotulo:
+            g.id === atual?.id
+              ? `${g.name} (atual)`
+              : jaEstaEm(g.id)
+                ? `${g.name} (já está nele)`
+                : g.name,
+          desabilitada: isLoading || jaEstaEm(g.id),
+        }))}
+        sx={emVariasLinhas}
+      />
+      <Typography
+        sx={{
+          mt: 1,
+          fontSize: 13,
+          color: semVaga ? 'error.main' : 'text.secondary',
+        }}
+      >
+        {!mudouDeGrupo
+          ? 'No mesmo grupo, a vaga da pessoa continua a mesma.'
+          : semVaga
+            ? `Não cabe: libere uma vaga em ${grupo?.name} ou aumente a capacidade do grupo antes de trocar.`
+            : `${
+                livres === null
+                  ? 'Sem limite de vagas.'
+                  : `${livres === 1 ? 'Há 1 vaga livre' : `Há ${livres} vagas livres`} em ${grupo?.name}.`
+              } Quarto ou transporte restrito ao grupo antigo: a pessoa sai dele ao salvar.`}
+      </Typography>
 
-        <TextField
-          select
-          fullWidth
-          size="small"
-          label="Regra"
-          value={regraId}
-          onChange={(e) => setRegraId(e.target.value)}
-          disabled={isLoading || !regras.length}
-        >
-          {regras.map((regra) => (
-            <MenuItem key={regra.id} value={regra.id}>
-              {regra.description} · {formatCurrency(regra.price)}
-              {regra.id === regraAtual?.id ? ' · atual' : ''}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Stack>
+      <Typography
+        component="h3"
+        sx={{ mt: 2.5, mb: 1, fontSize: 14, fontWeight: 600 }}
+      >
+        Regra
+      </Typography>
+      <Box
+        role="radiogroup"
+        aria-label="Regra"
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { sm: 'repeat(2, minmax(0, 1fr))' },
+          gap: 1,
+        }}
+      >
+        {regras.map((regra) => (
+          <CartaoDeEscolha
+            key={regra.id}
+            marcado={regra.id === regraId}
+            onEscolher={() => !isLoading && setRegraId(regra.id ?? '')}
+            titulo={regra.description}
+            apoio={formatCurrency(regra.price)}
+            etiqueta={regra.id === regraAtual?.id ? 'Atual' : undefined}
+          />
+        ))}
+      </Box>
 
-      {/* a vaga só conta quando a pessoa muda de grupo: dentro do mesmo
-          grupo ela continua ocupando a mesma */}
-      {mudouDeGrupo ? (
-        <Box sx={{ mt: 2.5 }}>
-          <Stack direction="row" justifyContent="space-between" gap={1}>
-            <Typography fontSize={13} fontWeight={600}>
-              Vagas em {grupo?.name}
-            </Typography>
-            <Typography
-              fontSize={13}
-              fontWeight={600}
-              color={vagas.cabe ? 'success.main' : 'error.main'}
-            >
-              {vagas.capacidade === null
-                ? 'Sem limite'
-                : vagas.cabe
-                  ? `${livres} ${livres > 1 ? 'livres' : 'livre'}`
-                  : 'Grupo cheio'}
-            </Typography>
-          </Stack>
-          {vagas.capacidade !== null && (
-            <>
-              <LinearProgress
-                variant="determinate"
-                value={percentual}
-                color={vagas.cabe ? 'success' : 'error'}
-                sx={{ mt: 1, height: 6, borderRadius: 3 }}
-              />
-              <Typography fontSize={12} color="text.secondary" sx={{ mt: 0.5 }}>
-                {vagas.inscritos} de {vagas.capacidade} ocupadas
-                {vagas.cabe ? ' · a pessoa vai ocupar uma das livres' : ''}
-              </Typography>
-            </>
-          )}
-          {vagas.cabe && (
-            <Typography fontSize={12} color="text.secondary" sx={{ mt: 1 }}>
-              Quarto ou transporte restrito ao grupo antigo: a pessoa sai dele
-              ao salvar.
-            </Typography>
-          )}
-          {!vagas.cabe && (
-            <Typography fontSize={13} color="error.main" sx={{ mt: 1 }}>
-              Não cabe: libere uma vaga em {grupo?.name} ou aumente a capacidade
-              do grupo antes de trocar.
-            </Typography>
-          )}
-        </Box>
-      ) : (
-        <Typography fontSize={13} color="text.secondary" sx={{ mt: 2.5 }}>
-          Troca dentro do mesmo grupo: a vaga da pessoa continua a mesma.
-        </Typography>
-      )}
-
-      {/* o que acontece com o dinheiro é a outra pergunta de quem troca */}
       {/* sem vaga a troca nem acontece: fica só o aviso da vaga */}
       {mudou && !semVaga && (
-        <Box
-          sx={{
-            mt: 2,
-            p: 1.5,
-            borderRadius: 2,
-            // aviso, e não informação: a troca mexe no dinheiro da pessoa
-            bgcolor: alpha(theme.palette.warning.main, 0.12),
-            border: 1,
-            borderColor: alpha(theme.palette.warning.main, 0.35),
-            display: 'flex',
-            gap: 1,
-          }}
-        >
-          <WarningAmberRounded
-            fontSize="small"
-            sx={{ color: 'warning.main', mt: '1px' }}
-          />
-          <Typography fontSize={13} color="text.primary">
-            {diferenca !== 0 && (
-              <>
-                {/* entre os preços: a cobrança ainda abate o desconto da
-                    pessoa, que o servidor aplica */}
-                Diferença entre as regras:{' '}
-                <strong>
-                  {diferenca > 0 ? '+' : '−'}
-                  {formatCurrency(Math.abs(diferenca))}
-                </strong>
-                .{' '}
-              </>
-            )}
-            {pago
-              ? diferenca > 0
-                ? 'O pagamento já feito segue com a pessoa, e a diferença vira uma cobrança nova.'
-                : diferenca < 0
-                  ? 'O pagamento já feito segue com a pessoa; a devolução da diferença é feita por fora.'
-                  : 'O pagamento já feito segue com a pessoa.'
-              : semCobranca
-                ? regraNova?.price
-                  ? 'A inscrição de hoje é sem cobrança: ela passa a ter o valor da nova regra, e a cobrança fica para a pessoa pagar.'
-                  : 'A inscrição continua sem cobrança.'
-                : regraAtual?.paymentStatus
-                  ? 'A cobrança em aberto passa a ter o valor da nova regra, e o link de pagamento antigo deixa de valer.'
-                  : 'Se a nova regra tiver valor, a cobrança é criada para a pessoa pagar.'}
-          </Typography>
-        </Box>
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          {diferenca !== 0 && (
+            <>
+              {/* entre os preços: a cobrança ainda abate o desconto da
+                  pessoa, que o servidor aplica */}
+              Diferença entre as regras:{' '}
+              <strong>
+                {diferenca > 0 ? '+' : '−'}
+                {formatCurrency(Math.abs(diferenca))}
+              </strong>
+              .{' '}
+            </>
+          )}
+          {pago
+            ? diferenca > 0
+              ? 'O pagamento já feito segue com a pessoa, e a diferença vira uma cobrança nova.'
+              : diferenca < 0
+                ? 'O pagamento já feito segue com a pessoa; a devolução da diferença é feita por fora.'
+                : 'O pagamento já feito segue com a pessoa.'
+            : semCobranca
+              ? regraNova?.price
+                ? 'A inscrição de hoje é sem cobrança: ela passa a ter o valor da nova regra, e a cobrança fica para a pessoa pagar.'
+                : 'A inscrição continua sem cobrança.'
+              : regraAtual?.paymentStatus
+                ? 'A cobrança em aberto passa a ter o valor da nova regra, e o link de pagamento antigo deixa de valer.'
+                : 'Se a nova regra tiver valor, a cobrança é criada para a pessoa pagar.'}
+        </Alert>
       )}
     </ResponsiveModal>
   );

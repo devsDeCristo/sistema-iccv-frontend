@@ -8,25 +8,23 @@ import {
   InputAdornment,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
 import {
   Block,
-  CheckCircleOutline,
   ContentCopy,
-  DoNotDisturbOn,
   LocalOfferOutlined,
-  TaskAlt,
   WarningAmberRounded,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 
 import { ResponsiveModal } from '../../../../components/responsiveModal';
-import { NavTabs } from '../../../../components/navTabs';
+import { SimboloCarregando } from '../../../../components/loading';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
+import { Parte } from './painel/pecasDoPainel';
 import CustomChip from '../../../../components/customChip';
 import { formatCurrency, formatDateTime } from '../../../../utils';
 import { formatarPercentual } from '../../../events/taxaDeServico';
@@ -90,24 +88,17 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
 
   const { papel, styles } = useEstiloDeIngresso(theme.palette.primary.main);
 
-  const STATUS: Record<
-    Voucher['status'],
-    { rotulo: string; cor: string; icone: JSX.Element }
-  > = {
+  const STATUS = {
     AVAILABLE: {
       rotulo: 'Disponível',
+      todos: 'Disponíveis',
       cor: theme.palette.chips.success,
-      icone: <CheckCircleOutline sx={{ fontSize: 18 }} />,
     },
-    USED: {
-      rotulo: 'Usado',
-      cor: theme.palette.chips.info,
-      icone: <TaskAlt sx={{ fontSize: 18 }} />,
-    },
+    USED: { rotulo: 'Usado', todos: 'Usados', cor: theme.palette.chips.info },
     CANCELED: {
       rotulo: 'Cancelado',
+      todos: 'Cancelados',
       cor: theme.palette.chips.canceled,
-      icone: <DoNotDisturbOn sx={{ fontSize: 18 }} />,
     },
   };
 
@@ -140,75 +131,37 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
       open={open}
       onClose={onClose}
       disableClose={ocupado}
-      // 80% da página no computador; no celular segue a folha de baixo
-      maxWidth={false}
+      maxWidth="lg"
       fullHeight
-      sx={{ '& .MuiDialog-paper': { width: '80vw', height: '80vh' } }}
-      title={
-        <Box>
-          <Typography fontWeight={700} fontSize={18}>
-            Vouchers de desconto
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Cada código vale uma vez, em um ingresso deste evento
-          </Typography>
-        </Box>
-      }
-      actions={
-        <Button onClick={onClose} disabled={ocupado} color="inherit">
-          Fechar
-        </Button>
-      }
+      title="Vouchers de desconto"
+      subtitulo="Cada código vale uma vez, em um ingresso deste evento"
     >
-      <Stack spacing={2.5}>
-        {/* gerar */}
-        <Box
-          sx={{
-            ...papel,
-            p: 2,
-            borderRadius: `${Number(theme.shape.borderRadius) * 3}px`,
-          }}
-        >
-          <Typography fontWeight={700} fontSize={15}>
-            Novo voucher
-          </Typography>
-          <Typography variant="caption" color="text.secondary" component="p">
+      <Stack gap={2}>
+        <Parte titulo="Novo voucher">
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
             O desconto entra na hora em que o inscrito aplica o código. Não soma
             com desconto que o ingresso já tenha (fica o maior); em R$, sai só
             do ingresso e, se passar do preço, deixa o ingresso de graça.
           </Typography>
 
           <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1}
-            mt={1.5}
-            alignItems={{ sm: 'center' }}
+            direction="row"
+            flexWrap={{ xs: 'wrap', md: 'nowrap' }}
+            alignItems="flex-end"
+            gap={1.5}
+            sx={{ mt: 2 }}
           >
-            <ToggleButtonGroup
-              exclusive
-              size="small"
-              value={tipo}
-              onChange={(_, novo) => novo && setTipo(novo)}
-              aria-label="Tipo de desconto"
-              sx={{ height: 40, flexShrink: 0 }}
-            >
-              <ToggleButton
-                value="PERCENT"
-                aria-label="Percentual"
-                sx={{ px: 2, fontWeight: 700 }}
-              >
-                %
-              </ToggleButton>
-              <ToggleButton
-                value="AMOUNT"
-                aria-label="Valor em reais"
-                sx={{ px: 2, fontWeight: 700 }}
-              >
-                R$
-              </ToggleButton>
-            </ToggleButtonGroup>
+            <FiltroEmBotoes
+              rotulo="Tipo de desconto"
+              valor={tipo}
+              onChange={setTipo}
+              opcoes={[
+                { valor: 'PERCENT', rotulo: '%' },
+                { valor: 'AMOUNT', rotulo: 'R$' },
+              ]}
+              sx={{ width: { xs: 1, sm: 'auto' } }}
+            />
             <TextField
-              size="small"
               label={tipo === 'PERCENT' ? 'Percentual' : 'Valor'}
               value={desconto}
               // vírgula é o decimal; o ponto (milhar, "1.500") sai na hora,
@@ -232,18 +185,18 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                       ),
                     }
               }
-              sx={{ flex: 1 }}
+              sx={{ flex: '1 1 140px' }}
             />
             <TextField
-              size="small"
               label="Quantidade"
               type="number"
               value={quantidade}
               onChange={(e) => setQuantidade(e.target.value)}
               inputProps={{ min: 1, max: 100 }}
-              sx={{ width: { sm: 120 } }}
+              sx={{ flex: { xs: '1 1 110px', sm: '0 0 120px' } }}
             />
             <Button
+              size="large"
               variant="contained"
               disabled={!valido || ocupado}
               onClick={gerarVouchers}
@@ -254,72 +207,52 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                   <LocalOfferOutlined />
                 )
               }
-              sx={{ flexShrink: 0, height: 40 }}
+              sx={{ flex: { xs: '1 0 100%', sm: 'none' } }}
             >
               Gerar
             </Button>
           </Stack>
-        </Box>
+        </Parte>
 
         {/* a lista */}
         {isLoading ? (
           <Box sx={{ display: 'grid', placeItems: 'center', py: 4 }}>
-            <CircularProgress size={24} />
+            <SimboloCarregando />
           </Box>
         ) : !vouchers.length ? (
-          <Stack alignItems="center" spacing={1} sx={{ py: 4 }}>
-            <Box
-              sx={{
-                ...styles.selo,
-                width: 56,
-                height: 56,
-                color: 'text.secondary',
-                backgroundColor: alpha(theme.palette.text.primary, 0.06),
-              }}
-            >
-              <LocalOfferOutlined />
-            </Box>
-            <Typography fontWeight={600}>Nenhum voucher ainda</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Os códigos gerados aparecem aqui, com quem usou cada um.
-            </Typography>
-          </Stack>
+          <EstadoVazio
+            solto
+            desenho={
+              <LocalOfferOutlined
+                sx={{ '&&': { fontSize: 40 }, color: 'text.secondary' }}
+              />
+            }
+            titulo="Nenhum voucher ainda"
+          >
+            Os códigos gerados aparecem aqui, com quem usou cada um.
+          </EstadoVazio>
         ) : (
-          <Stack spacing={1.5}>
+          <Stack gap={1.5}>
             <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={1}
-              alignItems={{ sm: 'center' }}
+              direction={{ xs: 'column', md: 'row' }}
+              alignItems={{ md: 'center' }}
               justifyContent="space-between"
+              gap={1}
             >
-              <NavTabs
-                bare
-                iconesNoCelular
-                value={filtro}
+              <FiltroEmBotoes
+                rotulo="Mostrar vouchers"
+                valor={filtro}
                 onChange={setFiltro}
-                options={[
-                  {
-                    value: 'TODOS',
-                    label: 'Todos',
-                    icon: <LocalOfferOutlined sx={{ fontSize: 18 }} />,
-                    contagem: contar('TODOS'),
-                  },
-                  ...(['AVAILABLE', 'USED', 'CANCELED'] as const).map((s) => ({
-                    value: s,
-                    label:
-                      s === 'AVAILABLE'
-                        ? 'Disponíveis'
-                        : s === 'USED'
-                          ? 'Usados'
-                          : 'Cancelados',
-                    icon: STATUS[s].icone,
-                    contagem: contar(s),
-                  })),
-                ]}
+                opcoes={(
+                  ['TODOS', 'AVAILABLE', 'USED', 'CANCELED'] as const
+                ).map((f) => ({
+                  valor: f,
+                  rotulo: `${f === 'TODOS' ? 'Todos' : STATUS[f].todos} ${contar(f)}`,
+                }))}
+                sx={{ flexWrap: 'wrap' }}
               />
               {disponiveis.length > 0 && (
                 <Button
-                  size="small"
                   startIcon={<ContentCopy fontSize="small" />}
                   onClick={() =>
                     copiar(
@@ -329,7 +262,7 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                         : `${disponiveis.length} códigos copiados`
                     )
                   }
-                  sx={{ flexShrink: 0, alignSelf: { xs: 'flex-end' } }}
+                  sx={{ flexShrink: 0 }}
                 >
                   Copiar disponíveis
                 </Button>
@@ -338,16 +271,14 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
 
             {!visiveis.length && (
               <Typography
-                variant="body2"
                 color="text.secondary"
                 textAlign="center"
-                sx={{ py: 2 }}
+                sx={{ py: 2, fontSize: 14 }}
               >
                 Nenhum voucher neste filtro.
               </Typography>
             )}
 
-            {/* com 80% da largura, os cupons dividem a linha */}
             <Box
               sx={{
                 display: 'grid',
@@ -373,7 +304,7 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                       <Stack direction="row" alignItems="center" spacing={0.5}>
                         <Typography
                           fontFamily="monospace"
-                          fontWeight={700}
+                          fontWeight={600}
                           fontSize={18}
                           letterSpacing={2}
                           sx={{
@@ -389,7 +320,7 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                             aria-label={`Copiar o código ${v.code}`}
                             onClick={() => copiar(v.code, 'Código copiado')}
                           >
-                            <ContentCopy sx={{ fontSize: 16 }} />
+                            <ContentCopy sx={{ fontSize: 18 }} />
                           </IconButton>
                         </Tooltip>
                         <Box flex={1} />
@@ -449,21 +380,20 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                       </Stack>
 
                       <Typography
-                        variant="caption"
                         color="text.secondary"
                         component="div"
-                        mt={0.75}
+                        sx={{ mt: 0.75, fontSize: 13 }}
                       >
                         {v.status === 'USED' ? (
                           <>
-                            Usado por <b>{v.usedBy ?? '—'}</b> em{' '}
+                            Usado por <b>{v.usedBy ?? 'alguém'}</b> em{' '}
                             {formatDateTime(v.usedAt)}
-                            {v.ticket && <> · {v.ticket}</>}
+                            {v.ticket && <>, {v.ticket}</>}
                           </>
                         ) : v.status === 'CANCELED' ? (
                           `Cancelado em ${formatDateTime(v.canceledAt)}`
                         ) : (
-                          `Gerado por ${v.createdBy ?? '—'} em ${formatDateTime(
+                          `Gerado por ${v.createdBy ?? 'alguém'} em ${formatDateTime(
                             v.createdAt
                           )}`
                         )}
@@ -482,16 +412,17 @@ function ModalVouchers({ open, eventId, onClose }: Props) {
                         <LocalOfferOutlined sx={{ fontSize: 18 }} />
                       </Box>
                       <Typography
-                        fontWeight={800}
-                        fontSize={17}
-                        sx={{ whiteSpace: 'nowrap' }}
+                        sx={{
+                          fontSize: 18,
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                        }}
                       >
                         {descontoDo(v)}
                       </Typography>
                       <Typography
-                        variant="caption"
                         color="text.secondary"
-                        lineHeight={1}
+                        sx={{ fontSize: 12, lineHeight: 1 }}
                       >
                         de desconto
                       </Typography>

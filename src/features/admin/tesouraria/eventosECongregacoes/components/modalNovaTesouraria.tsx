@@ -14,6 +14,7 @@ import { ResponsiveModal } from '../../../../../components/responsiveModal';
 import { InputDatePicker } from '../../../../../components/inputDatePicker';
 import { useGetEvents } from '../../../events/api/getEvents';
 import { Event } from '../../../events/types';
+import { segmentadoSx } from '../../components/estilos';
 import { TesourariaNaLista } from '../modelo';
 import { useCriarTesouraria, useTesourarias } from '../api';
 
@@ -92,11 +93,12 @@ function ModalNovaTesouraria({ open, churchId, onClose, onCriada }: Props) {
       title="Nova tesouraria de evento"
       actions={
         <>
-          <Button onClick={onClose} color="inherit">
+          <Button size="large" onClick={onClose} color="inherit">
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={criar}
             disabled={!pronto || !churchId || criarNaApi.isLoading}
           >
@@ -109,16 +111,13 @@ function ModalNovaTesouraria({ open, churchId, onClose, onCriada }: Props) {
         <ToggleButtonGroup
           exclusive
           fullWidth
-          size="small"
+          aria-label="De que evento"
           value={tipo}
           onChange={(_, novo) => novo && setTipo(novo)}
+          sx={segmentadoSx}
         >
-          <ToggleButton value="SISTEMA" sx={{ textTransform: 'none' }}>
-            Evento do sistema
-          </ToggleButton>
-          <ToggleButton value="FORA" sx={{ textTransform: 'none' }}>
-            Evento fora do sistema
-          </ToggleButton>
+          <ToggleButton value="SISTEMA">Evento do sistema</ToggleButton>
+          <ToggleButton value="FORA">Evento fora do sistema</ToggleButton>
         </ToggleButtonGroup>
 
         {tipo === 'SISTEMA' ? (
@@ -144,7 +143,7 @@ function ModalNovaTesouraria({ open, churchId, onClose, onCriada }: Props) {
               >
                 <Stack>
                   <Typography fontSize={14}>{e.nome}</Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography sx={{ fontSize: 13 }} color="text.secondary">
                     {e.periodo}
                     {comTesouraria.has(e.id) ? ' · já tem tesouraria' : ''}
                   </Typography>
@@ -153,12 +152,13 @@ function ModalNovaTesouraria({ open, churchId, onClose, onCriada }: Props) {
             ))}
           </TextField>
         ) : (
-          <>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               size="small"
               label="Nome"
               required
               autoFocus
+              fullWidth
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Jantar de confraternização"
@@ -173,7 +173,7 @@ function ModalNovaTesouraria({ open, churchId, onClose, onCriada }: Props) {
                 field: { clearable: true },
               }}
             />
-          </>
+          </Stack>
         )}
       </Stack>
     </ResponsiveModal>

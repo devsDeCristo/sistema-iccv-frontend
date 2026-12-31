@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   IconButton,
-  keyframes,
   ListItemIcon,
   Menu,
   MenuItem,
@@ -26,6 +25,7 @@ import {
 } from '@mui/icons-material';
 
 import { ConfirmModal } from '../../../../components/ConfirmModal';
+import { PontoAoVivo } from '../../../../components/pontoAoVivo';
 import { ProviderLogo } from './providerLogo';
 import { BotaoDasTaxas, ProviderFees } from './providerFees';
 import { FormasAceitas, SeloEmTeste } from './selos';
@@ -50,11 +50,6 @@ interface Props {
   integracao: PaymentProviderIntegration;
   onConfigurar: () => void;
 }
-
-const pulsacao = keyframes`
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent) }
-  60%, 100% { box-shadow: 0 0 0 7px transparent }
-`;
 
 /**
  * O cartão de um gateway já cadastrado na igreja (os demais ficam no
@@ -204,17 +199,7 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
             color: ligada ? verde : 'text.secondary',
           }}
         >
-          <Box
-            component="span"
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              bgcolor: 'currentColor',
-              animation: ligada ? `${pulsacao} 2.4s infinite` : 'none',
-              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-            }}
-          />
+          <PontoAoVivo parado={!ligada} />
           {ligada ? 'Recebendo' : 'Desligada'}
           {integracao.mode === 'SANDBOX' && (
             <Box component="span" sx={{ color: 'warning.main' }}>

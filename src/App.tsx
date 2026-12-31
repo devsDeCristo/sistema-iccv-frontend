@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ToastContainer } from 'react-toastify';
 import { RouterProvider } from 'react-router-dom';
 import { CssBaseline } from '@mui/material';
@@ -25,7 +25,8 @@ const abrindo = <Loading sx={{ minHeight: '100vh' }} />;
 
 function AppContent() {
   const { theme } = useThemeContext();
-  const router = routers();
+  // uma vez só: recriar a cada troca de tema remontava a página inteira
+  const [router] = useState(routers);
 
   return (
     <ThemeProvider theme={theme}>

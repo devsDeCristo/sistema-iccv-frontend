@@ -66,10 +66,9 @@ function AgendamentosDaNoticia({
           key={agendamento.id}
           sx={{
             p: 1.5,
-            borderRadius: 2,
-            border: '1px solid',
-            borderColor: 'divider',
-            opacity: 0.7,
+            borderRadius: 3,
+            border: '1px dashed',
+            borderColor: 'border',
           }}
         >
           <Stack
@@ -77,29 +76,18 @@ function AgendamentosDaNoticia({
             alignItems={{ xs: 'stretch', sm: 'center' }}
             gap={1.5}
           >
-            <TextField
-              select
-              size="small"
-              disabled
-              value="ONCE"
-              sx={{ minWidth: 150 }}
-            >
+            <TextField select disabled value="ONCE" sx={{ minWidth: 150 }}>
               <MenuItem value="ONCE">Uma vez</MenuItem>
             </TextField>
             <TextField
               type="datetime-local"
-              size="small"
               disabled
               value={paraCampo(agendamento.runAt)}
               sx={{ flex: 1 }}
             />
           </Stack>
 
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: 'block', mt: 1 }}
-          >
+          <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>
             {agendamento.lastRunAt
               ? `Disparado em ${dayjs(agendamento.lastRunAt).format(
                   'DD/MM [às] HH:mm'
@@ -119,21 +107,26 @@ function AgendamentosDaNoticia({
             key={agendamento.id ?? `novo-${indice}`}
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 3,
               border: '1px solid',
-              borderColor: problema ? 'error.main' : 'divider',
+              borderColor: problema ? 'error.main' : 'border',
             }}
           >
             <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              alignItems={{ xs: 'stretch', sm: 'center' }}
-              gap={1.5}
+              direction="row"
+              alignItems="center"
+              gap={1}
+              // no celular, a repetição e a lixeira em cima e o resto embaixo
+              flexWrap={{ xs: 'wrap', sm: 'nowrap' }}
             >
               <TextField
                 select
-                size="small"
                 value={agendamento.kind}
-                sx={{ minWidth: 150 }}
+                inputProps={{ 'aria-label': 'Repetição' }}
+                sx={{
+                  order: { xs: -2, sm: 0 },
+                  flex: { xs: 1, sm: '0 0 132px' },
+                }}
                 onChange={(evento) =>
                   trocar(indice, {
                     kind: evento.target.value as NewsSchedule['kind'],
@@ -147,10 +140,12 @@ function AgendamentosDaNoticia({
               {agendamento.kind === 'ONCE' ? (
                 <TextField
                   type="datetime-local"
-                  size="small"
                   value={paraCampo(agendamento.runAt)}
-                  inputProps={{ min: dayjs().format('YYYY-MM-DDTHH:mm') }}
-                  sx={{ flex: 1 }}
+                  inputProps={{
+                    min: dayjs().format('YYYY-MM-DDTHH:mm'),
+                    'aria-label': 'Data e hora',
+                  }}
+                  sx={{ flex: { xs: '1 0 100%', sm: 1 } }}
                   onChange={(evento) =>
                     trocar(indice, {
                       runAt: evento.target.value
@@ -162,12 +157,12 @@ function AgendamentosDaNoticia({
               ) : (
                 <>
                   <ToggleButtonGroup
-                    size="small"
                     value={agendamento.weekdays ?? []}
                     onChange={(_, dias: number[]) =>
                       trocar(indice, { weekdays: [...dias].sort() })
                     }
                     aria-label="Dias da semana"
+                    sx={{ flex: { xs: '1 0 100%', sm: 'none' } }}
                   >
                     {DIAS.map((letra, dia) => (
                       <ToggleButton
@@ -176,8 +171,11 @@ function AgendamentosDaNoticia({
                         aria-label={NOMES_DOS_DIAS[dia]}
                         title={NOMES_DOS_DIAS[dia]}
                         sx={{
-                          width: 34,
-                          fontWeight: 700,
+                          flex: { xs: 1, sm: 'none' },
+                          width: { sm: 32 },
+                          px: 0,
+                          fontSize: 13,
+                          fontWeight: 600,
                           // o padrão do MUI quase não difere do desmarcado
                           '&.Mui-selected, &.Mui-selected:hover': {
                             color: 'primary.contrastText',
@@ -192,9 +190,9 @@ function AgendamentosDaNoticia({
 
                   <TextField
                     type="time"
-                    size="small"
                     value={agendamento.time ?? ''}
-                    sx={{ width: { xs: '100%', sm: 120 } }}
+                    inputProps={{ 'aria-label': 'Horário' }}
+                    sx={{ flex: { xs: '1 0 100%', sm: '0 0 104px' } }}
                     onChange={(evento) =>
                       trocar(indice, { time: evento.target.value || null })
                     }
@@ -203,9 +201,13 @@ function AgendamentosDaNoticia({
               )}
 
               <IconButton
-                size="small"
                 aria-label="Remover agendamento"
-                sx={{ alignSelf: { xs: 'flex-end', sm: 'center' } }}
+                sx={{
+                  order: { xs: -1, sm: 0 },
+                  ml: 'auto',
+                  width: { xs: 44, lg: 32 },
+                  height: { xs: 44, lg: 32 },
+                }}
                 onClick={() => onChange(value.filter((_, i) => i !== indice))}
               >
                 <DeleteOutline fontSize="small" />
@@ -214,9 +216,12 @@ function AgendamentosDaNoticia({
 
             {(problema || agendamento.nextRunAt) && (
               <Typography
-                variant="caption"
-                color={problema ? 'error' : 'text.secondary'}
-                sx={{ display: 'block', mt: 1 }}
+                role={problema ? 'alert' : undefined}
+                sx={{
+                  mt: 1,
+                  fontSize: 13,
+                  color: problema ? 'error.main' : 'text.secondary',
+                }}
               >
                 {problema ??
                   `Próximo disparo: ${dayjs(agendamento.nextRunAt).format(
@@ -231,7 +236,7 @@ function AgendamentosDaNoticia({
       <Button
         startIcon={<Add />}
         size="small"
-        sx={{ alignSelf: 'flex-start', textTransform: 'none' }}
+        sx={{ alignSelf: 'flex-start' }}
         onClick={() =>
           onChange([...value, { kind: 'WEEKLY', weekdays: [], time: '12:00' }])
         }

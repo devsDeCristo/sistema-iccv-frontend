@@ -188,8 +188,7 @@ function Documento({
             {nome ? (
               <Avatar
                 variant="rounded"
-                // '/' faz a foto que falta cair nas iniciais
-                src={foto || '/'}
+                src={foto || undefined}
                 alt="Sua foto"
                 sx={{
                   width: '100%',

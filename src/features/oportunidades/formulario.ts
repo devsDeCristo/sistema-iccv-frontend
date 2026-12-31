@@ -1,3 +1,4 @@
+import { Theme } from '@mui/material';
 import {
   Campo,
   EtapaDaCandidatura,
@@ -112,6 +113,10 @@ export function prazo(closesAt: string | null) {
   return `Encerra em ${formatarData(closesAt).slice(0, 5)}`;
 }
 
+/** O texto do `prazo` está acabando: pede a cor de atenção */
+export const prazoPerto = (ate: string | null) =>
+  !!ate && /hoje|amanhã|Faltam/.test(ate);
+
 /** A resposta como texto (lista do painel e PDF) */
 export function respostaEmTexto({ tipo, valor }: Respostas[string]) {
   if (tipo === 'CURRICULO')
@@ -171,17 +176,33 @@ export const preenchido = (
   return typeof valor === 'string' && valor.trim() !== '';
 };
 
-/** As etapas do processo, na ordem, com o nome e o tom de cada uma */
+/** As etapas do processo, na ordem, com o nome e a cor de cada uma */
 export const ETAPAS: {
   valor: EtapaDaCandidatura;
   rotulo: string;
-  tom: 'info' | 'warning' | 'secondary' | 'success' | 'error';
+  cor: (theme: Theme) => string;
 }[] = [
-  { valor: 'NEW', rotulo: 'Nova', tom: 'info' },
-  { valor: 'REVIEWING', rotulo: 'Em análise', tom: 'warning' },
-  { valor: 'INTERVIEW', rotulo: 'Entrevista', tom: 'secondary' },
-  { valor: 'SELECTED', rotulo: 'Selecionada', tom: 'success' },
-  { valor: 'DISCARDED', rotulo: 'Descartada', tom: 'error' },
+  { valor: 'NEW', rotulo: 'Nova', cor: ({ palette }) => palette.chips.info },
+  {
+    valor: 'REVIEWING',
+    rotulo: 'Em análise',
+    cor: ({ palette }) => palette.chips.alert,
+  },
+  {
+    valor: 'INTERVIEW',
+    rotulo: 'Entrevista',
+    cor: ({ palette }) => (palette.mode === 'dark' ? '#c9a2f5' : '#7a3fb0'),
+  },
+  {
+    valor: 'SELECTED',
+    rotulo: 'Selecionada',
+    cor: ({ palette }) => palette.chips.success,
+  },
+  {
+    valor: 'DISCARDED',
+    rotulo: 'Descartada',
+    cor: ({ palette }) => palette.chips.canceled,
+  },
 ];
 export const etapaDe = (valor: EtapaDaCandidatura) =>
   ETAPAS.find((e) => e.valor === valor) ?? ETAPAS[0];

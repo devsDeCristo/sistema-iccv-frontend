@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Box, CircularProgress } from '@mui/material';
 
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
+import { EstadoVazio } from '../../components/estadoVazio';
+import { Buscando } from '../../components/loading/buscando';
+import { Voltar } from '../../features/admin/users/components/voltar';
 import { getStoredUser } from '../../auth/session';
 import {
   caminhoDaProposta,
   useMinhasPropostas,
 } from '../../features/oportunidades/api';
+import { CandidaturasCarregando } from '../../features/oportunidades/components/candidaturasCarregando';
 import { PaginaDeCandidaturas } from '../../features/oportunidades/components/paginaDeCandidaturas';
 
 /**
@@ -33,21 +36,26 @@ function CandidaturasDaProposta() {
         description={
           vaga ? [vaga.title, vaga.company].join(' · ') : 'Sua vaga proposta'
         }
-        pageBack="/oportunidades?aba=propostas"
-        buttonBack
+        resumo={isLoading && <Buscando>Buscando as candidaturas</Buscando>}
+        lugarDaMarcaDagua={{ left: 460 }}
+        acimaDoTitulo={
+          <Voltar semHistorico="/oportunidades?aba=propostas">
+            Minhas propostas
+          </Voltar>
+        }
       />
       {!podeVer ? (
-        <Alert severity="info">
-          As oportunidades são só para os membros da igreja.
-        </Alert>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo="As oportunidades são só para os membros da igreja"
+        />
       ) : isLoading ? (
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
+        <CandidaturasCarregando />
       ) : !vaga ? (
-        <Alert severity="info">
-          Os candidatos aparecem aqui depois que o admin aprova a proposta.
-        </Alert>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo="Os candidatos aparecem aqui depois que o admin aprova a proposta"
+        />
       ) : (
         <PaginaDeCandidaturas
           vaga={vaga}

@@ -1,5 +1,6 @@
 import { Box, SxProps, Theme, Typography, useTheme } from '@mui/material';
 import CustomChip from '../../../../components/customChip';
+import { PontoAoVivo } from '../../../../components/pontoAoVivo';
 import { ICONE_DO_MODULO } from '../../../../constants/identidadeDosModulos';
 import { CapaDoEvento } from '../../../events/components/capaDoEvento';
 import { tonsDoEvento } from '../../../events/identidadeDoEvento';
@@ -114,26 +115,9 @@ export function FaseDoEvento({ event }: { event: Event }) {
             : fase === 'finished'
               ? 'text.secondary'
               : texto,
-        ...(fase === 'ongoing' && {
-          '&::before': {
-            content: '""',
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: 'currentColor',
-            animation: 'pulsar 2s infinite',
-            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-          },
-          '@keyframes pulsar': {
-            from: {
-              boxShadow:
-                '0 0 0 0 color-mix(in srgb, currentColor 65%, transparent)',
-            },
-            '70%, to': { boxShadow: '0 0 0 7px transparent' },
-          },
-        }),
       }}
     >
+      {fase === 'ongoing' && <PontoAoVivo />}
       {faseEmTexto(event)}
     </Typography>
   );

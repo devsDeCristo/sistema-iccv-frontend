@@ -53,11 +53,17 @@ function ModalDizimista({ churchId, dizimista, onClose }: Props) {
       title="Valor do dízimo"
       actions={
         <>
-          <Button onClick={onClose} disabled={salvar.isLoading} color="inherit">
+          <Button
+            size="large"
+            onClick={onClose}
+            disabled={salvar.isLoading}
+            color="inherit"
+          >
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={enviar}
             disabled={salvar.isLoading}
           >
@@ -73,11 +79,11 @@ function ModalDizimista({ churchId, dizimista, onClose }: Props) {
               name={dizimista.fullName}
               photoUrl={dizimista.profilePhotoUrl}
               disablePreview
-              sx={{ width: 40, height: 40 }}
+              sx={{ width: 40, height: 40, fontSize: 14 }}
             />
             <Box>
               <Typography fontWeight={600}>{dizimista.fullName}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography sx={{ fontSize: 13 }} color="text.secondary">
                 CPF {formatCPF(dizimista.cpf)}
               </Typography>
             </Box>

@@ -1,4 +1,4 @@
-import { DragEvent, ReactNode, useRef, useState } from 'react';
+import { DragEvent, ReactNode, Suspense, useRef, useState } from 'react';
 import {
   Box,
   ButtonBase,
@@ -17,8 +17,13 @@ import {
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { extensionFromDataUri, triggerDownload } from '../../../../../utils';
-import { LogoCropDialog } from '../logoCropDialog';
 import { formatarTamanho, usePreviaArquivo } from '../uploadHelpers';
+import { sobDemanda } from '../../../../../utils/sobDemanda';
+
+const LogoCropDialog = sobDemanda(
+  () => import('../logoCropDialog'),
+  'LogoCropDialog'
+);
 
 const LIMITE_ARQUIVO = 5 * 1024 * 1024;
 
@@ -263,21 +268,23 @@ function CaixaDeArquivo({
               : recomendacao)}
         </Typography>
       )}
-      {nome === 'logo' && (
-        <LogoCropDialog
-          aberto={recortando}
-          imagem={mostrado}
-          arquivo={novo}
-          onFechar={() => setRecortando(false)}
-          onConfirmar={(arquivo) => {
-            aplicar(arquivo);
-            setRecortando(false);
-          }}
-          onEscolherArquivo={() => {
-            setRecortando(false);
-            escolher();
-          }}
-        />
+      {nome === 'logo' && recortando && (
+        <Suspense>
+          <LogoCropDialog
+            aberto
+            imagem={mostrado}
+            arquivo={novo}
+            onFechar={() => setRecortando(false)}
+            onConfirmar={(arquivo) => {
+              aplicar(arquivo);
+              setRecortando(false);
+            }}
+            onEscolherArquivo={() => {
+              setRecortando(false);
+              escolher();
+            }}
+          />
+        </Suspense>
       )}
     </Box>
   );

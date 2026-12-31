@@ -1,6 +1,11 @@
 import { Navigate, Route } from 'react-router-dom';
-import { Home } from '../../../../features/admin/home';
 import { useRole } from '../../../../hooks/useRole';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const Home = sobDemanda(
+  () => import('../../../../features/admin/home'),
+  'Home'
+);
 
 /**
  * O tesoureiro(a) e o admin de evento não trabalham em igreja nenhuma: a home

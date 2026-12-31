@@ -95,7 +95,7 @@ function ArteDoAceite({ nome, aceitou, dados }: ArteDoAceiteProps) {
         <Box
           sx={{
             position: 'absolute',
-            inset: 'auto 8px 10px',
+            inset: 'auto 8px 18px',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',

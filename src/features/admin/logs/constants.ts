@@ -52,3 +52,11 @@ export const ACTION_CHIP_TONE: Record<string, 'success' | 'info' | 'error'> = {
   delete: 'error',
   deleteMany: 'error',
 };
+
+/** Como a sessão terminou, pelo motivo que o servidor guarda */
+export const FIM_DA_SESSAO = {
+  LOGOUT: 'Saiu',
+  ADMIN: 'Encerrada pelo painel',
+  BLOCKED: 'Conta bloqueada',
+  PASSWORD_CHANGED: 'Senha trocada',
+};

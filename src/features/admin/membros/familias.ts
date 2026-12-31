@@ -1,5 +1,3 @@
-import { alpha } from '@mui/material';
-
 /**
  * As famílias juntas. Em Membros cada uma é um bloco (`BlocoDaFamilia`); na
  * tabela de Dizimistas, as linhas dela vão em sequência, com uma faixa da cor à
@@ -85,25 +83,3 @@ export function comCores<T extends { id: string; name: string }>(
 /** A primeira linha da família, onde vai o nome dela */
 export const abreAFamilia = (posicao: Posicao) =>
   posicao === 'inicio' || posicao === 'unica';
-
-/** A classe da linha, para o fundo leve da família (`getRowClassName`) */
-export const classeDaFamilia = (cor: string | null) =>
-  cor ? `familia-${cor.slice(1)}` : '';
-
-/**
- * O `sx` do DataGrid que pinta o fundo das famílias e deixa a célula
- * posicionar a faixa. `alturaMinima`: a da linha, quando a altura é automática.
- */
-export const estiloDasFamilias = (alturaMinima: number) => ({
-  // a faixa se posiciona pela célula, com altura de linha fixa ou automática
-  '& .MuiDataGrid-row > .MuiDataGrid-cell': { position: 'relative' },
-  '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
-    minHeight: alturaMinima,
-  },
-  ...Object.fromEntries(
-    CORES_DAS_FAMILIAS.map((cor) => [
-      `& .familia-${cor.slice(1)}`,
-      { backgroundColor: alpha(cor, 0.07) },
-    ])
-  ),
-});

@@ -75,13 +75,21 @@ export function ReceiptPreviewModal({
               }}
             >
               <Tooltip title="Baixar comprovante">
-                <IconButton onClick={handleDownload} sx={{ color: '#fff' }}>
+                <IconButton
+                  aria-label="Baixar comprovante"
+                  onClick={handleDownload}
+                  sx={{ width: 44, height: 44, color: '#fff' }}
+                >
                   <Download />
                 </IconButton>
               </Tooltip>
 
               <Tooltip title="Fechar">
-                <IconButton onClick={onClose} sx={{ color: '#fff' }}>
+                <IconButton
+                  aria-label="Fechar"
+                  onClick={onClose}
+                  sx={{ width: 44, height: 44, color: '#fff' }}
+                >
                   <Close />
                 </IconButton>
               </Tooltip>

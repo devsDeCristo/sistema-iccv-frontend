@@ -1,13 +1,4 @@
-import {
-  Alert,
-  Button,
-  FormControlLabel,
-  Stack,
-  Switch,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
+import { Alert, Button, Stack, useMediaQuery, useTheme } from '@mui/material';
 import FileSaver from 'file-saver';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
@@ -18,6 +9,7 @@ import { PdfNameCase } from '../../../../../types/pdf';
 import { User } from '../../../../../types/user';
 import { EventDetails } from '../../types';
 import { postGenerateBadges } from '../../api/postGenerateBadges';
+import { LinhaComChave } from '../cadastro/pecas';
 import { ProgressoDoPdf } from './progressoDoPdf';
 
 const NAME_CASE_OPTIONS: { value: PdfNameCase; label: string }[] = [
@@ -123,24 +115,21 @@ function ModalGenerateBadge({
       open={open}
       onClose={closeAndSave}
       disableClose={isGenerating}
-      maxWidth="sm"
-      title="PDF Crachá"
+      maxWidth="xs"
+      title="PDF do crachá"
+      subtitulo={user?.badgeName || user?.fullName}
       actions={
         <>
-          <Button
-            onClick={closeAndSave}
-            disabled={isGenerating}
-            fullWidth={isMobile}
-          >
+          <Button size="large" onClick={closeAndSave} disabled={isGenerating}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={onGenerate}
             disabled={isGenerating}
-            fullWidth={isMobile}
           >
-            {isGenerating ? 'Gerando...' : 'Gerar PDF'}
+            {isGenerating ? 'Gerando…' : 'Gerar PDF'}
           </Button>
         </>
       }
@@ -149,19 +138,12 @@ function ModalGenerateBadge({
         ativo={isGenerating}
         titulo={`Gerando o crachá de ${user?.badgeName || user?.fullName}`}
       >
-        <Stack gap={3}>
-          <Typography variant="body2" color="text.secondary">
-            Crachá de <strong>{user?.badgeName || user?.fullName}</strong>.
-          </Typography>
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={withQrCode}
-                onChange={(e) => setWithQrCode(e.target.checked)}
-              />
-            }
-            label="QR code"
+        <Stack gap={2}>
+          <LinhaComChave
+            titulo="QR code"
+            apoio="O leitor do check-in acha a pessoa por ele"
+            ligado={withQrCode}
+            onMudar={setWithQrCode}
           />
 
           <SelectField
@@ -175,7 +157,7 @@ function ModalGenerateBadge({
           {!withQrCode && (
             <Alert severity="warning">
               Sem QR code o crachá sai só com o nome, e a entrada não pode ser
-              registrada pelo leitor — a conferência tem que ser na lista.
+              registrada pelo leitor: a conferência tem que ser na lista.
             </Alert>
           )}
         </Stack>

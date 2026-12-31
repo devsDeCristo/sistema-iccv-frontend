@@ -26,7 +26,7 @@ function getInitials(name?: string | null) {
   if (!parts.length) return '';
 
   const first = parts[0][0] ?? '';
-  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? '' : '';
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '';
 
   return (first + last).toUpperCase();
 }
@@ -51,13 +51,7 @@ function UserAvatar({
   const hasPreviewImage = !!photoUrl && !previewFailed;
 
   const avatar = (
-    <Avatar
-      alt={fullName}
-      // '/' preserva o comportamento atual: sem foto o Avatar cai no fallback
-      src={photoUrl || '/'}
-      sx={sx}
-      {...avatarProps}
-    >
+    <Avatar alt={fullName} src={photoUrl || undefined} sx={sx} {...avatarProps}>
       {initials}
     </Avatar>
   );

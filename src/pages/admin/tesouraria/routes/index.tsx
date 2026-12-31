@@ -2,15 +2,29 @@ import { Navigate, Route } from 'react-router-dom';
 import { RequireRole } from '../../../../components/requireRole';
 import { ADMIN_AREA_ROLES } from '../../../../constants/roles';
 import { useRole } from '../../../../hooks/useRole';
-import { Conciliacao } from '../conciliacao';
-import { Dizimistas } from '../dizimistas';
-import { Lancamentos } from '../lancamentos';
-import { TesourariaDeEventos } from '../eventos';
-import { TesourariaDoEvento } from '../eventos/tesouraria';
-import { TesourariaDeCongregacoes } from '../congregacoes';
-import { TesourariaDaCongregacao } from '../congregacoes/tesouraria';
-import { NaoAlocados } from '../naoAlocados';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const Conciliacao = sobDemanda(() => import('../conciliacao'), 'Conciliacao');
+const Dizimistas = sobDemanda(() => import('../dizimistas'), 'Dizimistas');
+const Lancamentos = sobDemanda(() => import('../lancamentos'), 'Lancamentos');
+const TesourariaDeEventos = sobDemanda(
+  () => import('../eventos'),
+  'TesourariaDeEventos'
+);
+const TesourariaDoEvento = sobDemanda(
+  () => import('../eventos/tesouraria'),
+  'TesourariaDoEvento'
+);
+const TesourariaDeCongregacoes = sobDemanda(
+  () => import('../congregacoes'),
+  'TesourariaDeCongregacoes'
+);
+const TesourariaDaCongregacao = sobDemanda(
+  () => import('../congregacoes/tesouraria'),
+  'TesourariaDaCongregacao'
+);
+const NaoAlocados = sobDemanda(() => import('../naoAlocados'), 'NaoAlocados');
 
 /**
  * A tesouraria da igreja (o módulo de tesouraria): a administrativa, com

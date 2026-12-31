@@ -33,7 +33,7 @@ Duas abas com endereço próprio, **Conciliação** e **Lançamentos** (`.../con
 
 #### Fechamento
 
-O mesmo do evento (`barraDoFechamento.tsx`): o admin e a tesouraria da igreja veem **Fechar tesouraria** (com confirmação). Fechada, um aviso diz quando e por quem, e nada mais entra, sai ou muda de categoria — a Conciliação fica só leitura. Só eles reabrem.
+O mesmo do evento (`fechamento.tsx`), na faixa do módulo: o admin e a tesouraria da igreja veem **Fechar tesouraria** (com confirmação). Fechada, um aviso diz quando e por quem, e nada mais entra, sai ou muda de categoria — a Conciliação fica só leitura. Só eles reabrem.
 
 #### Conciliação
 
@@ -71,7 +71,7 @@ Todas com `RequireRole` em `ADMIN_AREA_ROLES` (`src/pages/admin/tesouraria/route
 - **Telas:** `src/pages/admin/tesouraria/congregacoes/` (`index.tsx` é a lista; `tesouraria.tsx` são as abas). As rotas ficam em `src/pages/admin/tesouraria/routes`.
 - **Dados:** `src/features/admin/tesouraria/eventosECongregacoes/api.ts` (hooks) e `modelo.ts` (tipos, categorias e as contas da tela).
 - **Componentes da congregação:** `modalNovaCongregacao.tsx` e `lancamentosDaCongregacao.tsx`, em `src/features/admin/tesouraria/eventosECongregacoes/components/`.
-- **Componentes compartilhados com a tesouraria de evento** (na mesma pasta): `conciliacaoDaTesouraria.tsx`, `modalRateio.tsx`, `lancamentosDaTesouraria.tsx`, `listaDeTesourarias.tsx`, `avisoNaoAlocados.tsx` e `barraDoFechamento.tsx`.
+- **Componentes compartilhados com a tesouraria de evento** (na mesma pasta): `conciliacaoDaTesouraria.tsx`, `modalRateio.tsx`, `lancamentosDaTesouraria.tsx`, `listaDeTesourarias.tsx`, `avisoNaoAlocados.tsx` e `fechamento.tsx`.
 - **No Pluggy:** a escolha travada da conta das congregações está em `src/features/settings/integrations/pluggyForm.tsx`.
 
 ## Em aberto

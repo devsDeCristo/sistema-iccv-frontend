@@ -35,34 +35,23 @@ têm resposta: aceita, em parte e recusada; as de "aguardando" ainda não.
 - **Obrigatórios:** o asterisco vem do rótulo (`InputLabelProps.required`),
   não do `required` do campo, que acendia o balão nativo "Preencha este
   campo." do navegador.
-- **Produtos na tela** (`components/listaDeProdutos.tsx`): "2× Microfone sem
-  fio", com o ícone de link para a loja (abre em outra aba). Decidido, o
-  aceito ganha um ✓ verde e o não aceito fica riscado e apagado; sem decisão,
-  só um ponto.
 - **Divisões:** a lista se divide em **Aguardando** (Solicitado e Em
   análise), **Respondidos** (Aceito, Aceito parcialmente e Recusado) e
   **Canceladas**, cada uma com o título, a
   quantidade num chip na cor do módulo e a sua grade. Divisão vazia não
   aparece.
-- **Lista:** em cada divisão, as solicitações dela, as novas primeiro, numa grade de cards
-  (três colunas na tela grande, duas no tablet, uma no celular;
-  `components/cardDaSolicitacao.tsx`). Cada card é **a folha arrancada do
-  talão de requisições**, o card exclusivo do módulo (como o ingresso é o de
-  Eventos): o picote em cima (furos recortados com `mask`, que mostram o que
-  estiver atrás do card, e linha tracejada). O fundo e a sombra são os do
-  ingresso de Eventos, nos dois temas: o `background.paper` do tema e
-  `sombraDeCartao` (`components/listPageStyles.ts`: `drop-shadow`, que segue
-  a forma com os furos, e no escuro um contorno claro de 1px), "REQUISIÇÃO" na cor do módulo com o número (os 8 primeiros do
-  id), o **carimbo** da situação à direita, uma linha cinza de 1px (a
-  mesma das linhas do formulário), o título em até
-  duas linhas e o ministério (com o ícone) e a data em linhas de formulário.
-  No pé, quantos produtos e a igreja, ou "respondida pela igreja" quando há
-  resposta. Ao passar o mouse, a folha sobe 2px e ganha um contorno fino na
-  cor do módulo. É a mesma folha que, aberta, aparece presa na prancheta: as
-  cores de texto (`paletaDaFolha.ts`), o rótulo, o campo e o carimbo
-  (`folhaDoPedido.tsx`) são os mesmos nos dois (a folha da prancheta mantém
-  o papel próprio dela). Os cards de uma linha têm a
-  mesma altura.
+- **Lista:** em cada divisão, as novas primeiro, três por linha na tela
+  grande, duas na média e uma no celular (`components/cardDaSolicitacao.tsx`).
+  Cada uma é **a folha arrancada do talão de requisições**, o card só deste
+  módulo: o picote em cima (furos recortados com `mask`), "Requisição" com o
+  número (os 8 primeiros do id), o **carimbo** da situação, o título em até
+  duas linhas, o ministério e a data em linhas de formulário e, no pé, quantos
+  produtos e a igreja, ou "respondida pela igreja". Antes de chegar na tela a
+  folha é uma marca d'água; ao chegar, assenta e leva o carimbo; a que acabou
+  de ser enviada rasga o picote. Nada disso com movimento reduzido. As peças
+  da folha (`folhaDoPedido.tsx`) são as mesmas na prancheta.
+- **Estados:** carregando (as folhas em branco), sem nenhum pedido, erro com
+  "Tentar de novo", igreja sem o módulo e quem não é membro.
 - **Recusada e cancelada:** quem diz é o carimbo, vermelho na recusada e
   cinza na cancelada; a folha não muda.
 
@@ -73,29 +62,25 @@ têm resposta: aceita, em parte e recusada; as de "aguardando" ainda não.
   dois. O seletor de igreja do topo escolhe de qual igreja são as solicitações,
   e para a tesouraria traz as igrejas em que ela é tesouraria
   (`useIgrejaSelecionada(true)`).
-- **Abas** (`NavTabs`): Todas e uma por etapa do trâmite (`ETAPAS` em
-  `constants.ts`) — **Novas** (solicitado e em análise), **Em aprovação** (as
-  duas de aguardando), **Aceitas** (aceito e em parte) e **Encerradas**
-  (recusado e cancelado) —, cada
-  uma com ícone e a quantidade num chip depois do rótulo (`contagem`). Uma aba
-  por situação davam oito, e os rótulos longos quebravam em duas linhas; a
-  situação exata segue no chip de cada linha da lista.
-- **Lista:** quem pediu, o ministério (coluna própria, com o ícone; com
-  "Outro", o nome que a pessoa escreveu), o pedido (com quantos produtos
-  tem), a data e a situação. Vem **paginada da API** (`paginationMode`,
-  `sortingMode` e `filterMode` "server", 25 por página): as abas e o filtro
-  refazem a busca, e as contagens das abas vêm na mesma resposta. Só a data
-  ordena e só o ministério filtra (pelo menu da coluna) — é o que a API faz.
-  Clicar na linha (ou no botão redondo de olho, no fim dela, com a dica
-  "Abrir solicitação") abre a solicitação inteira.
-- **Janela da solicitação** (`components/modalDaSolicitacao.tsx`): no topo,
-  quem pediu (foto, nome e telefone, para conversar antes de decidir) e, à
-  direita, o ministério em chip e a situação atual (numa etiqueta na cor
-  dela) lado a lado, com a data do pedido embaixo; no celular, essa
-  coluna desce para baixo de quem pediu. Depois, o título e a descrição sem
-  corte, os produtos, a **Aprovação**, a decisão (para quem decide), a
-  situação e a resposta.
-  - **Produtos** (`ProdutosParaMarcar`, em `listaDeProdutos.tsx`): uma linha
+- **Abas** (`NavTabs`), dentro do cartão da lista: Todas e uma por etapa do
+  trâmite (`ETAPAS` em `constants.ts`) — **Novas** (solicitado e em análise),
+  **Em aprovação** (as duas de aguardando), **Aceitas** (aceito e em parte) e
+  **Encerradas** (recusado e cancelado) —, cada uma com a quantidade. A
+  situação exata fica no selo de cada linha.
+- **Lista** (`listaDaIgreja.tsx`): quem pediu, o ministério (com "Outro", o nome
+  que a pessoa escreveu), o pedido (com quantos produtos tem), a data e a
+  situação. Vem **paginada da API** (25 por página): as abas, o ministério (no
+  campo ao lado das abas) e a ordem refazem a busca, e as contagens vêm na mesma
+  resposta. Só a data ordena e só o ministério filtra — é o que a API faz. O
+  botão de colunas escolhe quais aparecem. Abaixo do `lg` cada linha vira um
+  bloco, e a ordem muda no botão "Mais novas" / "Mais antigas". Clicar na linha
+  (ou no olho) abre a solicitação inteira.
+- **Janela da solicitação** (`components/modalDaSolicitacao.tsx`): quem pediu
+  (foto, nome e telefone, para conversar antes de decidir) com o carimbo da
+  situação ao lado, o título e a descrição sem corte, o ministério e a data, os
+  produtos, a **Aprovação**, a decisão (para quem decide), a situação e a
+  resposta.
+  - **Produtos** (`listaDeProdutos.tsx`): uma linha
     por produto, com a quantidade num destaque, o nome inteiro, as etiquetas
     do que cada lado já decidiu ("Pastor ✓", "Tesouraria ✗") e o botão "Ver"
     da loja. Para quem está decidindo, cada linha tem uma caixa e é clicável
@@ -125,55 +110,25 @@ têm resposta: aceita, em parte e recusada; as de "aguardando" ainda não.
     (senão, com tudo), e a faixa diz quem falta ou que entra só o que os dois
     aprovarem. **Aprovar tudo** / **Aprovar N de M** manda os marcados
     (precisa de ao menos um); **Recusar** pede confirmação ali mesmo ("Recusar
-    encerra a solicitação…", **Voltar** / **Sim, recusar**) — o SweetAlert
-    abriria por baixo da janela. A resposta escrita vai junto da decisão.
-  - **Situação e resposta:** o select de situação só aparece antes de qualquer
+    encerra a solicitação…", **Voltar** / **Sim, recusar**). A resposta escrita vai junto da decisão.
+  - **Situação e resposta:** os botões de situação só aparecem antes de qualquer
     decisão, e só com Solicitado e Em análise (aprovar e recusar são do pastor
     e da tesouraria). A resposta segue editável. **Salvar** grava os dois e só
     acende quando algo mudou; **Cancelar** fecha sem mudar.
 - **Descartar a nova solicitação:** fechar com algo preenchido (Cancelar,
-  fora da janela, Esc ou arrastar a folha) pergunta no rodapé "Descartar o
-  que você preencheu?". Arrastada, a folha volta ao lugar
-  (`ResponsiveModal` agora volta a folha sempre que quem abriu não fecha).
+  fora da janela ou Esc) pergunta no rodapé "Descartar o que você
+  preencheu?".
 - **Detalhes para o membro** (`ModalDaMinhaSolicitacao`): o card inteiro
   abre, pelo clique ou pelo teclado, a solicitação como **uma folha presa
-  numa prancheta** — assim como a vaga é um crachá. As cores são as
-  **superfícies do tema**, como card dentro de card (a madeira quebrava o
-  design do sistema): a prancheta no fundo do modal (`background.paper`) e
-  as duas folhas, a do pedido e a de baixo (torta, 1,5°, terminando antes do
-  nome gravado), na mesma cor, o tom mais claro (`background.paperSecondary`:
-  brancas no claro), cada uma com borda fina para o alto não se misturar. O
-  cabeçalho da folha tem a linha cinza de 1px, como o card. O prendedor de metal, chapado (placa e
-  alavanca `#B8BDC6`, no escuro `#5E646E`; rebites um tom abaixo; sem degradê), morde a
-  folha, e "Solicitações" fica gravado na borda de baixo da prancheta, na cor
-  do texto bem suave. No pé das duas folhas (a do pedido e a de
-  baixo, cada uma no seu tom; componente `Picote`), o **picote** com os meios-furos
-  recortados (a mesma máscara do card, espelhada: linha tracejada e furos na
-  borda de baixo), para parecer que os cards da lista foram destacados dali:
-  o papel cobre a folha menos essa faixa, que tem fundo próprio e recortado,
-  e a sombra é `drop-shadow`, que contorna os furos;
-  o papel segue o tema. Atrás, como o segundo crachá da vaga, uma **pasta**
-  inclinada e meio escondida (`translateX(18%) rotate(6deg)`), na cor do módulo escurecida e chapada (sem degradê), com
-  "SOLICITAÇÃO" grande (84px), na cor da pasta escurecida, como marca d'água, na
-  vertical; o par fica centrado (a prancheta vai 7% para a esquerda) e
-  no celular a pasta some. Na folha: "Solicitação",
-  o número (os 8 primeiros do id) e o **carimbo** da situação (decidida,
-  borda cheia e inclinado; em andamento, tracejado); os campos do pedido em
-  linhas de formulário (ministério, data, igreja); o porquê; os produtos
-  numa **lista de conferência** (☑ aceito, ☒ não aceito e riscado, ☐ sem
-  resultado, com o link da loja); e a resposta da igreja em papel pautado.
-  Só leitura, sem o que cada lado marcou. Fecha no X, no Esc ou clicando
-  fora. A entrada (~1s): a prancheta sobe e esmaece já com as folhas
-  nela (sem atraso nem opacidade própria nas folhas: com elas a prancheta
-  aparecia vazia por um instante), e as duas folhas, presas no alto pelo prendedor, baixam a
-  ponta de baixo, que vem um pouco levantada (`rotateX` de 16° na do pedido
-  e 12° na de baixo, com origem no alto: perto da prancheta, sem movimento
-  grande),
-  até deitar — o alto não se mexe; a de baixo assenta torta, a do pedido
-  vem um pouco de lado e balança em volta do prendedor. Um movimento só por
-  peça: o "passar do lugar e voltar" vem da curva com mola (`cubic-bezier`
-  com overshoot), não de paradas no keyframe, que davam trancos; a opacidade
-  acaba cedo e o deslize segue. Nada disso com movimento reduzido.
+  numa prancheta**, com o prendedor de metal, outra folha torta embaixo, o
+  picote no pé e "Solicitações" gravado na borda. Atrás, a **pasta** inclinada
+  na cor do módulo (some no celular). Na folha: o número e o carimbo; o
+  ministério, a data e a igreja; o porquê; os produtos numa **lista de
+  conferência** (☑ aceito, ☒ não aceito e riscado, ☐ sem resultado, com o link
+  da loja); e a resposta da igreja em papel pautado. Só leitura, sem o que cada
+  lado marcou. A folha rola por dentro, com o cabeçalho e o pé parados. A
+  entrada: a prancheta sobe já com as folhas, e elas, presas no alto, baixam a
+  ponta de baixo até deitar. Nada disso com movimento reduzido.
   - **Cancelar:** antes de o pastor ou a tesouraria decidir (Solicitado ou
     Em análise), o pé da folha tem "Cancelar solicitação", com a
     confirmação ali mesmo ("Desistir deste pedido?", **Voltar** / **Sim,
@@ -187,9 +142,9 @@ têm resposta: aceita, em parte e recusada; as de "aguardando" ainda não.
 
 ## Identidade
 
-Ícone `Assignment` e a paleta "Videira" (Jo 15:5) em `CORES_DO_MODULO`. As
-duas telas abrem com as cores do módulo (`TemaDoModulo`), e o item aceso da
-barra lateral usa a primária dele.
+Os cards e as janelas são só deste módulo: a folha do talão, o carimbo e a
+prancheta. A cor e o ícone vêm de `constants/identidadeDosModulos.ts`, e as duas
+telas abrem com as cores do módulo.
 
 Arquivos: `src/features/solicitacoes/` (api, constantes, tipos, a lista do
 painel, a lista de produtos, a janela da solicitação e a de nova

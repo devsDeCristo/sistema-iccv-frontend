@@ -1,14 +1,17 @@
-import { Alert, Button, Skeleton } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
-import { Link, useParams } from 'react-router-dom';
+import { Alert, Skeleton } from '@mui/material';
+import { AxiosError } from 'axios';
+import { useParams } from 'react-router-dom';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
 import { useTesouraria } from '../../../../features/admin/tesouraria/eventosECongregacoes/api';
-import { BarraDoFechamento } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/barraDoFechamento';
+import {
+  AvisoDeFechada,
+  BotaoDeFechar,
+} from '../../../../features/admin/tesouraria/eventosECongregacoes/components/fechamento';
 import { ConciliacaoDaTesouraria } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/conciliacaoDaTesouraria';
 import { LancamentosDaCongregacao } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/lancamentosDaCongregacao';
 
@@ -23,49 +26,42 @@ function TesourariaDaCongregacao() {
   const { id, aba } = useParams();
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
-  const { data: tesouraria, isLoading } = useTesouraria(churchId, id);
+  const {
+    data: tesouraria,
+    isLoading,
+    error,
+    refetch,
+  } = useTesouraria(churchId, id);
 
-  const voltar = (
-    <Button
-      component={Link}
-      to={LISTA}
-      size="small"
-      startIcon={<ArrowBack />}
-      sx={{ textTransform: 'none', mb: 1 }}
-    >
-      Tesourarias das congregações
-    </Button>
-  );
-
-  if (escopo.precisaEscolher || escopo.semIgreja) {
-    return (
-      <PageStyle>
-        {voltar}
-        <Alert severity="info">
-          {escopo.semIgreja
-            ? 'Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por igreja.'
-            : 'Escolha no topo da página de qual igreja é a tesouraria: cada igreja tem a sua.'}
-        </Alert>
-      </PageStyle>
-    );
-  }
-
-  if (isLoading || escopo.carregando) {
-    return (
-      <PageStyle>
-        {voltar}
-        <Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} />
-      </PageStyle>
-    );
-  }
+  const voltar = { link: LISTA, children: 'Tesourarias das congregações' };
 
   if (!tesouraria || !churchId) {
+    const buscando = isLoading || escopo.carregando;
+    const status = (error as AxiosError | null)?.response?.status ?? 500;
     return (
       <PageStyle>
-        {voltar}
-        <Alert severity="warning">
-          Tesouraria não encontrada nesta igreja.
-        </Alert>
+        <FaixaDaTesouraria
+          titulo="Tesouraria da congregação"
+          descricao=""
+          buscando={buscando}
+          voltar={voltar}
+          escopo={escopo}
+        />
+        {escopo.precisaEscolher || escopo.semIgreja ? (
+          <Alert severity="info">
+            {escopo.semIgreja
+              ? 'Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por igreja.'
+              : 'Escolha no topo da página de qual igreja é a tesouraria: cada igreja tem a sua.'}
+          </Alert>
+        ) : buscando ? (
+          <Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} />
+        ) : error && status >= 500 ? (
+          <ErroAoBuscar oQue="a tesouraria" onTentar={() => refetch()} />
+        ) : (
+          <Alert severity="warning">
+            Tesouraria não encontrada nesta igreja.
+          </Alert>
+        )}
       </PageStyle>
     );
   }
@@ -74,20 +70,28 @@ function TesourariaDaCongregacao() {
 
   return (
     <PageStyle>
-      {voltar}
-      <Header
-        title={tesouraria.nome}
-        description={`Tesouraria da congregação${
+      <FaixaDaTesouraria
+        titulo={tesouraria.nome}
+        descricao={`Tesouraria da congregação${
           tesouraria.local ? ` · ${tesouraria.local}` : ''
         }`}
-        acaoAoLado
-      >
-        <ChurchScopeBar escopo={escopo} oQueMuda="a tesouraria" />
-      </Header>
-
-      <BarraDoFechamento tesouraria={tesouraria} churchId={churchId} />
+        voltar={voltar}
+        escopo={escopo}
+        acoes={
+          tesouraria.podeFechar && (
+            <BotaoDeFechar tesouraria={tesouraria} churchId={churchId} />
+          )
+        }
+      />
+      <AvisoDeFechada tesouraria={tesouraria} />
       <AbasDaTesouraria
         atual={aba === 'lancamentos' ? 'lancamentos' : 'conciliacao'}
+        texto={
+          !tesouraria.fechamento &&
+          (tesouraria.podeFechar
+            ? 'Com o dinheiro todo assentado, feche a tesouraria: nada mais entra, sai ou muda de categoria.'
+            : 'Fechar a tesouraria é do admin e da tesouraria da igreja.')
+        }
         abas={[
           {
             valor: 'conciliacao',

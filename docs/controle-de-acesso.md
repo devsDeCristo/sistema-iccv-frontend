@@ -1,4 +1,4 @@
-# Controle de Acesso (/admin/sessoes, /admin/sessoes/alertas)
+# Controle de Acesso (/admin/acesso)
 
 Quem está usando o sistema agora, de onde, com que aparelho e o que fez. Cada
 login é uma sessão (um aparelho/navegador), e o dev consegue encerrar uma, ou
@@ -28,19 +28,28 @@ não dá tempo de achar sessão por sessão.
 - Assim como o encerramento comum, não bloqueia ninguém. Senha vazada se
   resolve com o bloqueio em Usuários.
 
-## Régua de abas (`AbasDoControle`)
+## Uma página, quatro abas (`AbasDoControle`)
 
-Sessões · Alertas · Logins · Atividades, com o `NavTabs` do sistema. Cada aba
-é uma rota: `/admin/sessoes`, `/admin/sessoes/alertas`, `/admin/logins` e
-`/admin/atividades`. Alertas leva o número de alertas no chip. A régua aparece
-nas quatro telas, só para o dev.
+Sessões · Alertas · Logins · Atividades, em `/admin/acesso/<aba>`. Alertas leva
+a contagem. A régua só aparece para o dev; o super admin só entra em
+Atividades. Os endereços antigos (`/admin/sessoes`, `/admin/logins`,
+`/admin/atividades`) redirecionam. Logins e Atividades estão em
+[logs-e-logins.md](logs-e-logins.md).
 
-## Cartões
+## O desenho: cabos e tomadas
+
+O módulo inteiro usa o cabo (`cabos.tsx`): ligado é sessão que vale, solto é o
+que acabou, faísca é recusa. A cor vem de `doCabo(estado)`, que põe `--cabo` no
+bloco, e as peças de dentro (`Plugue`, `Aparelho`, `Cabo`) herdam.
+
+## O resumo (`ResumoEmTomadas`)
+
+Na faixa do título, com os números da aba aberta. Em Sessões e Alertas:
 
 - **Online agora:** pessoas com aba do site aberta agora (socket de presença) ou, no app, com requisição nos últimos 2 minutos.
 - **Sessões abertas:** aparelhos com login válido.
 - **Pessoas com sessão:** logadas em algum aparelho.
-- **Alertas:** total, com alto · médio · baixo embaixo.
+- **Alertas:** total, com um número por nível embaixo.
 
 O painel não consulta a API periodicamente. Ele entra na sala do monitor do socket de
 presença e busca de novo a cada aviso `sessoes:mudou`: aba que abre, fecha ou
@@ -62,12 +71,13 @@ Uma linha por pessoa com sessão aberta:
 
 | Coluna | O que mostra |
 | --- | --- |
-| Pessoa | avatar e nome; "Você" na própria linha; "Bloqueada" se a conta está bloqueada |
-| Situação | "Online" (verde) ou "Visto há N min/h" |
-| Aparelhos | um ícone por sessão (celular, tablet, computador), verde se online, e o total |
-| Último IP | o IP da sessão usada por último |
-| Tela atual | o caminho da última tela aberta no site (o app não informa) |
-| Alertas | "N alertas" na cor do mais grave (dica com os títulos), ou "Normal" |
+| Usuário | avatar e nome; "Você" na própria linha; "Online · N abas" ou "Visto há…", e "conta bloqueada" |
+| Sessões | os aparelhos ligados por um cabo, com navegador, sistema e a tela aberta; o que não cabe vira "+N sessões" |
+| IP por sessão | o IP de cada aparelho mostrado, com aviso se mudou desde o login |
+| Segurança | "N alertas" na cor do mais grave, ou "Normal" |
+
+A tabela vira cards no botão da barra (`useVisao`); abaixo de `lg` são sempre
+cards.
 
 Barra de filtros, no navegador e sobre o que veio da API:
 
@@ -78,10 +88,10 @@ Barra de filtros, no navegador e sobre o que veio da API:
   celular (`iconesNoCelular`) cada pílula mostra só o ícone e a contagem e as
   quatro dividem a largura, sem rolar; o nome fica na dica e no leitor de tela.
 
-Clicar na linha abre a gaveta da pessoa.
+Clicar na linha abre a janela da pessoa.
 
 **Encerrar em massa:** cada linha tem uma caixa de seleção, e clicar nela não
-abre a gaveta. Ao marcar alguém, a barra flutuante (`BarraDeSelecao`) mostra
+abre a janela. Ao marcar alguém, a barra flutuante (`BarraDeSelecao`) mostra
 quantas pessoas estão marcadas e o botão **Encerrar N sessões**. A ação pede
 confirmação e encerra todas as sessões dessas pessoas pelo `POST
 /sessions/end`, em lotes de 200 (o teto da rota).
@@ -94,13 +104,13 @@ confirmação e encerra todas as sessões dessas pessoas pelo `POST
 
 ## Aba Alertas
 
-Lista do mais grave para o mais leve, com a faixa da cor do nível à esquerda
-(alto vermelho, médio laranja, baixo azul): nível, título, explicação e a
-pessoa, quando há uma — clicar nela abre a gaveta. Sem alertas, um aviso de que
+Lista do mais grave para o mais leve, num cabo por nível
+(alto vermelho, médio laranja, baixo azul): título, explicação e a
+pessoa, quando há uma — clicar nela abre a janela. Sem alertas, um aviso de que
 está tudo normal. As regras de cada alerta estão no `docs/sessoes.md` do
 backend.
 
-## Gaveta da pessoa
+## Janela da pessoa (`GavetaDaPessoa`)
 
 Cabeçalho com avatar, nome, situação (online / visto há) e "Bloqueada". Duas
 abas (`NavTabs`):
@@ -145,7 +155,7 @@ antigos** busca a página seguinte (os repetidos do cursor saem pelo id).
 
 ## Arquivos
 
-`src/pages/admin/sessoes/index.tsx`, `src/pages/admin/sessoes/routes/index.tsx`,
+`src/pages/admin/acesso/index.tsx`, `src/pages/admin/acesso/routes/index.tsx`,
 `src/features/admin/sessoes/api.ts`,
 `src/features/admin/sessoes/components/painelDeSessoes.tsx`,
 `src/features/admin/sessoes/components/gavetaDaPessoa.tsx`,
@@ -157,7 +167,7 @@ antigos** busca a página seguinte (os repetidos do cursor saem pelo id).
 Logins e Atividades têm a coluna **Sessão** (`CelulaDaSessao`): em Logins, a
 sessão que o login abriu; em Atividades, a sessão em que a ação foi feita:
 
-- **Ativa:** clicar leva para a aba Sessões com a gaveta da pessoa aberta
+- **Ativa:** clicar leva para a aba Sessões com a janela da pessoa aberta
   (`navigate` com `state.pessoa`; em Atividades, a pessoa é quem fez a ação).
 - **Encerrada** (com o motivo: saiu, pelo painel, conta bloqueada, senha
   trocada) ou **Expirada:** clicar abre o histórico daquela sessão

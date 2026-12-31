@@ -1,11 +1,9 @@
 import { MAXIMO_DE_FOTOS } from './products';
 import {
   ArticleOutlined,
-  Assignment,
   Backpack,
   CategoryOutlined,
   Class,
-  Check,
   ConfirmationNumberOutlined,
   EventOutlined,
   GavelOutlined,
@@ -364,18 +362,6 @@ export const STEPS = [
   // quem cuida do evento sem ser admin da igreja; na edição, só para quem
   // administra a igreja: o admin de evento não mexe na equipe
   { id: 9, label: 'Organização', icon: GroupsOutlined, cor: '#6C4BB0' },
-];
-export const STEPS_SUB = [
-  {
-    id: 1,
-    label: 'Seleção de grupo e regra',
-    icon: Assignment,
-  },
-  {
-    id: 2,
-    label: 'Confirmação',
-    icon: Check,
-  },
 ];
 export const GROUP_ROLE_CURSILHO: GroupRole[] = [
   {

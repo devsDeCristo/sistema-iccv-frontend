@@ -35,6 +35,12 @@ function Paginacao({
       }
       sx={{
         color: 'text.secondary',
+        // no celular estreito a seta de avançar saía da tela
+        '@media (max-width: 599.95px)': {
+          '& .MuiTablePagination-toolbar': { px: 1 },
+          '& .MuiTablePagination-input': { mx: 0.5 },
+          '& .MuiTablePagination-actions': { ml: 0.5 },
+        },
         '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows, & .MuiTablePagination-select':
           { fontSize: 13 },
       }}

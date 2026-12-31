@@ -1,42 +1,31 @@
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
+import { MenuItem, TextField, Typography } from '@mui/material';
 import {
-  alpha,
-  Box,
-  Card,
-  Checkbox,
-  IconButton,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
-import {
-  AccountBalance,
+  AccountBalanceOutlined,
   ArrowForward,
   CallSplit,
-  CheckCircle,
-  CompareArrows,
-  Label,
+  CheckCircleOutline,
+  EditNote,
+  LabelOutlined,
   LinkOff,
   MoneyOff,
-  PendingActions,
-  ReceiptLong,
+  ReceiptLongOutlined,
+  SyncAlt,
   Undo,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 
 import { BarraDeSelecao } from '../../../../../components/barraDeSelecao';
-import { StatusCards } from '../../../../../components/statusCards';
-import {
-  barraLarguraCheiaNoCelularSx,
-  cardTabelaSx,
-  superficieSx,
-} from '../../../../../components/listPageStyles';
 import { formatCurrency } from '../../../../../utils';
+import { CaixaDoDiff } from '../../components/diff/caixaDoDiff';
+import { EsqueletoDoDiff } from '../../components/diff/esqueletoDoDiff';
+import {
+  BotaoDaLinha,
+  Caixinha,
+  LancamentoNaLinha,
+} from '../../components/diff/pecasDaLinha';
+import { ErroAoBuscar } from '../../components/erroAoBuscar';
+import { ResumoEmFaixa } from '../../components/resumoEmFaixa';
 import {
   CATEGORIAS,
   EstadoDaLinha,
@@ -59,36 +48,6 @@ import {
   useNaoConsta,
 } from '../api';
 import { ModalRateio } from './modalRateio';
-
-/** "2026-10-05" → "05/10": o ano é o do período */
-const diaEMes = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-
-/** As duas tabelas só se alinham linha a linha com a mesma altura */
-const ALTURA = 60;
-
-/**
- * As duas colunas, sempre da mesma largura: `1fr` sozinho cresce com o texto,
- * e uma descrição comprida desalinhava a linha dela das outras
- */
-const COLUNAS = 'minmax(0, 1fr) minmax(0, 1fr)';
-
-/** Uma cor chapada como imagem de fundo, para ir por cima do papel */
-const tinta = (cor: string) => `linear-gradient(${cor}, ${cor})`;
-
-/**
- * A linha fora da tela não é desenhada até chegar perto (`content-visibility`):
- * com centenas de pagamentos, rolar continua leve
- */
-const linhaLeve = {
-  contentVisibility: 'auto',
-  containIntrinsicSize: `auto ${ALTURA}px`,
-} as const;
-
-/** A rolagem é das tabelas: a página fica parada com os cards à vista */
-const rolagem = {
-  maxHeight: 'max(360px, calc(100vh - 380px))',
-  overflowY: 'auto',
-} as const;
 
 /** O que muda entre a tesouraria de um evento e a de uma congregação */
 const TEXTOS: Record<
@@ -144,18 +103,17 @@ function ConciliacaoDaTesouraria({
   tesourariaId,
   fechada,
 }: Props) {
-  const theme = useTheme();
-  const lado2lado = useMediaQuery(theme.breakpoints.up('md'));
   const [bancoMarcados, setBancoMarcados] = useState<string[]>([]);
   const [daquiMarcados, setDaquiMarcados] = useState<string[]>([]);
   const [rateando, setRateando] = useState<LinhaLivre[]>([]);
 
   const t = TEXTOS[tipo];
   const comSistema = tipo === 'EVENT';
-  const { data: conciliacao } = useConciliacaoDaTesouraria(
-    churchId,
-    tesourariaId
-  );
+  const {
+    data: conciliacao,
+    isError,
+    refetch,
+  } = useConciliacaoDaTesouraria(churchId, tesourariaId);
   const linhas = conciliacao?.linhas ?? [];
   const daTesouraria = { churchId, id: tesourariaId };
   const distribuir = useDistribuir();
@@ -180,19 +138,10 @@ function ConciliacaoDaTesouraria({
     (l) => l.tesouraria?.de === 'extrato' && !l.tesouraria.alocacao.categoria
   );
 
-  const cor: Record<EstadoDaLinha, string> = {
-    sugerido: theme.palette.chips.info,
-    conciliado: theme.palette.chips.success,
-    so_banco: theme.palette.chips.alert,
-    so_evento: theme.palette.chips.alert,
-    nao_consta: theme.palette.chips.pending,
-  };
-
   const limpar = () => {
     setBancoMarcados([]);
     setDaquiMarcados([]);
   };
-  const mudou = limpar;
   const alternar = (setter: typeof setBancoMarcados) => (id: string) =>
     setter((atual) =>
       atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]
@@ -211,7 +160,7 @@ function ConciliacaoDaTesouraria({
               ? `Movimento trazido ${t.paraO}`
               : `${bancoMarcados.length} movimentos trazidos ${t.paraO}`
           );
-          mudou();
+          limpar();
         },
       }
     );
@@ -227,7 +176,7 @@ function ConciliacaoDaTesouraria({
             )} trazidos ${t.paraO}`
           );
           setRateando([]);
-          mudou();
+          limpar();
         },
       }
     );
@@ -235,7 +184,7 @@ function ConciliacaoDaTesouraria({
   const conciliarCom = (movimentoId: string, lancamentoIds: string[]) =>
     conciliar.mutate(
       { ...daTesouraria, movimentoId, lancamentoIds },
-      { onSuccess: mudou }
+      { onSuccess: limpar }
     );
 
   const conciliarMarcados = () => {
@@ -267,7 +216,7 @@ function ConciliacaoDaTesouraria({
               ? 'De volta para a conciliação'
               : 'Marcado como não consta no banco'
           );
-          mudou();
+          limpar();
         },
       }
     );
@@ -279,7 +228,7 @@ function ConciliacaoDaTesouraria({
         acao: {
           rotulo: 'Conciliar',
           rotuloCurto: 'Conciliar',
-          icone: <CompareArrows />,
+          icone: <SyncAlt />,
           onClick: conciliarMarcados,
         },
       };
@@ -333,61 +282,9 @@ function ConciliacaoDaTesouraria({
     return {};
   })();
 
-  const valor = (tipo: TipoDoLancamento, quanto: number, nota?: string) => (
-    <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
-      <Typography
-        fontSize={14}
-        fontWeight={600}
-        noWrap
-        sx={{
-          color:
-            tipo === 'INCOME'
-              ? theme.palette.chips.success
-              : theme.palette.chips.canceled,
-        }}
-      >
-        {tipo === 'INCOME' ? '+ ' : '− '}
-        {formatCurrency(quanto)}
-      </Typography>
-      {/* o rateio: a parte não é o movimento inteiro */}
-      {nota && (
-        <Typography variant="caption" color="text.secondary" noWrap>
-          {nota}
-        </Typography>
-      )}
-    </Box>
-  );
-
-  const texto = (titulo: string, legenda: ReactNode) => (
-    <Box sx={{ minWidth: 0, flex: 1 }}>
-      <Typography fontSize={14} noWrap title={titulo}>
-        {titulo}
-      </Typography>
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        noWrap
-        component="div"
-      >
-        {legenda}
-      </Typography>
-    </Box>
-  );
-
-  const data = (dia: string) => (
-    <Typography
-      fontSize={13}
-      color="text.secondary"
-      sx={{ width: 40, flexShrink: 0 }}
-    >
-      {diaEMes(dia)}
-    </Typography>
-  );
-
-  const tipoDaTesouraria = tipo;
   const seletor = (
     alocacao: { id: string; categoria: string | null },
-    tipo: TipoDoLancamento,
+    doTipo: TipoDoLancamento,
     descricao: string
   ) => (
     <TextField
@@ -410,106 +307,117 @@ function ConciliacaoDaTesouraria({
       }}
       sx={{
         maxWidth: '100%',
-        '& .MuiSelect-select': {
+        verticalAlign: 'baseline',
+        '& .MuiInputBase-root': { m: 0, minHeight: 0 },
+        '& .MuiSelect-select.MuiSelect-select': {
+          minHeight: 0,
           fontSize: 12,
-          py: 0,
-          color: alocacao.categoria
-            ? 'text.secondary'
-            : theme.palette.chips.alert,
+          // no toque, a área é maior que o texto e não empurra a linha
+          py: { xs: 1.5, lg: 0 },
+          my: { xs: -1.5, lg: 0 },
+          color: alocacao.categoria ? 'text.secondary' : 'chips.alert',
           fontWeight: alocacao.categoria ? 400 : 600,
         },
       }}
     >
-      {CATEGORIAS[tipoDaTesouraria][tipo].map((c) => (
-        <MenuItem key={c} value={c} sx={{ fontSize: 14 }}>
+      {CATEGORIAS[tipo][doTipo].map((c) => (
+        <MenuItem key={c} value={c}>
           {c}
         </MenuItem>
       ))}
     </TextField>
   );
 
-  const botao = (titulo: string, icone: ReactNode, onClick: () => void) => (
-    <Tooltip title={titulo}>
-      <IconButton
-        size="small"
-        aria-label={titulo}
-        disabled={ocupado}
-        onClick={onClick}
-      >
-        {icone}
-      </IconButton>
-    </Tooltip>
-  );
-
-  /** O lado esquerdo: o movimento do banco */
-  const conteudoDoBanco = (linha: LinhaDaConciliacao) => {
-    const b = linha.banco;
-    if (!b) return null;
-    const m = b.movimento;
-    if (linha.continua) {
-      // o mesmo movimento da linha de cima: só a cor liga as duas
+  /** O botão entre os dois lados: ligar a sugestão, ou soltar o que está ligado */
+  const elo = ({ estado, banco, continua, tesouraria }: LinhaDaConciliacao) => {
+    // na continuação, a linha de cima já tem o desfazer do movimento
+    if (fechada || continua || !banco || !tesouraria) return null;
+    if (tesouraria.de === 'extrato') {
+      const { id } = tesouraria.alocacao;
       return (
-        <Typography variant="caption" color="text.disabled" sx={{ pl: 6 }}>
-          ↳ o mesmo movimento
-        </Typography>
+        <BotaoDaLinha
+          dica={`Devolver ${banco.movimento.descricao} para o banco`}
+          icone={<Undo />}
+          desligado={ocupado}
+          onClick={() =>
+            devolver.mutate(
+              { ...daTesouraria, alocacaoId: id },
+              { onSuccess: limpar }
+            )
+          }
+        />
       );
     }
+    const l = tesouraria.lancamento;
+    if (estado === 'sugerido') {
+      return (
+        <BotaoDaLinha
+          dica={`Conciliar ${l.descricao} com o banco`}
+          icone={<SyncAlt />}
+          desligado={ocupado}
+          onClick={() => conciliarCom(banco.movimento.id, [l.id])}
+        />
+      );
+    }
+    return tesouraria.situacao === 'CONCILIADO' ? (
+      <BotaoDaLinha
+        dica={`Desfazer a conciliação de ${l.descricao}`}
+        icone={<LinkOff />}
+        desligado={ocupado}
+        onClick={() =>
+          desfazer.mutate(
+            { ...daTesouraria, movimentoId: banco.movimento.id },
+            { onSuccess: limpar }
+          )
+        }
+      />
+    ) : null;
+  };
+
+  const doBanco = ({ estado, banco }: LinhaDaConciliacao) => {
+    if (!banco) return null;
+    const { movimento: m, valor } = banco;
     return (
-      <>
-        {data(m.data)}
-        {texto(
-          m.descricao,
-          `${m.banco} · ${
-            m.pagador ?? (m.tipo === 'INCOME' ? 'Entrada' : 'Saída')
-          }`
-        )}
-        {valor(
-          m.tipo,
-          b.valor,
-          b.valor < m.valor
-            ? `${linha.estado === 'so_banco' ? 'falta' : 'parte'} de ${formatCurrency(m.valor)}`
+      <LancamentoNaLinha
+        dia={m.data}
+        titulo={m.descricao}
+        legenda={`${m.banco} · ${
+          m.pagador ?? (m.tipo === 'INCOME' ? 'Entrada' : 'Saída')
+        }`}
+        entrada={m.tipo === 'INCOME'}
+        valor={valor}
+        // o rateio: a parte não é o movimento inteiro
+        nota={
+          valor < m.valor
+            ? `${estado === 'so_banco' ? 'falta' : 'parte'} de ${formatCurrency(m.valor)}`
             : undefined
-        )}
-      </>
+        }
+      />
     );
   };
 
-  /** O lado direito: o lançamento da tesouraria */
-  const conteudoDaTesouraria = (linha: LinhaDaConciliacao) => {
-    const d = linha.tesouraria;
-    if (!d) return null;
-    if (d.de === 'extrato') {
-      const m = linha.banco!.movimento;
-      const descricao = m.pagador
-        ? `${m.descricao} — ${m.pagador}`
-        : m.descricao;
+  const daqui = ({ estado, banco, tesouraria: d }: LinhaDaConciliacao) => {
+    if (d?.de === 'extrato' && banco) {
+      const m = banco.movimento;
       return (
-        <>
-          {data(m.data)}
-          {texto(
-            descricao,
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              <span>{ROTULO_DA_ORIGEM.BANCO} ·</span>
+        <LancamentoNaLinha
+          dia={m.data}
+          titulo={m.pagador ? `${m.descricao} — ${m.pagador}` : m.descricao}
+          legenda={
+            <>
+              {ROTULO_DA_ORIGEM.BANCO} ·{' '}
               {seletor(d.alocacao, m.tipo, m.descricao)}
-            </Stack>
-          )}
-          {valor(m.tipo, d.alocacao.valor)}
-          {!fechada &&
-            botao(
-              `Devolver ${m.descricao} para o banco`,
-              <Undo fontSize="small" />,
-              () =>
-                devolver.mutate(
-                  { ...daTesouraria, alocacaoId: d.alocacao.id },
-                  { onSuccess: mudou }
-                )
-            )}
-        </>
+            </>
+          }
+          entrada={m.tipo === 'INCOME'}
+          valor={d.alocacao.valor}
+        />
       );
     }
+    if (d?.de !== 'sistema') return null;
     const l = d.lancamento;
     const situacao =
-      linha.estado === 'sugerido'
+      estado === 'sugerido'
         ? 'Sugerido: mesmo valor no banco'
         : d.situacao === 'CONCILIADO'
           ? d.automatica
@@ -521,175 +429,66 @@ function ConciliacaoDaTesouraria({
               ? 'Aguardando o banco'
               : 'A conciliar';
     return (
-      <>
-        {data(l.data)}
-        {texto(
-          l.descricao,
-          `${ROTULO_DA_ORIGEM[l.origem]}${l.forma ? ` · ${l.forma}` : ''} · ${situacao}`
-        )}
-        {valor(l.tipo, l.valor)}
-        {/* a sugestão concilia na própria linha */}
-        {!fechada &&
-          linha.estado === 'sugerido' &&
-          linha.banco &&
-          botao(
-            `Conciliar ${l.descricao} com o banco`,
-            <CompareArrows fontSize="small" />,
-            () => conciliarCom(linha.banco!.movimento.id, [l.id])
-          )}
-        {!fechada &&
-          d.situacao === 'CONCILIADO' &&
-          // a linha de cima já tem o desfazer do movimento
-          !linha.continua &&
-          botao(
-            `Desfazer a conciliação de ${l.descricao}`,
-            <LinkOff fontSize="small" />,
-            () =>
-              linha.banco &&
-              desfazer.mutate(
-                { ...daTesouraria, movimentoId: linha.banco.movimento.id },
-                { onSuccess: mudou }
-              )
-          )}
-      </>
+      <LancamentoNaLinha
+        dia={l.data}
+        titulo={l.descricao}
+        legenda={[ROTULO_DA_ORIGEM[l.origem], l.forma, situacao]
+          .filter(Boolean)
+          .join(' · ')}
+        entrada={l.tipo === 'INCOME'}
+        valor={l.valor}
+      />
     );
   };
 
   const celula = (linha: LinhaDaConciliacao, lado: 'banco' | 'tesouraria') => {
+    if (!linha[lado]) return <div className="celula vazia" />;
     const ehBanco = lado === 'banco';
-    const vazio = ehBanco ? !linha.banco : !linha.tesouraria;
+    if (ehBanco && linha.continua) {
+      // o mesmo movimento da linha de cima: só a cor liga as duas
+      return <div className="celula segue">↳ o mesmo movimento</div>;
+    }
+    const { estado } = linha;
     const id = ehBanco ? linha.banco?.movimento.id : idDaqui(linha);
-    const marcados = ehBanco ? bancoMarcados : daquiMarcados;
     // marca-se o que ainda não tem par; o clique na linha também marca
     const marcavel =
       !fechada &&
-      !vazio &&
-      (ehBanco
-        ? linha.estado === 'so_banco' || linha.estado === 'sugerido'
-        : linha.estado === 'so_evento' ||
-          linha.estado === 'nao_consta' ||
-          linha.estado === 'sugerido');
-    const marcado = !!id && marcados.includes(id);
+      (estado === 'sugerido' ||
+        (ehBanco
+          ? estado === 'so_banco'
+          : estado === 'so_evento' || estado === 'nao_consta'));
+    const marcado =
+      !!id && (ehBanco ? bancoMarcados : daquiMarcados).includes(id);
     const marcar = () =>
       id && alternar(ehBanco ? setBancoMarcados : setDaquiMarcados)(id);
 
     return (
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
+      <div
+        className={`celula${marcavel ? ' marcavel' : ''}${marcado ? ' marcada' : ''}`}
         onClick={marcavel ? marcar : undefined}
-        sx={{
-          cursor: marcavel ? 'pointer' : undefined,
-          minWidth: 0,
-          height: ALTURA,
-          px: 1,
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          borderLeft: `3px solid ${vazio ? 'transparent' : cor[linha.estado]}`,
-          // a tinta vai por cima do papel: as duas colunas dividem uma
-          // rolagem só, sem o card atrás de cada uma
-          backgroundColor: 'background.paper',
-          backgroundImage: vazio
-            ? // a linha que não existe deste lado, como no diff
-              `repeating-linear-gradient(135deg, ${alpha(
-                theme.palette.text.primary,
-                0.05
-              )} 0 6px, transparent 6px 12px)`
-            : tinta(
-                marcado
-                  ? alpha(theme.palette.primary.main, 0.12)
-                  : alpha(cor[linha.estado], 0.07)
-              ),
-          // a mesma linha acende dos dois lados, só com CSS: o hover não
-          // redesenha a tabela
-          ...(!vazio &&
-            !marcado && {
-              '.linha:hover &': {
-                backgroundImage: tinta(alpha(cor[linha.estado], 0.16)),
-              },
-            }),
-        }}
       >
-        <Box
-          sx={{
-            width: 28,
-            flexShrink: 0,
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
+        <span className="marca">
           {marcavel ? (
-            <Checkbox
-              size="small"
-              checked={marcado}
-              onChange={marcar}
-              // quem marca no clique é a linha: aqui o clique pararia nela de novo
-              onClick={(e) => e.stopPropagation()}
-              inputProps={{
-                'aria-label': `Marcar ${
-                  ehBanco
-                    ? linha.banco?.movimento.descricao
-                    : linha.tesouraria?.de === 'sistema'
-                      ? linha.tesouraria.lancamento.descricao
-                      : ''
-                }`,
-              }}
-              sx={{ p: 0.5 }}
+            <Caixinha
+              rotulo={
+                (ehBanco
+                  ? linha.banco?.movimento.descricao
+                  : linha.tesouraria?.de === 'sistema' &&
+                    linha.tesouraria.lancamento.descricao) || ''
+              }
+              marcada={marcado}
+              onMarcar={marcar}
             />
+          ) : estado === 'conciliado' ? (
+            <CheckCircleOutline />
           ) : (
-            !vazio &&
-            !linha.continua &&
-            (linha.estado === 'conciliado' ? (
-              <CheckCircle sx={{ fontSize: 18, color: cor.conciliado }} />
-            ) : linha.estado === 'nao_consta' ? (
-              <MoneyOff sx={{ fontSize: 18, color: cor.nao_consta }} />
-            ) : null)
+            estado === 'nao_consta' && <MoneyOff />
           )}
-        </Box>
-        {ehBanco ? conteudoDoBanco(linha) : conteudoDaTesouraria(linha)}
-      </Stack>
+        </span>
+        {ehBanco ? doBanco(linha) : daqui(linha)}
+      </div>
     );
   };
-
-  const cabecalho = (icone: ReactNode, titulo: string, quantos: number) => (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={1}
-      sx={{
-        px: 2,
-        height: 44,
-        borderBottom: `1px solid ${theme.palette.divider}`,
-        bgcolor: 'background.paper',
-      }}
-    >
-      {icone}
-      <Typography fontSize={14} fontWeight={700} sx={{ flex: 1 }}>
-        {titulo}
-      </Typography>
-      <Typography variant="caption" color="text.secondary">
-        {quantos}
-      </Typography>
-    </Stack>
-  );
-
-  const iconeBanco = (
-    <AccountBalance sx={{ fontSize: 18, color: 'text.secondary' }} />
-  );
-  const iconeDaqui = (
-    <ReceiptLong sx={{ fontSize: 18, color: 'text.secondary' }} />
-  );
-  const quantosBanco = linhas.filter((l) => l.banco && !l.continua).length;
-  const quantosDaqui = linhas.filter((l) => l.tesouraria).length;
-  const vazia = (
-    <Typography
-      variant="body2"
-      color="text.secondary"
-      sx={{ p: 3, textAlign: 'center' }}
-    >
-      Nada na conta nem {t.paraEste} ainda.
-    </Typography>
-  );
 
   const quanto = (doEstado: LinhaDaConciliacao[]) =>
     formatCurrency(
@@ -704,159 +503,114 @@ function ConciliacaoDaTesouraria({
       )
     );
 
+  if (isError && !conciliacao) {
+    return <ErroAoBuscar oQue="a conciliação" onTentar={() => refetch()} />;
+  }
+
+  const lancamentosDaqui = {
+    rotulo: t.lancamentos,
+    icone: <ReceiptLongOutlined />,
+  };
+  const juntos = `Banco e ${t.lancamentos.toLowerCase()}`;
+
   return (
     <>
-      <StatusCards
-        cards={[
+      <ResumoEmFaixa
+        carregando={!conciliacao}
+        itens={[
           {
-            title: 'Conciliados',
-            value: String(doEstado('conciliado').length),
-            subtitle: 'Banco e lançamento ligados',
-            icon: <CheckCircle sx={{ fontSize: 20 }} />,
-            color: theme.palette.chips.success,
-            compact: true,
+            rotulo: 'Conciliados',
+            valor: String(doEstado('conciliado').length),
+            apoio: 'Banco e lançamento ligados',
+            icone: <CheckCircleOutline />,
+            tom: 'certo',
           },
           {
-            title: 'Só no banco',
-            value: String(soBanco.length),
-            subtitle: `Saldo ${quanto(soBanco)}`,
-            icon: <AccountBalance sx={{ fontSize: 20 }} />,
-            color: theme.palette.chips.alert,
-            compact: true,
+            rotulo: 'Só no banco',
+            valor: String(soBanco.length),
+            apoio: `Saldo ${quanto(soBanco)}`,
+            icone: <AccountBalanceOutlined />,
+            tom: 'atencao',
           },
           ...(comSistema
-            ? [
+            ? ([
                 {
-                  title: t.so,
-                  value: String(soDaqui.length),
-                  subtitle: `Saldo ${quanto(soDaqui)}`,
-                  icon: <PendingActions sx={{ fontSize: 20 }} />,
-                  color: soDaqui.length
-                    ? theme.palette.chips.alert
-                    : theme.palette.chips.info,
-                  compact: true,
+                  rotulo: t.so,
+                  valor: String(soDaqui.length),
+                  apoio: `Saldo ${quanto(soDaqui)}`,
+                  icone: <EditNote />,
+                  tom: soDaqui.length ? 'atencao' : 'sugerido',
                 },
                 {
-                  title: 'Não consta no banco',
-                  value: String(doEstado('nao_consta').length),
-                  subtitle: 'Dinheiro em espécie',
-                  icon: <MoneyOff sx={{ fontSize: 20 }} />,
-                  color: theme.palette.chips.pending,
-                  compact: true,
+                  rotulo: 'Não consta no banco',
+                  valor: String(doEstado('nao_consta').length),
+                  apoio: 'Dinheiro em espécie',
+                  icone: <MoneyOff />,
+                  tom: 'neutro',
                 },
-              ]
+              ] as const)
             : []),
           {
-            title: 'Sem categoria',
-            value: String(semCategoria.length),
-            subtitle: 'Do banco, falta classificar',
-            icon: <Label sx={{ fontSize: 20 }} />,
-            color: semCategoria.length
-              ? theme.palette.chips.alert
-              : theme.palette.chips.info,
-            compact: true,
+            rotulo: 'Sem categoria',
+            valor: String(semCategoria.length),
+            apoio: 'Do banco, falta classificar',
+            icone: <LabelOutlined />,
+            tom: semCategoria.length ? 'atencao' : 'sugerido',
           },
         ]}
       />
 
-      <Paper
+      <Typography
         sx={{
-          ...superficieSx,
-          ...barraLarguraCheiaNoCelularSx,
-          p: 2,
-          mb: 2,
+          mb: 1.5,
+          fontSize: 13,
+          lineHeight: 1.55,
+          color: 'text.secondary',
+          '& b': { color: 'text.primary' },
         }}
       >
-        <Typography variant="body2" color="text.secondary">
-          À esquerda, o que veio de{' '}
-          <Box component="b" sx={{ color: 'text.primary' }}>
-            {nomeDosBancos(conciliacao?.bancos ?? [])}
-          </Box>{' '}
-          pelo Pluggy; à direita, os {t.lancamentos.toLowerCase()}. O movimento
-          que é daqui e não tem par: marque e traga — inteiro, ou só uma parte
-          quando é de {t.mais} (<b>Ratear e trazer</b>).
-          {comSistema &&
-            ' Pagamento e lançamento com o mesmo valor de um movimento, em data próxima, vêm sugeridos (em azul): confira e concilie na linha. Os outros, marque junto com o movimento do banco que é o mesmo dinheiro. O que nunca passa pelo banco, marque como "não consta no banco".'}
-        </Typography>
-      </Paper>
+        À esquerda, o que veio de{' '}
+        <b>{nomeDosBancos(conciliacao?.bancos ?? [])}</b> pelo Pluggy; à
+        direita, os {t.lancamentos.toLowerCase()}. O movimento que é daqui e não
+        tem par: marque e traga — inteiro, ou só uma parte quando é de {t.mais}{' '}
+        (<b>Ratear e trazer</b>).
+        {comSistema &&
+          ' Pagamento e lançamento com o mesmo valor de um movimento, em data próxima, vêm sugeridos (em azul): confira e concilie na linha. Os outros, marque junto com o movimento do banco que é o mesmo dinheiro. O que nunca passa pelo banco, marque como "não consta no banco".'}
+      </Typography>
 
-      {!lado2lado ? (
-        // no celular não cabem duas tabelas: o banco em cima do lançamento
-        <Card elevation={0} sx={cardTabelaSx}>
-          {cabecalho(
-            <CompareArrows sx={{ fontSize: 18, color: 'text.secondary' }} />,
-            `Banco e ${t.lancamentos.toLowerCase()}`,
-            linhas.length
-          )}
-          <Box sx={rolagem}>
-            {linhas.length
-              ? linhas.map((linha) => (
-                  // um vão entre os pares: as duas linhas de cada um juntas
-                  <Box
-                    key={linha.chave}
-                    className="linha"
-                    sx={{
-                      ...linhaLeve,
-                      containIntrinsicSize: `auto ${ALTURA * 2 + 6}px`,
-                      borderBottom: `6px solid ${theme.palette.background.default}`,
-                    }}
-                  >
-                    {celula(linha, 'banco')}
-                    {celula(linha, 'tesouraria')}
-                  </Box>
-                ))
-              : vazia}
-          </Box>
-        </Card>
+      {!conciliacao ? (
+        <EsqueletoDoDiff daqui={lancamentosDaqui} juntos={juntos} />
       ) : (
-        // as duas colunas numa rolagem só: banco e lançamento da mesma linha
-        // nunca desalinham, e rolar não depende de JavaScript
-        <Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: COLUNAS,
-              columnGap: 1.5,
-              // o mesmo vão da barra de rolagem do corpo: as colunas alinham
-              overflowY: 'hidden',
-              scrollbarGutter: 'stable',
-              '& > *': {
-                borderTopLeftRadius: 12,
-                borderTopRightRadius: 12,
-                overflow: 'hidden',
-              },
-            }}
-          >
-            <Box>{cabecalho(iconeBanco, 'Extrato do banco', quantosBanco)}</Box>
-            <Box>{cabecalho(iconeDaqui, t.lancamentos, quantosDaqui)}</Box>
-          </Box>
-          <Box
-            sx={{
-              ...rolagem,
-              scrollbarGutter: 'stable',
-              borderBottomLeftRadius: 12,
-              borderBottomRightRadius: 12,
-            }}
-          >
-            {linhas.length
-              ? linhas.map((linha) => (
-                  <Box
-                    key={linha.chave}
-                    className="linha"
-                    sx={{
-                      ...linhaLeve,
-                      display: 'grid',
-                      gridTemplateColumns: COLUNAS,
-                      columnGap: 1.5,
-                    }}
-                  >
-                    {celula(linha, 'banco')}
-                    {celula(linha, 'tesouraria')}
-                  </Box>
-                ))
-              : vazia}
-          </Box>
-        </Box>
+        <CaixaDoDiff
+          noBanco={linhas.filter((l) => l.banco && !l.continua).length}
+          daqui={{
+            ...lancamentosDaqui,
+            quantos: linhas.filter((l) => l.tesouraria).length,
+          }}
+          juntos={{ rotulo: juntos, quantos: linhas.length }}
+          elo="direita"
+          rotulo={juntos}
+          vazio={
+            linhas.length ? undefined : `Nada na conta nem ${t.paraEste} ainda.`
+          }
+        >
+          {linhas.map((linha) => (
+            <div
+              key={linha.chave}
+              className={`linha ${linha.estado}${linha.continua ? ' continua' : ''}`}
+            >
+              {celula(linha, 'banco')}
+              <div
+                className={
+                  linha.banco && linha.tesouraria ? 'elo ligado' : 'elo'
+                }
+              >
+                {elo(linha)}
+              </div>
+              {celula(linha, 'tesouraria')}
+            </div>
+          ))}
+        </CaixaDoDiff>
       )}
 
       {/* espaço da barra flutuante, para ela não cobrir as últimas linhas */}

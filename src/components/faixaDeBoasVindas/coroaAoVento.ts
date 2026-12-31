@@ -15,6 +15,7 @@ import {
   sopro,
 } from '../coroa/vento';
 import { PAPEL } from '../../themes/cores';
+import { APARELHO_FRACO } from '../../utils/movimento';
 
 type Peca = {
   de: Ponto[];
@@ -98,7 +99,7 @@ export class CoroaAoVento {
 
   /** Um pé de vento: as peças balançam e voltam para o lugar */
   sopra() {
-    if (this.transformou && !this.menosMovimento.matches) this.venta();
+    if (this.transformou && !this.parado) this.venta();
   }
 
   destroi() {
@@ -107,6 +108,10 @@ export class CoroaAoVento {
     this.tamanho.disconnect();
     this.vista.disconnect();
     this.menosMovimento.removeEventListener('change', this.acorda);
+  }
+
+  private get parado() {
+    return APARELHO_FRACO || this.menosMovimento.matches;
   }
 
   private acorda = () => {
@@ -130,7 +135,7 @@ export class CoroaAoVento {
   private quadro = (ms: number) => {
     this.pedido = 0;
     if (!this.visivel) return;
-    const parado = this.menosMovimento.matches;
+    const { parado } = this;
     const passou = this.ultimo ? ms - this.ultimo : 1000 / 60;
     const momento = (this.t - this.rajada.inicio) / this.rajada.duracao;
     if (momento > 1 && passou < INTERVALO_NA_BRISA && !parado) {

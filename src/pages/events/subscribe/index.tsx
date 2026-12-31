@@ -54,7 +54,7 @@ import { useIngressoDoLink } from '../../../features/events/useIngressoDoLink';
 import { useInscricao } from '../../../features/events/useInscricao';
 import { useSacola } from '../../../features/events/useSacola';
 import { User } from '../../../types/user';
-import { calculateAge, formatCurrency } from '../../../utils';
+import { calculateAge, dataDoCalendario, formatCurrency } from '../../../utils';
 import { jeitoDeRolar } from '../../../utils/rolagem';
 
 const FORMULARIO = 'escolha-da-inscricao';
@@ -73,12 +73,12 @@ function Subscribe() {
   );
   const grupos = gruposDaPessoa as PayLoadGroup | undefined;
   const { data: usuario } = useGetUsers({ userId }, { enabled: !!userId });
-  const nascimento = (usuario as User | undefined)?.birthday;
+  const nascimento = dataDoCalendario((usuario as User | undefined)?.birthday);
 
   const menor =
     !!nascimento &&
     !!event?.startDate &&
-    calculateAge(new Date(nascimento), new Date(event.startDate)) <
+    calculateAge(nascimento, new Date(event.startDate)) <
       idadeDoTermo(event.data);
   const [termoAssinado, setTermoAssinado] = useState<File | null>(null);
   /**

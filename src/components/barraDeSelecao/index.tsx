@@ -134,8 +134,8 @@ function BarraDeSelecao({
   pessoas?: Pessoa[];
   /** ausente para quem não pode agir: a barra só conta e limpa */
   acao?: AcaoDaSelecao;
-  /** a outra coisa que dá para fazer com eles, contornada, antes da principal */
-  acaoSecundaria?: AcaoDaSelecao;
+  /** o que mais dá para fazer com eles, contornado, antes da principal */
+  acaoSecundaria?: AcaoDaSelecao | AcaoDaSelecao[];
   onLimpar: () => void;
   /** o que o leitor de tela anuncia, ex.: "Usuários selecionados" */
   rotuloDaRegiao?: string;
@@ -162,17 +162,18 @@ function BarraDeSelecao({
         {oQue[quantos === 1 ? 0 : 1]}
       </Typography>
 
-      {acaoSecundaria && (
+      {[acaoSecundaria ?? []].flat().map((outra) => (
         <Button
+          key={outra.rotulo}
           variant="outlined"
           size="large"
-          startIcon={acaoSecundaria.icone}
-          onClick={acaoSecundaria.onClick}
+          startIcon={outra.icone}
+          onClick={outra.onClick}
           sx={{ ...styles.botao, ...styles.contorno }}
         >
-          {celular ? acaoSecundaria.rotuloCurto : acaoSecundaria.rotulo}
+          {celular ? outra.rotuloCurto : outra.rotulo}
         </Button>
-      )}
+      ))}
       {acao && (
         <Button
           variant="contained"

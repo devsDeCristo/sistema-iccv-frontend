@@ -2,7 +2,11 @@ import { Navigate, Route } from 'react-router-dom';
 import { RequireRole } from '../../../../components/requireRole';
 import { Role, SUPER_ADMIN_ROLES } from '../../../../constants/roles';
 import { useRole } from '../../../../hooks/useRole';
-import { AbaDoAcesso, ControleDeAcesso } from '..';
+import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import type { AbaDoAcesso } from '..';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const ControleDeAcesso = sobDemanda(() => import('..'), 'ControleDeAcesso');
 
 /** A entrada do menu: o dev começa nas sessões; o super admin só tem Atividades */
 function EntradaDoAcesso() {
@@ -38,7 +42,7 @@ const ANTIGOS: [string, AbaDoAcesso][] = [
 
 function RoutesAcessoAdmin() {
   return (
-    <>
+    <Route element={<TemaDoModulo modulo="acesso" />}>
       <Route
         path="/admin/acesso"
         element={
@@ -65,7 +69,7 @@ function RoutesAcessoAdmin() {
           element={<Navigate replace to={`/admin/acesso/${aba}`} />}
         />
       ))}
-    </>
+    </Route>
   );
 }
 

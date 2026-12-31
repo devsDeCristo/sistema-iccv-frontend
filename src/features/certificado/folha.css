@@ -1,0 +1,259 @@
+/*
+ * A folha do certificado que o QR abre: papel de ondas, moldura trançada e a
+ * coroa em marca-d'água, que aparece onde a luz passa. As cores vêm do
+ * componente (`FolhaDoCertificado`), conforme o tema.
+ */
+@property --lx {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --ly {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 56%;
+}
+@property --lr {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 62%;
+}
+
+.folha {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: min(440px, 100%);
+  min-height: 560px;
+  transition:
+    --lx 0.3s ease-out,
+    --ly 0.3s ease-out;
+}
+.folha .fundo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: var(--sombra);
+}
+.folha .papel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--papel);
+}
+.folha .papel i {
+  position: absolute;
+  inset: 0;
+}
+.folha .ondas {
+  opacity: 0.16;
+  background: var(--onda);
+  -webkit-mask: var(--ondas) 0 0 / 80px 28px;
+  mask: var(--ondas) 0 0 / 80px 28px;
+}
+.folha .luz {
+  background: radial-gradient(
+    circle at var(--lx) var(--ly),
+    var(--claro),
+    color-mix(in srgb, var(--claro) 55%, transparent) calc(var(--lr) * 0.5),
+    transparent var(--lr)
+  );
+}
+.folha .contraluz {
+  --corte: radial-gradient(
+    circle at var(--lx) var(--ly),
+    #000 calc(var(--lr) * 0.25),
+    transparent calc(var(--lr) * 0.92)
+  );
+  -webkit-mask: var(--corte);
+  mask: var(--corte);
+}
+.folha .contraluz .ondas {
+  opacity: 0.22;
+}
+.folha .coroa {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  width: 74%;
+  height: auto;
+  translate: -50% -50%;
+  opacity: 0.06;
+}
+.folha .contraluz .coroa {
+  opacity: 0.18;
+}
+.folha .papel .moldura {
+  inset: 10px;
+  border: 22px solid transparent;
+  border-image: var(--moldura) 32 / 22px round;
+}
+
+/* conferindo: a luz percorre a folha, e a marca só aparece depois */
+.folha.conferindo {
+  --lr: 30%;
+}
+.folha.conferindo .coroa {
+  opacity: 0;
+}
+
+/* não encontrado: a folha rasgada, com as duas partes fora do lugar */
+.folha.naoEncontrado {
+  min-height: 540px;
+}
+.folha:is(.naoEncontrado, .semConexao) :is(.luz, .contraluz) {
+  display: none;
+}
+.folha.naoEncontrado .coroa {
+  top: 66%;
+  opacity: 0.13;
+}
+.folha.naoEncontrado .papel {
+  clip-path: polygon(
+    0 0,
+    0 74%,
+    3.85% 75.36%,
+    8.22% 72.93%,
+    13.53% 75.34%,
+    18.88% 73.9%,
+    22.12% 75.81%,
+    27.47% 73.95%,
+    31.08% 75.25%,
+    36.78% 74.09%,
+    40.77% 76.06%,
+    45.02% 74.48%,
+    50.83% 76.85%,
+    53.68% 74.78%,
+    59.64% 76.52%,
+    62.93% 75.25%,
+    68.56% 76.53%,
+    72.34% 75.15%,
+    77.74% 77.35%,
+    82.41% 75%,
+    86.92% 77.38%,
+    91.57% 75.32%,
+    95.61% 78.05%,
+    100% 77%,
+    100% 0
+  );
+}
+.folha.naoEncontrado .rasgado {
+  clip-path: polygon(
+    0 100%,
+    0 74%,
+    3.85% 75.36%,
+    8.22% 72.93%,
+    13.53% 75.34%,
+    18.88% 73.9%,
+    22.12% 75.81%,
+    27.47% 73.95%,
+    31.08% 75.25%,
+    36.78% 74.09%,
+    40.77% 76.06%,
+    45.02% 74.48%,
+    50.83% 76.85%,
+    53.68% 74.78%,
+    59.64% 76.52%,
+    62.93% 75.25%,
+    68.56% 76.53%,
+    72.34% 75.15%,
+    77.74% 77.35%,
+    82.41% 75%,
+    86.92% 77.38%,
+    91.57% 75.32%,
+    95.61% 78.05%,
+    100% 77%,
+    100% 100%
+  );
+  transform: translate(8px, 20px) rotate(-3deg);
+  transform-origin: 50% 80%;
+}
+.folha .rasgado .coroa {
+  filter: grayscale(1);
+}
+.folha .rasgado :is(.moldura, .ondas) {
+  opacity: 0.6;
+  filter: grayscale(0.8);
+}
+.folha .rasgado .ondas {
+  opacity: 0.1;
+}
+.folha .linhas {
+  position: absolute;
+  top: 79.5%;
+  left: 20%;
+  width: 21%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.2;
+}
+
+/* sem conexão: a luz apagada */
+.folha.semConexao {
+  min-height: 400px;
+}
+.folha.semConexao .papel {
+  background: var(--apagado);
+}
+.folha.semConexao .moldura {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.folha.semConexao .coroa {
+  filter: grayscale(1);
+  opacity: 0.04;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folha.conferindo {
+    animation: folha-confere 3.2s ease-in-out infinite alternate;
+  }
+  .folha.verificado {
+    animation: folha-acende 1.5s cubic-bezier(0.4, 0.1, 0.2, 1) backwards;
+  }
+  .folha.verificado .selo {
+    animation: folha-selo 0.3s 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+  .folha .rasgado {
+    animation: folha-rasga 0.7s 0.25s cubic-bezier(0.3, 0.9, 0.3, 1.2) backwards;
+  }
+}
+@keyframes folha-confere {
+  0% {
+    --lx: 4%;
+    --ly: 30%;
+  }
+  50% {
+    --lx: 50%;
+    --ly: 70%;
+  }
+  100% {
+    --lx: 96%;
+    --ly: 34%;
+  }
+}
+@keyframes folha-acende {
+  0% {
+    --lx: -12%;
+    --ly: 30%;
+    --lr: 26%;
+  }
+  55% {
+    --lx: 58%;
+    --ly: 60%;
+    --lr: 34%;
+  }
+}
+@keyframes folha-selo {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes folha-rasga {
+  from {
+    transform: none;
+  }
+}

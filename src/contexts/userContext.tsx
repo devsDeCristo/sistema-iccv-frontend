@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { User } from '../types/user';
-import { useNavigate } from 'react-router-dom';
+import { useLoaderData, useNavigate } from 'react-router-dom';
 import { clearSession } from '../auth/session';
 import { apiClient } from '../config/lib/axios/api-client';
 
@@ -16,7 +16,8 @@ interface UserContextType {
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  // o loader da rota já trouxe a pessoa: começar vazio montava a tela duas vezes
+  const [user, setUser] = useState(useLoaderData() as User | null);
   const navigate = useNavigate();
   const logout = () => {
     // encerra a sessão no servidor: sem isto o token seguiria valendo até

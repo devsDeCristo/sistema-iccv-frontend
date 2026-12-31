@@ -1,10 +1,18 @@
 import { Route } from 'react-router-dom';
-import { OportunidadesAdmin } from '..';
-import { EditarOportunidade } from '../editar';
-import { CandidaturasDaVaga } from '../candidaturas';
 import { RequireRole } from '../../../../components/requireRole';
 import { ADMIN_ROLES } from '../../../../constants/roles';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const OportunidadesAdmin = sobDemanda(() => import('..'), 'OportunidadesAdmin');
+const EditarOportunidade = sobDemanda(
+  () => import('../editar'),
+  'EditarOportunidade'
+);
+const CandidaturasDaVaga = sobDemanda(
+  () => import('../candidaturas'),
+  'CandidaturasDaVaga'
+);
 
 const doAdmin = (tela: JSX.Element) => (
   <RequireRole allowedRoles={ADMIN_ROLES} modulo="OPPORTUNITIES">

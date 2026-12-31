@@ -1,17 +1,19 @@
 import { Route } from 'react-router-dom';
-import { Events } from '..';
-import { Register } from '../register';
-import { Details } from '../details';
-import { Edit } from '../edit';
 import {
   RequireEventRole,
   RequireRole,
 } from '../../../../components/requireRole';
 import { ADMIN_AREA_ROLES, ADMIN_ROLES } from '../../../../constants/roles';
-import { Checkin } from '../../checkin';
-import { Quadrante } from '../quadrante';
 import { AbrindoEvento } from '../../../../features/admin/events/components/cadastro/abrindoEvento';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const Events = sobDemanda(() => import('..'), 'Events');
+const Register = sobDemanda(() => import('../register'), 'Register');
+const Details = sobDemanda(() => import('../details'), 'Details');
+const Edit = sobDemanda(() => import('../edit'), 'Edit');
+const Checkin = sobDemanda(() => import('../../checkin'), 'Checkin');
+const Quadrante = sobDemanda(() => import('../quadrante'), 'Quadrante');
 
 function RoutesEventsAdmin() {
   return (

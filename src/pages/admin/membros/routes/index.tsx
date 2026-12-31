@@ -1,8 +1,10 @@
 import { Route } from 'react-router-dom';
 import { RequireRole } from '../../../../components/requireRole';
 import { ADMIN_AREA_ROLES } from '../../../../constants/roles';
-import { Membros } from '..';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const Membros = sobDemanda(() => import('..'), 'Membros');
 
 /**
  * Admin da igreja (e dev/super admin) cuida dos membros; a tesouraria e o

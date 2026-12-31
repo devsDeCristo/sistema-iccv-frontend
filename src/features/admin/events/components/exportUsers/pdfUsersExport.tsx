@@ -140,10 +140,18 @@ function PdfUsersExport({
         if (columnIndex === 0) return nameCell(user, tone);
         const value = column.getValue(user);
         if (value === 'Sim') {
-          return <Text style={{ fontWeight: 600 }}>{value}</Text>;
+          return (
+            <Text key={column.field} style={{ fontWeight: 600 }}>
+              {value}
+            </Text>
+          );
         }
         if (value === 'Não informado') {
-          return <Text style={{ color: '#7a7284' }}>{value}</Text>;
+          return (
+            <Text key={column.field} style={{ color: '#7a7284' }}>
+              {value}
+            </Text>
+          );
         }
         return value;
       })}
@@ -158,7 +166,7 @@ function PdfUsersExport({
         key={`${user.id}-${index}`}
         colunas={single}
         celulas={[
-          <View style={styles.card}>
+          <View key="card" style={styles.card}>
             {typeof name === 'string' ? <Texto>{name}</Texto> : name}
             <View style={styles.fields}>
               {columns.slice(1).map((column) => {

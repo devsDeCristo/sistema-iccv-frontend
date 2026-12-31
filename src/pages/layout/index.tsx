@@ -4,7 +4,8 @@ import MenuAppBar from '../../components/appBar';
 import { Box, Stack } from '@mui/material';
 import { UserProvider, useUser } from '../../contexts/userContext';
 import { User } from '../../types/user';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { Loading } from '../../components/loading';
 import { TermsGate } from '../../features/terms/termsGate';
 import { apiClient } from '../../config/lib/axios/api-client';
 import { conectarPresenca, presenca } from '../../config/lib/presenca';
@@ -42,6 +43,13 @@ const styles = {
     width: '100%',
   },
 };
+
+/** O menu e a barra ficam enquanto o arquivo da tela chega */
+const Tela = () => (
+  <Suspense fallback={<Loading sx={{ minHeight: '60vh' }} />}>
+    <Outlet />
+  </Suspense>
+);
 
 export const Layout = ({
   isAdmin,
@@ -119,7 +127,7 @@ export const Layout = ({
         <Stack sx={styles.coluna}>
           <MenuAppBar setOpenDrawer={setOpenDrawer} openDrawer={openDrawer} />
           <Box sx={styles.boxOutlet} id="layout-scroll">
-            <Outlet />
+            <Tela />
           </Box>
         </Stack>
       </Stack>
@@ -144,7 +152,7 @@ export const LayoutOpcional = () =>
         <NeveDeNatal />
         <MenuAppBar visitante openDrawer={false} setOpenDrawer={() => {}} />
         <Box sx={styles.boxOutlet} id="layout-scroll">
-          <Outlet />
+          <Tela />
         </Box>
       </Stack>
     </UserProvider>

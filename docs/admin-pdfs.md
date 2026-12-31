@@ -85,6 +85,9 @@ Arquivo: `src/features/admin/events/components/pdfGenerator/progressoDoPdf.tsx`.
 
 Não faz parte deste gerador: é um botão à parte na aba Equipes, também gerado
 no navegador com `@react-pdf/renderer`, separando líderes de membros por
-equipe. Ver `admin-quartos-equipes-transporte.md`.
+equipe: folhas para pregar na parede, uma por equipe, com a capa do evento e
+as fitas nas cores dele. O de quartos usa as mesmas folhas
+(`src/components/pdfPurim/folhasDeParede.tsx`). Ver
+`admin-quartos-equipes-transporte.md`.
 
 Arquivo: `src/components/pdfTeams/index.tsx`.

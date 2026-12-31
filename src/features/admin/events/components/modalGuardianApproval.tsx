@@ -17,6 +17,7 @@ import {
   InsertDriveFileOutlined,
   UploadFileOutlined,
 } from '@mui/icons-material';
+import { CartaoDeEscolha } from '../../../../components/cartaoDeEscolha';
 import CustomChip from '../../../../components/customChip';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { UserAvatar } from '../../../../components/userAvatar';
@@ -160,7 +161,7 @@ function ModalGuardianApproval({
       gap={1.5}
       sx={{
         p: 1.25,
-        borderRadius: 2,
+        borderRadius: 2.5,
         border: `1px solid ${theme.palette.divider}`,
       }}
     >
@@ -169,7 +170,7 @@ function ModalGuardianApproval({
         <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
           {nome}
         </Typography>
-        <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+        <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>
           {apoio}
         </Typography>
       </Box>
@@ -184,17 +185,13 @@ function ModalGuardianApproval({
       {linhaDoArquivo(
         arquivo.name,
         'Pronto para enviar',
-        <Button
-          size="small"
-          color="inherit"
-          disabled={ocupado}
-          onClick={escolherArquivo}
-        >
+        <Button color="inherit" disabled={ocupado} onClick={escolherArquivo}>
           Trocar
         </Button>
       )}
       <Button
         fullWidth
+        size="large"
         variant="contained"
         disabled={ocupado}
         onClick={() =>
@@ -212,7 +209,6 @@ function ModalGuardianApproval({
         {/* o recém-enviado saiu deste computador, e a linha não o tem */}
         {!enviado && (
           <Button
-            size="small"
             onClick={() =>
               triggerDownload(
                 user.signedTermUrl!,
@@ -225,12 +221,7 @@ function ModalGuardianApproval({
             Baixar
           </Button>
         )}
-        <Button
-          size="small"
-          color="inherit"
-          disabled={ocupado}
-          onClick={escolherArquivo}
-        >
+        <Button color="inherit" disabled={ocupado} onClick={escolherArquivo}>
           Substituir
         </Button>
       </>
@@ -240,17 +231,14 @@ function ModalGuardianApproval({
       disabled={ocupado}
       onClick={escolherArquivo}
       sx={{
+        justifyContent: 'flex-start',
+        gap: 1.5,
         width: '100%',
-        flexDirection: 'column',
-        gap: 0.5,
-        px: 2,
-        py: 2.5,
-        borderRadius: 2,
-        border: `1.5px dashed ${theme.palette.border}`,
-        transition: theme.transitions.create([
-          'border-color',
-          'background-color',
-        ]),
+        p: 1.5,
+        borderRadius: 2.5,
+        border: '2px dashed',
+        borderColor: 'border',
+        textAlign: 'left',
         '&:hover': { borderColor: cor, bgcolor: alpha(cor, 0.05) },
         '&.Mui-focusVisible': {
           outline: `2px solid ${cor}`,
@@ -258,16 +246,16 @@ function ModalGuardianApproval({
         },
       }}
     >
-      <UploadFileOutlined sx={{ color: 'text.secondary', fontSize: 28 }} />
-      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-        Anexar termo recebido
-      </Typography>
-      <Typography
-        sx={{ fontSize: 12.5, color: 'text.secondary', textAlign: 'center' }}
-      >
-        O responsável ainda não enviou. Se entregou a você, anexe aqui (PDF ou
-        imagem).
-      </Typography>
+      <UploadFileOutlined sx={{ fontSize: 24, color: 'text.secondary' }} />
+      <Box>
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+          Anexar o termo recebido
+        </Typography>
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          O responsável ainda não enviou. Se entregou a você, anexe aqui (PDF ou
+          imagem).
+        </Typography>
+      </Box>
     </ButtonBase>
   );
 
@@ -282,6 +270,7 @@ function ModalGuardianApproval({
         showReasonField ? (
           <>
             <Button
+              size="large"
               color="inherit"
               onClick={() => setShowReasonField(false)}
               disabled={ocupado}
@@ -289,6 +278,7 @@ function ModalGuardianApproval({
               Voltar
             </Button>
             <Button
+              size="large"
               color="error"
               variant="outlined"
               onClick={handleReject}
@@ -300,6 +290,7 @@ function ModalGuardianApproval({
         ) : (
           <>
             <Button
+              size="large"
               color="error"
               onClick={handleReject}
               disabled={ocupado}
@@ -307,23 +298,40 @@ function ModalGuardianApproval({
             >
               Recusar
             </Button>
-            <Button color="inherit" onClick={onClose} disabled={ocupado}>
+            <Button
+              size="large"
+              color="inherit"
+              onClick={onClose}
+              disabled={ocupado}
+            >
               Fechar
             </Button>
-            {(temTermo || paisNoEvento) && (
+            {temTermo || paisNoEvento ? (
               <Button
+                size="large"
                 variant="contained"
                 onClick={handleApprove}
                 disabled={ocupado}
               >
                 {isLoading ? 'Aprovando…' : 'Aprovar'}
               </Button>
+            ) : (
+              <Typography
+                sx={{
+                  display: { xs: 'none', sm: 'block' },
+                  alignSelf: 'center',
+                  fontSize: 13,
+                  color: 'text.secondary',
+                }}
+              >
+                Anexe o termo para aprovar
+              </Typography>
             )}
           </>
         )
       }
     >
-      <Stack gap={2.5}>
+      <Stack gap={2}>
         <Stack direction="row" alignItems="center" gap={1.5}>
           <UserAvatar
             name={user.fullName}
@@ -379,66 +387,20 @@ function ModalGuardianApproval({
                 aria-label="Como a participação está autorizada?"
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
+                  gridTemplateColumns: { sm: '1fr 1fr' },
                   gap: 1,
                 }}
               >
-                {MOTIVOS.map((motivo) => {
-                  const ativo = paisNoEvento === motivo.pais;
-                  return (
-                    <ButtonBase
-                      key={motivo.titulo}
-                      role="radio"
-                      aria-checked={ativo}
-                      disabled={ocupado}
-                      onClick={() => setPaisNoEvento(motivo.pais)}
-                      sx={{
-                        flexDirection: 'column',
-                        justifyContent: 'flex-start',
-                        gap: 0.5,
-                        px: 1,
-                        py: 1.75,
-                        borderRadius: 2,
-                        border: `1px solid ${ativo ? cor : theme.palette.divider}`,
-                        bgcolor: ativo ? alpha(cor, 0.1) : 'transparent',
-                        color: ativo ? cor : 'text.secondary',
-                        transition: theme.transitions.create([
-                          'background-color',
-                          'border-color',
-                          'color',
-                        ]),
-                        '&:hover': {
-                          borderColor: ativo ? cor : alpha(cor, 0.5),
-                          bgcolor: alpha(cor, ativo ? 0.14 : 0.05),
-                        },
-                        '&.Mui-focusVisible': {
-                          outline: `2px solid ${cor}`,
-                          outlineOffset: 2,
-                        },
-                      }}
-                    >
-                      {motivo.icone}
-                      <Typography
-                        sx={{
-                          fontSize: 14,
-                          fontWeight: 600,
-                          color: 'text.primary',
-                        }}
-                      >
-                        {motivo.titulo}
-                      </Typography>
-                      <Typography
-                        sx={{
-                          fontSize: 12,
-                          lineHeight: 1.3,
-                          color: 'text.secondary',
-                        }}
-                      >
-                        {motivo.ajuda}
-                      </Typography>
-                    </ButtonBase>
-                  );
-                })}
+                {MOTIVOS.map(({ pais, icone, titulo, ajuda }) => (
+                  <CartaoDeEscolha
+                    key={titulo}
+                    marcado={paisNoEvento === pais}
+                    onEscolher={() => !ocupado && setPaisNoEvento(pais)}
+                    figura={icone}
+                    titulo={titulo}
+                    apoio={ajuda}
+                  />
+                ))}
               </Box>
             </Box>
 

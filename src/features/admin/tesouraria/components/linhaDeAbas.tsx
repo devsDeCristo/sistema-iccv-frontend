@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
 
+import { abasSx } from './estilos';
 import { NavTabOption, NavTabs } from '../../../../components/navTabs';
 
 interface LinhaDeAbasProps<T> {
@@ -39,20 +40,7 @@ function LinhaDeAbas<T extends string>({
         value={value}
         onChange={onChange}
         options={options}
-        sx={{
-          flexShrink: 0,
-          width: { xs: '100%', sm: 'fit-content' },
-          '& .MuiTab-root': {
-            flex: { xs: '1 1 auto', sm: 'none' },
-            px: { xs: 0.5, sm: 2 },
-            fontSize: { xs: 13, sm: 14 },
-          },
-          '& .MuiTab-root .MuiTab-iconWrapper': {
-            display: { xs: 'none', sm: 'block' },
-            mr: 0,
-            fontSize: 18,
-          },
-        }}
+        sx={abasSx}
       />
       {texto && (
         <Typography

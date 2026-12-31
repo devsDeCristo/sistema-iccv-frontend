@@ -1,9 +1,14 @@
 import { Route } from 'react-router-dom';
-import { Oportunidades } from '..';
-import { Candidatura } from '../candidatura';
-import { Proposta } from '../proposta';
-import { CandidaturasDaProposta } from '../candidaturasDaProposta';
 import { TemaDoModulo } from '../../../components/temaDoModulo';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const Oportunidades = sobDemanda(() => import('..'), 'Oportunidades');
+const Candidatura = sobDemanda(() => import('../candidatura'), 'Candidatura');
+const Proposta = sobDemanda(() => import('../proposta'), 'Proposta');
+const CandidaturasDaProposta = sobDemanda(
+  () => import('../candidaturasDaProposta'),
+  'CandidaturasDaProposta'
+);
 
 /** As telas do membro, na área do participante */
 function RoutesOportunidades() {

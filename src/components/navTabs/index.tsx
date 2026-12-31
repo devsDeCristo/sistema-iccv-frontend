@@ -1,4 +1,4 @@
-import { ReactElement, ReactNode } from 'react';
+import { ReactElement, ReactNode, useEffect, useRef } from 'react';
 import {
   alpha,
   Box,
@@ -72,6 +72,32 @@ export function NavTabs<T extends string | number>({
   // no celular a régua rola; dividir em partes iguais só cabe no desktop, ou
   // no celular quando sobra só o ícone
   const variant = (fullWidth && md) || soIcones ? 'fullWidth' : 'scrollable';
+
+  // as setas entram depois de o MUI rolar até a aba escolhida e tiram largura da
+  // régua: sem isto ela fica cortada na borda
+  const regua = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rolagem = regua.current?.querySelector('.MuiTabs-scroller');
+    if (!rolagem || variant !== 'scrollable') return undefined;
+    let espera: ReturnType<typeof setTimeout>;
+    const observador = new ResizeObserver(() => {
+      clearTimeout(espera);
+      // só depois da rolagem animada do MUI (300 ms), que escreveria por cima
+      espera = setTimeout(() => {
+        const aba = rolagem.querySelector('.Mui-selected');
+        if (!aba) return;
+        const fora =
+          aba.getBoundingClientRect().right -
+          rolagem.getBoundingClientRect().right;
+        if (fora > 0) rolagem.scrollLeft += fora;
+      }, 350);
+    });
+    observador.observe(rolagem);
+    return () => {
+      clearTimeout(espera);
+      observador.disconnect();
+    };
+  }, [variant]);
 
   const escuro = theme.palette.mode === 'dark';
   const { primary, background, text } = theme.palette;
@@ -151,6 +177,7 @@ export function NavTabs<T extends string | number>({
        * continua rolando quando deveria dividir a largura.
        */
       key={variant}
+      ref={regua}
       value={value}
       variant={variant}
       scrollButtons={variant === 'scrollable' ? 'auto' : false}

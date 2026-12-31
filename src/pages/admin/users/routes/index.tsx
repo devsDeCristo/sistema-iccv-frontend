@@ -1,10 +1,12 @@
 import { Route } from 'react-router-dom';
-import { Users } from '..';
-import { RegisterUser } from '../register';
-import { EditUser } from '../edit';
 import { RequireRole } from '../../../../components/requireRole';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
 import { ADMIN_ROLES, SUPER_ADMIN_ROLES } from '../../../../constants/roles';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const Users = sobDemanda(() => import('..'), 'Users');
+const RegisterUser = sobDemanda(() => import('../register'), 'RegisterUser');
+const EditUser = sobDemanda(() => import('../edit'), 'EditUser');
 // import { AssociateEvent } from '../associateEvent';
 
 /**

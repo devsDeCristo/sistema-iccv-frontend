@@ -19,6 +19,7 @@ import {
   poeGrao,
   sopro,
 } from '../../../../components/coroa/vento';
+import { APARELHO_FRACO } from '../../../../utils/movimento';
 
 export type EstadoDaCena = {
   figura: Figura;
@@ -253,7 +254,7 @@ export class MotorDaCena {
   };
 
   private get reduzido() {
-    return this.menosMovimento.matches;
+    return APARELHO_FRACO || this.menosMovimento.matches;
   }
   private get emFaixa() {
     return this.W < LARGURA_DE_COLUNA;

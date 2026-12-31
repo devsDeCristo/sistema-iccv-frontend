@@ -1,5 +1,6 @@
 import { Team } from '../../types';
 import { User } from '../../../../../types/user';
+import { dataDoCalendario } from '../../../../../utils';
 import { ALL_GROUPS, EXPORT_COLUMNS } from './constants';
 import {
   ExportColumn,
@@ -63,8 +64,8 @@ export function filterByBirthdayMonths(
   if (months.length === 0) return users;
 
   return users.filter((user) => {
-    if (!user.birthday) return false;
-    return months.includes(new Date(user.birthday).getMonth() + 1);
+    const nascimento = dataDoCalendario(user.birthday);
+    return !!nascimento && months.includes(nascimento.getMonth() + 1);
   });
 }
 

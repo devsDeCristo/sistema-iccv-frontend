@@ -1,10 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+  useMemo,
+} from 'react';
 import { useMediaQuery } from '@mui/material';
 import { myTheme } from '../themes';
 
 interface ThemeContextType {
   colorMode: boolean;
-  setColorMode: (mode: boolean) => void;
   toggleColorMode: () => void;
   theme: ReturnType<typeof myTheme>;
 }
@@ -15,20 +21,16 @@ interface ThemeProviderProps {
   children: ReactNode;
 }
 
-export const CustomThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
+export const CustomThemeProvider: React.FC<ThemeProviderProps> = ({
+  children,
+}) => {
   const prefersDarkMode = useMediaQuery('(prefers-color-scheme: light)');
-  const [colorMode, setColorMode] = useState(false);
-
-  useEffect(() => {
-    setColorMode(prefersDarkMode);
-  }, [prefersDarkMode]);
-
-  useEffect(() => {
-    const colorModeStorage = localStorage.getItem('theme');
-    if (colorModeStorage) {
-      setColorMode(colorModeStorage === 'dark');
-    }
-  }, []);
+  // lido já na primeira pintura: num efeito, a página nascia no outro tema e era
+  // desenhada duas vezes
+  const [escolhido, setEscolhido] = useState(() =>
+    localStorage.getItem('theme')
+  );
+  const colorMode = escolhido ? escolhido === 'dark' : prefersDarkMode;
 
   /**
    * `color-scheme` do elemento raiz seguindo o tema do app.
@@ -47,31 +49,30 @@ export const CustomThemeProvider: React.FC<ThemeProviderProps> = ({ children }) 
   }, [colorMode]);
 
   const toggleColorMode = () => {
-    const newMode = !colorMode;
-    setColorMode(newMode);
-    localStorage.setItem('theme', newMode ? 'dark' : 'light');
+    const novo = colorMode ? 'light' : 'dark';
+    setEscolhido(novo);
+    localStorage.setItem('theme', novo);
   };
 
   const theme = useMemo(() => myTheme(colorMode), [colorMode]);
 
   const value = {
     colorMode,
-    setColorMode,
     toggleColorMode,
     theme,
   };
 
   return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 };
 
 export const useThemeContext = () => {
   const context = useContext(ThemeContext);
   if (!context) {
-    throw new Error('useThemeContext must be used within a CustomThemeProvider');
+    throw new Error(
+      'useThemeContext must be used within a CustomThemeProvider'
+    );
   }
   return context;
 };

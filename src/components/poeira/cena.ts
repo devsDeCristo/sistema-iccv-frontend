@@ -4,6 +4,7 @@ import {
   LARGURA_DA_FOLHA,
   NomeDaFigura,
 } from './figuras';
+import { APARELHO_FRACO } from '../../utils/movimento';
 
 /** Quanto dura cada figura, do vento que traz ao que leva, em segundos */
 const DURACAO = 6.8;
@@ -80,7 +81,8 @@ interface Cena {
 export function montarPoeira({ tela, figuras, escalaMaxima }: Cena) {
   const lugar = tela.parentElement!;
   const pincel = tela.getContext('2d')!;
-  const parada = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const parada =
+    APARELHO_FRACO || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const estilo = getComputedStyle(tela);
   const cores = ['--grao1', '--grao2', '--grao3'].map((nome) =>

@@ -1,41 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import {
-  Alert,
-  Button,
-  InputAdornment,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  useTheme,
-} from '@mui/material';
-import {
-  AccountBalanceWallet,
+  AccountBalanceWalletOutlined,
   Add,
-  Search,
   Sync,
   TrendingDown,
   TrendingUp,
-  VolunteerActivism,
+  VolunteerActivismOutlined,
 } from '@mui/icons-material';
 import { format, startOfMonth } from 'date-fns';
 import { toast } from 'react-toastify';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
+import { CampoDeBusca } from '../../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
-import { StatusCards } from '../../../../components/statusCards';
 import {
   Intervalo,
   SeletorDeIntervalo,
 } from '../../../../components/seletorDeIntervalo';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../components/listPageStyles';
 import { formatCurrency } from '../../../../utils';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ResumoEmFaixa } from '../../../../features/admin/tesouraria/components/resumoEmFaixa';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
+import { larguraDoPeriodo } from '../../../../features/admin/tesouraria/components/estilos';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetPluggy } from '../../../../features/settings/integrations/api';
 import {
@@ -49,6 +37,7 @@ import {
   ROTULO_DA_CATEGORIA,
   ROTULO_DA_ORIGEM,
   ABAS_DA_ADMINISTRATIVA,
+  FAIXA_DA_ADMINISTRATIVA,
 } from '../../../../features/admin/tesouraria/constants';
 import { ListaDeLancamentos } from '../../../../features/admin/tesouraria/components/listaDeLancamentos';
 import { ModalLancamento } from '../../../../features/admin/tesouraria/components/modalLancamento';
@@ -58,7 +47,13 @@ import {
   OrigemDoLancamento,
   TipoDeLancamento,
 } from '../../../../features/admin/tesouraria/types';
-import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
+
+/** No celular, dois filtros por linha */
+const larguraDoFiltro = {
+  flex: { xs: '1 1 40%', sm: 'none' },
+  minWidth: 0,
+  maxWidth: { lg: 180 },
+};
 
 const dia = (data: Date) => format(data, 'yyyy-MM-dd');
 
@@ -69,7 +64,6 @@ const dia = (data: Date) => format(data, 'yyyy-MM-dd');
  * Os cards dizem o período inteiro; os filtros recortam só a tabela.
  */
 function Lancamentos() {
-  const theme = useTheme();
   // a tesouraria também usa: é a tela dela
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
@@ -110,7 +104,10 @@ function Lancamentos() {
     [intervalo, tipo, categoria, origem, conciliacao, buscaEnviada]
   );
 
-  const { data, isFetching } = useGetLancamentos(churchId, filtros);
+  const { data, isFetching, isError, refetch } = useGetLancamentos(
+    churchId,
+    filtros
+  );
   const { data: dizimistas } = useGetDizimistas(
     churchId,
     new Date().getFullYear()
@@ -121,8 +118,7 @@ function Lancamentos() {
 
   const temBanco = !!pluggy?.integracao?.enabled;
   const resumo = data?.resumo;
-  const verde = theme.palette.chips.success;
-  const vermelho = theme.palette.chips.canceled;
+  const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
 
   const categoriasDoFiltro = tipo
     ? CATEGORIAS_POR_TIPO[tipo]
@@ -148,15 +144,48 @@ function Lancamentos() {
 
   return (
     <PageStyle>
-      <Header
-        title="Tesouraria administrativa"
-        modulo="tesouraria"
-        description="Dízimos, ofertas e as contas do dia a dia da igreja"
-        acaoAoLado
-      >
-        <ChurchScopeBar escopo={escopo} oQueMuda="o livro-caixa" />
-      </Header>
-      <AbasDaTesouraria abas={ABAS_DA_ADMINISTRATIVA} atual="lancamentos" />
+      <FaixaDaTesouraria
+        {...FAIXA_DA_ADMINISTRATIVA}
+        buscando={temIgreja && !data && !isError}
+        escopo={escopo}
+        oQueMuda="o livro-caixa"
+        acoes={
+          temIgreja && (
+            <>
+              {temBanco && (
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<Sync />}
+                  disabled={importar.isLoading}
+                  onClick={trazerDoBanco}
+                >
+                  {importar.isLoading ? 'Importando…' : 'Importar do banco'}
+                </Button>
+              )}
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<Add />}
+                onClick={() => setCriando(true)}
+              >
+                Novo lançamento
+              </Button>
+            </>
+          )
+        }
+      />
+      <AbasDaTesouraria abas={ABAS_DA_ADMINISTRATIVA} atual="lancamentos">
+        {temIgreja && (
+          <SeletorDeIntervalo
+            compacto
+            value={intervalo}
+            onChange={setIntervalo}
+            semHora
+            sx={larguraDoPeriodo}
+          />
+        )}
+      </AbasDaTesouraria>
 
       {escopo.precisaEscolher ? (
         <Alert severity="info">
@@ -168,195 +197,43 @@ function Lancamentos() {
           Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por
           igreja.
         </Alert>
+      ) : isError && !data ? (
+        <ErroAoBuscar oQue="os lançamentos" onTentar={() => refetch()} />
       ) : (
         <>
-          <StatusCards
-            isLoading={!data}
-            cards={[
+          <ResumoEmFaixa
+            carregando={!data}
+            itens={[
               {
-                title: 'Entradas',
-                value: formatCurrency(resumo?.entradas),
-                subtitle: 'No período',
-                icon: <TrendingUp sx={{ fontSize: 20 }} />,
-                color: verde,
-                compact: true,
+                rotulo: 'Entradas',
+                valor: formatCurrency(resumo?.entradas),
+                apoio: 'No período',
+                icone: <TrendingUp />,
+                tom: 'certo',
               },
               {
-                title: 'Saídas',
-                value: formatCurrency(resumo?.saidas),
-                subtitle: 'No período',
-                icon: <TrendingDown sx={{ fontSize: 20 }} />,
-                color: vermelho,
-                compact: true,
+                rotulo: 'Saídas',
+                valor: formatCurrency(resumo?.saidas),
+                apoio: 'No período',
+                icone: <TrendingDown />,
+                tom: 'erro',
               },
               {
-                title: 'Saldo',
-                value: formatCurrency(resumo?.saldo),
-                subtitle: 'Entradas menos saídas',
-                icon: <AccountBalanceWallet sx={{ fontSize: 20 }} />,
-                color:
-                  (resumo?.saldo ?? 0) < 0
-                    ? vermelho
-                    : theme.palette.chips.info,
-                compact: true,
+                rotulo: 'Saldo',
+                valor: formatCurrency(resumo?.saldo),
+                apoio: 'Entradas menos saídas',
+                icone: <AccountBalanceWalletOutlined />,
+                tom: (resumo?.saldo ?? 0) < 0 ? 'erro' : 'sugerido',
               },
               {
-                title: 'Dízimos',
-                value: formatCurrency(resumo?.dizimos),
-                subtitle: 'No período',
-                icon: <VolunteerActivism sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.alert,
-                compact: true,
+                rotulo: 'Dízimos',
+                valor: formatCurrency(resumo?.dizimos),
+                apoio: 'No período',
+                icone: <VolunteerActivismOutlined />,
+                tom: 'atencao',
               },
             ]}
           />
-
-          <Paper
-            sx={{
-              ...superficieSx,
-              ...barraLarguraCheiaNoCelularSx,
-              p: 2,
-              mb: 2,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={2}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              <SeletorDeIntervalo
-                value={intervalo}
-                onChange={setIntervalo}
-                semHora
-                // só datas: "01/10/2026 – 11/10/2026" cabe em menos
-                sx={{ width: 250 }}
-              />
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label="Tipo"
-                value={tipo}
-                onChange={(e) => {
-                  setTipo(e.target.value as TipoDeLancamento | '');
-                  setCategoria('');
-                }}
-                sx={{ width: 120 }}
-              >
-                <MenuItem value="">Todos</MenuItem>
-                <MenuItem value="INCOME">Entradas</MenuItem>
-                <MenuItem value="EXPENSE">Saídas</MenuItem>
-              </TextField>
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label="Categoria"
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value as Categoria | '')}
-                sx={{ width: 160 }}
-              >
-                <MenuItem value="">Todas</MenuItem>
-                {categoriasDoFiltro.map((c) => (
-                  <MenuItem key={c} value={c}>
-                    {ROTULO_DA_CATEGORIA[c]}
-                    {!tipo && (c === 'EVENT_INCOME' || c === 'EVENT_EXPENSE')
-                      ? c === 'EVENT_INCOME'
-                        ? ' (entrada)'
-                        : ' (saída)'
-                      : ''}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label="Origem"
-                value={origem}
-                onChange={(e) =>
-                  setOrigem(e.target.value as OrigemDoLancamento | '')
-                }
-                sx={{ width: 130 }}
-              >
-                <MenuItem value="">Todas</MenuItem>
-                {(Object.keys(ROTULO_DA_ORIGEM) as OrigemDoLancamento[]).map(
-                  (o) => (
-                    <MenuItem key={o} value={o}>
-                      {ROTULO_DA_ORIGEM[o]}
-                    </MenuItem>
-                  )
-                )}
-              </TextField>
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label="Conciliação"
-                value={conciliacao}
-                onChange={(e) =>
-                  setConciliacao(
-                    e.target.value as 'conciliado' | 'pendente' | ''
-                  )
-                }
-                sx={{ width: 140 }}
-              >
-                <MenuItem value="">Todos</MenuItem>
-                <MenuItem value="conciliado">Conciliados</MenuItem>
-                <MenuItem value="pendente">Pendentes</MenuItem>
-              </TextField>
-              <TextField
-                size="small"
-                placeholder="Descrição, pagador ou dizimista"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                // a busca fica com o que sobrar: os botões cabem na mesma linha
-                sx={{ flex: 1, minWidth: 160 }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search sx={{ fontSize: 20, color: 'text.secondary' }} />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-
-              {/* os dois botões quebram juntos, à direita, quando a barra não cabe */}
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={2}
-                sx={{ ml: 'auto', width: { xs: '100%', sm: 'auto' } }}
-              >
-                {temBanco && (
-                  <Button
-                    variant="outlined"
-                    startIcon={<Sync />}
-                    disabled={importar.isLoading}
-                    onClick={trazerDoBanco}
-                    sx={{
-                      textTransform: 'none',
-                      width: { xs: '100%', sm: 'auto' },
-                    }}
-                  >
-                    {importar.isLoading ? 'Importando…' : 'Importar do banco'}
-                  </Button>
-                )}
-                <Button
-                  variant="contained"
-                  startIcon={<Add />}
-                  onClick={() => setCriando(true)}
-                  sx={{
-                    textTransform: 'none',
-                    width: { xs: '100%', sm: 'auto' },
-                  }}
-                >
-                  Novo lançamento
-                </Button>
-              </Stack>
-            </Stack>
-          </Paper>
 
           {data?.cortado && (
             <Alert severity="warning" sx={{ mb: 2 }}>
@@ -370,6 +247,86 @@ function Lancamentos() {
             carregando={isFetching}
             onEditar={setEditando}
             onApagar={setApagando}
+            barra={
+              <>
+                <CampoDeBusca
+                  valor={busca}
+                  onChange={setBusca}
+                  exemplo="Descrição, pagador ou dizimista"
+                  rotulo="Buscar lançamento"
+                  sx={{ flex: { xs: '1 0 100%', lg: '1 1 160px' } }}
+                />
+                <TextField
+                  select
+                  value={tipo}
+                  onChange={(e) => {
+                    setTipo(e.target.value as TipoDeLancamento | '');
+                    setCategoria('');
+                  }}
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ 'aria-label': 'Tipo' }}
+                  sx={larguraDoFiltro}
+                >
+                  <MenuItem value="">Tipo: todos</MenuItem>
+                  <MenuItem value="INCOME">Entradas</MenuItem>
+                  <MenuItem value="EXPENSE">Saídas</MenuItem>
+                </TextField>
+                <TextField
+                  select
+                  value={categoria}
+                  onChange={(e) =>
+                    setCategoria(e.target.value as Categoria | '')
+                  }
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ 'aria-label': 'Categoria' }}
+                  sx={larguraDoFiltro}
+                >
+                  <MenuItem value="">Categoria: todas</MenuItem>
+                  {categoriasDoFiltro.map((c) => (
+                    <MenuItem key={c} value={c}>
+                      {ROTULO_DA_CATEGORIA[c]}
+                      {!tipo && c === 'EVENT_INCOME' && ' (entrada)'}
+                      {!tipo && c === 'EVENT_EXPENSE' && ' (saída)'}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                <TextField
+                  select
+                  value={origem}
+                  onChange={(e) =>
+                    setOrigem(e.target.value as OrigemDoLancamento | '')
+                  }
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ 'aria-label': 'Origem' }}
+                  sx={larguraDoFiltro}
+                >
+                  <MenuItem value="">Origem: todas</MenuItem>
+                  {(Object.keys(ROTULO_DA_ORIGEM) as OrigemDoLancamento[]).map(
+                    (o) => (
+                      <MenuItem key={o} value={o}>
+                        {ROTULO_DA_ORIGEM[o]}
+                      </MenuItem>
+                    )
+                  )}
+                </TextField>
+                <TextField
+                  select
+                  value={conciliacao}
+                  onChange={(e) =>
+                    setConciliacao(
+                      e.target.value as 'conciliado' | 'pendente' | ''
+                    )
+                  }
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ 'aria-label': 'Conciliação' }}
+                  sx={larguraDoFiltro}
+                >
+                  <MenuItem value="">Conciliação: todos</MenuItem>
+                  <MenuItem value="conciliado">Conciliados</MenuItem>
+                  <MenuItem value="pendente">Pendentes</MenuItem>
+                </TextField>
+              </>
+            }
           />
 
           {churchId && (
@@ -388,6 +345,7 @@ function Lancamentos() {
           <ConfirmModal
             open={!!apagando}
             onClose={() => setApagando(null)}
+            perigo
             title="Apagar lançamento?"
             message={`"${apagando?.description}", de ${formatCurrency(
               apagando?.amount

@@ -172,7 +172,7 @@ canônico do inscrito.
 - **Onde o código é gerado:** no PDF de crachás (ver `admin-pdfs.md`), pelo
   servidor.
 
-Arquivos: `src/utils/qrcode.ts` (`buildBadgeCode`, `parseBadgeCode`),
+Arquivos: `src/utils/qrcode.ts` (`parseBadgeCode`),
 `src/pages/admin/events/details/index.tsx` (`handleQrRead`),
 `src/components/qrScanner/index.tsx`.
 

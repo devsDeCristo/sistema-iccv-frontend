@@ -1,14 +1,13 @@
 import { ReactElement, useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import {
-  AccountBalanceWallet,
+  AccountBalanceWalletOutlined,
   SwapVert,
   TrendingDown,
   TrendingUp,
 } from '@mui/icons-material';
 
 import { NavTabs } from '../../../../../components/navTabs';
-import { StatusCards } from '../../../../../components/statusCards';
 import { formatCurrency } from '../../../../../utils';
 import {
   LancamentoDaTesouraria,
@@ -16,11 +15,14 @@ import {
   resumir,
   TipoDoLancamento,
 } from '../modelo';
+import { abasSx } from '../../components/estilos';
+import { ResumoEmFaixa } from '../../components/resumoEmFaixa';
 import { ResumoPorCategoria } from './resumoPorCategoria';
 import { TabelaDaTesouraria } from './tabelaDaTesouraria';
 
 interface Props {
   lancamentos: LancamentoDaTesouraria[];
+  carregando?: boolean;
   /** A legenda dos cards de entradas e saídas: "No evento", "Em 2026" */
   periodo: string;
   /** O quarto card, opcional: a categoria que importa nesta tesouraria */
@@ -31,8 +33,12 @@ interface Props {
  * Os lançamentos de uma tesouraria de evento ou de congregação: o resultado,
  * para onde foi o dinheiro por categoria, e cada lançamento na tabela.
  */
-function LancamentosDaTesouraria({ lancamentos, periodo, destaque }: Props) {
-  const theme = useTheme();
+function LancamentosDaTesouraria({
+  lancamentos,
+  carregando,
+  periodo,
+  destaque,
+}: Props) {
   const [filtro, setFiltro] = useState<'TODOS' | TipoDoLancamento>('TODOS');
 
   const resumo = resumir(lancamentos);
@@ -48,44 +54,38 @@ function LancamentosDaTesouraria({ lancamentos, periodo, destaque }: Props) {
 
   return (
     <>
-      <StatusCards
-        cards={[
+      <ResumoEmFaixa
+        carregando={carregando}
+        itens={[
           {
-            title: 'Entradas',
-            value: formatCurrency(resumo.entradas),
-            subtitle: periodo,
-            icon: <TrendingUp sx={{ fontSize: 20 }} />,
-            color: theme.palette.chips.success,
-            compact: true,
+            rotulo: 'Entradas',
+            valor: formatCurrency(resumo.entradas),
+            apoio: periodo,
+            icone: <TrendingUp />,
+            tom: 'certo',
           },
           {
-            title: 'Saídas',
-            value: formatCurrency(resumo.saidas),
-            subtitle: periodo,
-            icon: <TrendingDown sx={{ fontSize: 20 }} />,
-            color: theme.palette.chips.canceled,
-            compact: true,
+            rotulo: 'Saídas',
+            valor: formatCurrency(resumo.saidas),
+            apoio: periodo,
+            icone: <TrendingDown />,
+            tom: 'erro',
           },
           {
-            title: 'Resultado',
-            value: formatCurrency(resumo.saldo),
-            subtitle: 'Entradas menos saídas',
-            icon: <AccountBalanceWallet sx={{ fontSize: 20 }} />,
-            color:
-              resumo.saldo < 0
-                ? theme.palette.chips.canceled
-                : theme.palette.chips.info,
-            compact: true,
+            rotulo: 'Resultado',
+            valor: formatCurrency(resumo.saldo),
+            apoio: 'Entradas menos saídas',
+            icone: <AccountBalanceWalletOutlined />,
+            tom: resumo.saldo < 0 ? 'erro' : 'sugerido',
           },
           ...(destaque
             ? [
                 {
-                  title: destaque.categoria,
-                  value: formatCurrency(doDestaque),
-                  subtitle: destaque.legenda,
-                  icon: destaque.icone,
-                  color: theme.palette.chips.alert,
-                  compact: true,
+                  rotulo: destaque.categoria,
+                  valor: formatCurrency(doDestaque),
+                  apoio: destaque.legenda,
+                  icone: destaque.icone,
+                  tom: 'atencao' as const,
                 },
               ]
             : []),
@@ -102,38 +102,44 @@ function LancamentosDaTesouraria({ lancamentos, periodo, destaque }: Props) {
       >
         <ResumoPorCategoria
           tipo="INCOME"
+          carregando={carregando}
           itens={porCategoria(lancamentos, 'INCOME')}
         />
         <ResumoPorCategoria
           tipo="EXPENSE"
+          carregando={carregando}
           itens={porCategoria(lancamentos, 'EXPENSE')}
         />
       </Box>
 
-      <NavTabs
-        value={filtro}
-        onChange={setFiltro}
-        options={[
-          {
-            value: 'TODOS',
-            label: `Todos (${lancamentos.length})`,
-            icon: <SwapVert fontSize="small" />,
-          },
-          {
-            value: 'INCOME',
-            label: `Entradas (${quantos('INCOME')})`,
-            icon: <TrendingUp fontSize="small" />,
-          },
-          {
-            value: 'EXPENSE',
-            label: `Saídas (${quantos('EXPENSE')})`,
-            icon: <TrendingDown fontSize="small" />,
-          },
-        ]}
-        fullWidth
-        sx={{ mb: 1.5 }}
+      <TabelaDaTesouraria
+        lancamentos={visiveis}
+        carregando={carregando}
+        barra={
+          <NavTabs
+            value={filtro}
+            onChange={setFiltro}
+            options={[
+              {
+                value: 'TODOS',
+                label: `Todos (${lancamentos.length})`,
+                icon: <SwapVert />,
+              },
+              {
+                value: 'INCOME',
+                label: `Entradas (${quantos('INCOME')})`,
+                icon: <TrendingUp />,
+              },
+              {
+                value: 'EXPENSE',
+                label: `Saídas (${quantos('EXPENSE')})`,
+                icon: <TrendingDown />,
+              },
+            ]}
+            sx={{ ...abasSx, flex: { xs: '1 0 100%', sm: 'none' } }}
+          />
+        }
       />
-      <TabelaDaTesouraria lancamentos={visiveis} />
     </>
   );
 }

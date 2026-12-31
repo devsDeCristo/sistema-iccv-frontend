@@ -1,7 +1,12 @@
 import dayjs from 'dayjs';
 import { Role, ROLE_LABELS } from '../../../constants/roles';
 import { RegisterUsersFormType, User } from '../../../types/user';
-import { formatCPF, formatPhoneNumber, removeMask } from '../../../utils';
+import {
+  dataDoCalendario,
+  formatCPF,
+  formatPhoneNumber,
+  removeMask,
+} from '../../../utils';
 import { ENUM_OPTION_LEADERSHIP_POSITION } from './constants';
 
 /** Papel de quem não tem cargo administrativo — o participante comum. */
@@ -16,7 +21,7 @@ export function userToFormValues(user?: User | null): RegisterUsersFormType {
   return {
     fullName: user?.fullName || '',
     cpf: user?.cpf ? formatCPF(user.cpf) : '',
-    birthday: user?.birthday ? new Date(user.birthday) : null,
+    birthday: dataDoCalendario(user?.birthday),
     cellphone: user?.cellphone ? formatPhoneNumber(user.cellphone) : '',
     emergencyContact: user?.emergencyContact
       ? formatPhoneNumber(user.emergencyContact)

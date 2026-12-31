@@ -1,5 +1,3 @@
-import * as XLSX from 'xlsx';
-
 import { LinhaDaPlanilha } from './types';
 
 const MESES = [
@@ -51,6 +49,7 @@ export const valorDaCelula = (celula: unknown) => {
 export async function lerPlanilha(
   arquivo: File
 ): Promise<LinhaDaPlanilha[] | null> {
+  const XLSX = await import('xlsx');
   const livro = XLSX.read(await arquivo.arrayBuffer());
   const linhas = XLSX.utils.sheet_to_json<unknown[]>(
     livro.Sheets[livro.SheetNames[0]],

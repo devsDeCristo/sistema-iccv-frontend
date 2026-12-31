@@ -34,6 +34,8 @@ import { formatDateTime } from '../../../utils';
 
 /** Barra mínima: o visual é o da página pública, e não o de quem escreve */
 const MODULOS = {
+  // sem isto o Quill inventa linhas em branco onde o texto tem margem
+  clipboard: { matchVisual: false },
   toolbar: [
     [{ header: [2, 3, false] }],
     ['bold', 'italic', 'underline'],

@@ -1,28 +1,27 @@
-import React, { ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Autocomplete,
   Box,
   Button,
-  Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
   InputAdornment,
-  MenuItem,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { filterUsers } from '../types';
 import { User } from '../../../../types/user';
 import {
   FILTROS_VAZIOS,
   diaLocal,
   fazAniversarioNoEvento,
+  filtrarInscritos,
 } from '../utils/filtroDeInscritos';
+import { LinhaComChave } from './cadastro/pecas';
+import { ChipsDeMarcar } from './painel/chipsDeMarcar';
+import { emVariasLinhas } from './painel/estilos';
+import { Parte } from './painel/pecasDoPainel';
 
 interface FilterModalProps {
   open: boolean;
@@ -34,24 +33,6 @@ interface FilterModalProps {
   inscritos: User[];
   /** as datas do evento: dão a idade e quem faz aniversário nele */
   evento?: { startDate?: string | Date; endDate?: string | Date } | null;
-}
-
-/** Um bloco do filtro, com o título pequeno em caixa alta */
-function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <Box>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ fontWeight: 700, letterSpacing: '0.08em', lineHeight: 2.2 }}
-      >
-        {titulo}
-      </Typography>
-      <Stack gap={1.5} sx={{ mt: 0.5 }}>
-        {children}
-      </Stack>
-    </Box>
-  );
 }
 
 /**
@@ -93,14 +74,14 @@ const numeroOuNulo = (texto: string) => {
  * nos inscritos, com a contagem). A regra de cada um mora em
  * `utils/filtroDeInscritos.ts`.
  */
-const FilterModal: React.FC<FilterModalProps> = ({
+function FilterModal({
   open,
   onClose,
   onApply,
   filtros,
   inscritos,
   evento,
-}) => {
+}: FilterModalProps) {
   const [filters, setFilters] = useState<filterUsers>(filtros);
 
   // abre com o que está aplicado, e não com o rascunho que foi cancelado
@@ -144,13 +125,6 @@ const FilterModal: React.FC<FilterModalProps> = ({
     }) ?? '';
   const [inicio, fim] = [diaEMes(evento?.startDate), diaEMes(evento?.endDate)];
 
-  const alternarSaude = (item: 'hipertenso' | 'diabetico') =>
-    mudar({
-      saude: filters.saude.includes(item)
-        ? filters.saude.filter((s) => s !== item)
-        : [...filters.saude, item],
-    });
-
   const campoDeIdade = (
     rotulo: string,
     valor: number | null,
@@ -158,7 +132,6 @@ const FilterModal: React.FC<FilterModalProps> = ({
   ) => (
     <TextField
       label={rotulo}
-      size="small"
       type="number"
       fullWidth
       value={valor ?? ''}
@@ -170,171 +143,131 @@ const FilterModal: React.FC<FilterModalProps> = ({
     />
   );
 
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Filtrar inscritos</DialogTitle>
-      <DialogContent>
-        <Stack gap={2.5}>
-          <Secao titulo="Aniversariantes">
-            <Box
-              component="label"
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                cursor: 'pointer',
-              }}
-            >
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography fontSize={14} fontWeight={600}>
-                  Só quem faz aniversário no evento
-                </Typography>
-                <Typography fontSize={12} color="text.secondary">
-                  {inicio === fim
-                    ? `No dia ${inicio}`
-                    : `Entre ${inicio} e ${fim}`}{' '}
-                  ·{' '}
-                  {aniversariantes === 1
-                    ? '1 inscrito'
-                    : `${aniversariantes} inscritos`}
-                </Typography>
-              </Box>
-              <Switch
-                checked={filters.aniversariantes}
-                onChange={(e) => mudar({ aniversariantes: e.target.checked })}
-                inputProps={{ 'aria-label': 'Aniversariantes do evento' }}
-              />
-            </Box>
-          </Secao>
-
-          <Secao titulo="Idade">
-            <Stack direction="row" gap={1.5}>
-              {campoDeIdade('De', filters.idadeMin, (n) =>
-                mudar({ idadeMin: n })
-              )}
-              {campoDeIdade('Até', filters.idadeMax, (n) =>
-                mudar({ idadeMax: n })
-              )}
-            </Stack>
-            <Typography fontSize={12} color="text.secondary" sx={{ mt: -1 }}>
-              A idade no primeiro dia do evento, a mesma da lista.
-            </Typography>
-          </Secao>
-
-          <Secao titulo="Liberação">
-            <TextField
-              select
-              size="small"
-              value={filters.liberacao}
-              SelectProps={{ displayEmpty: true }}
-              onChange={(e) =>
-                mudar({ liberacao: e.target.value as filterUsers['liberacao'] })
-              }
-            >
-              <MenuItem value="">Todos</MenuItem>
-              <MenuItem value="NOT_REQUIRED">Maiores de idade</MenuItem>
-              <MenuItem value="PENDING">
-                Menores aguardando autorização
-              </MenuItem>
-              <MenuItem value="APPROVED">Menores autorizados</MenuItem>
-              <MenuItem value="REJECTED">Menores recusados</MenuItem>
-            </TextField>
-          </Secao>
-
-          <Secao titulo="Saúde">
-            <Stack direction="row" gap={2} flexWrap="wrap">
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={filters.saude.includes('hipertenso')}
-                    onChange={() => alternarSaude('hipertenso')}
-                  />
-                }
-                label="Hipertensos"
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={filters.saude.includes('diabetico')}
-                    onChange={() => alternarSaude('diabetico')}
-                  />
-                }
-                label="Diabéticos"
-              />
-            </Stack>
-            <Typography fontSize={12} color="text.secondary" sx={{ mt: -1 }}>
-              Só aparece quem informou: o dado de saúde depende do consentimento
-              de cada um.
-            </Typography>
-          </Secao>
-
-          <Secao titulo="Localidade">
-            <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
-              <Autocomplete
-                size="small"
-                fullWidth
-                options={cidades.map((c) => c.nome)}
-                value={filters.city || null}
-                onChange={(_, cidade) =>
-                  // trocar a cidade solta o bairro, que era da outra
-                  mudar({ city: cidade ?? '', neighborhood: '' })
-                }
-                renderOption={(props, cidade) => (
-                  <li {...props} key={cidade}>
-                    <Box sx={{ flex: 1 }}>{cidade}</Box>
-                    <Typography fontSize={12} color="text.secondary">
-                      {contagem(cidades, cidade)}
-                    </Typography>
-                  </li>
-                )}
-                noOptionsText="Nenhuma cidade com esse nome"
-                renderInput={(params) => (
-                  <TextField {...params} label="Cidade" />
-                )}
-              />
-              <Autocomplete
-                size="small"
-                fullWidth
-                options={bairros.map((b) => b.nome)}
-                value={filters.neighborhood || null}
-                onChange={(_, bairro) => mudar({ neighborhood: bairro ?? '' })}
-                renderOption={(props, bairro) => (
-                  <li {...props} key={bairro}>
-                    <Box sx={{ flex: 1 }}>{bairro}</Box>
-                    <Typography fontSize={12} color="text.secondary">
-                      {contagem(bairros, bairro)}
-                    </Typography>
-                  </li>
-                )}
-                noOptionsText="Nenhum bairro com esse nome"
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Bairro"
-                    placeholder={filters.city ? `Em ${filters.city}` : ''}
-                  />
-                )}
-              />
-            </Stack>
-          </Secao>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, pt: 1 }}>
-        <Button onClick={() => setFilters(FILTROS_VAZIOS)}>Limpar</Button>
-        <Button
-          variant="contained"
-          onClick={() => {
-            onApply(filters);
-            onClose();
-          }}
-        >
-          Aplicar filtros
-        </Button>
-      </DialogActions>
-    </Dialog>
+  const campoDeLugar = (
+    rotulo: string,
+    lista: { nome: string; total: number }[],
+    valor: string,
+    aoMudar: (nome: string) => void
+  ) => (
+    <Autocomplete
+      fullWidth
+      options={lista.map(({ nome }) => nome)}
+      value={valor || null}
+      onChange={(_, nome) => aoMudar(nome ?? '')}
+      renderOption={(props, nome) => (
+        <li {...props} key={nome}>
+          <Box sx={{ flex: 1 }}>{nome}</Box>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            {contagem(lista, nome)}
+          </Typography>
+        </li>
+      )}
+      noOptionsText="Nada com esse nome"
+      renderInput={(params) => <TextField {...params} label={rotulo} />}
+    />
   );
-};
+  const apoio = { mt: 0.75, fontSize: 13, color: 'text.secondary' } as const;
+
+  return (
+    <ResponsiveModal
+      open={open}
+      onClose={onClose}
+      maxWidth="sm"
+      title="Filtrar inscritos"
+      actions={
+        <>
+          <Button size="large" onClick={() => setFilters(FILTROS_VAZIOS)}>
+            Limpar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            onClick={() => {
+              onApply(filters);
+              onClose();
+            }}
+          >
+            Mostrar {filtrarInscritos(inscritos, filters, evento).length}
+          </Button>
+        </>
+      }
+    >
+      <Stack gap={2}>
+        <LinhaComChave
+          titulo="Só quem faz aniversário no evento"
+          apoio={`${
+            inicio === fim ? `No dia ${inicio}` : `Entre ${inicio} e ${fim}`
+          }, ${
+            aniversariantes === 1
+              ? '1 inscrito'
+              : `${aniversariantes} inscritos`
+          }`}
+          ligado={filters.aniversariantes}
+          onMudar={(ligado) => mudar({ aniversariantes: ligado })}
+        />
+
+        <Parte titulo="Idade no primeiro dia do evento">
+          <Stack direction="row" gap={1.5} sx={{ pt: 1 }}>
+            {campoDeIdade('De', filters.idadeMin, (n) =>
+              mudar({ idadeMin: n })
+            )}
+            {campoDeIdade('Até', filters.idadeMax, (n) =>
+              mudar({ idadeMax: n })
+            )}
+          </Stack>
+        </Parte>
+
+        <Parte titulo="Liberação">
+          <FiltroEmBotoes
+            rotulo="Liberação"
+            valor={filters.liberacao}
+            onChange={(liberacao) => mudar({ liberacao })}
+            opcoes={[
+              { valor: '', rotulo: 'Todos' },
+              { valor: 'NOT_REQUIRED', rotulo: 'Maiores de idade' },
+              { valor: 'PENDING', rotulo: 'Menores aguardando' },
+              { valor: 'APPROVED', rotulo: 'Menores autorizados' },
+              { valor: 'REJECTED', rotulo: 'Menores recusados' },
+            ]}
+            sx={emVariasLinhas}
+          />
+        </Parte>
+
+        <Parte titulo="Saúde">
+          <ChipsDeMarcar
+            rotulo="Saúde"
+            opcoes={[
+              { valor: 'hipertenso', rotulo: 'Hipertensos' },
+              { valor: 'diabetico', rotulo: 'Diabéticos' },
+            ]}
+            marcados={filters.saude}
+            onChange={(saude) =>
+              mudar({ saude: saude as filterUsers['saude'] })
+            }
+          />
+          <Typography sx={apoio}>
+            Só aparece quem informou: o dado de saúde depende do consentimento
+            de cada um.
+          </Typography>
+        </Parte>
+
+        <Parte titulo="Onde mora">
+          <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} sx={{ pt: 1 }}>
+            {/* trocar a cidade solta o bairro, que era da outra */}
+            {campoDeLugar('Cidade', cidades, filters.city, (city) =>
+              mudar({ city, neighborhood: '' })
+            )}
+            {campoDeLugar(
+              filters.city ? `Bairro em ${filters.city}` : 'Bairro',
+              bairros,
+              filters.neighborhood,
+              (neighborhood) => mudar({ neighborhood })
+            )}
+          </Stack>
+        </Parte>
+      </Stack>
+    </ResponsiveModal>
+  );
+}
 
 export default FilterModal;

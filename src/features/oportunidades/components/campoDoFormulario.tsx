@@ -1,15 +1,14 @@
+import { ReactNode } from 'react';
 import {
+  alpha,
+  Box,
   Button,
   Checkbox,
-  FormControl,
   FormControlLabel,
-  FormGroup,
-  FormLabel,
   InputAdornment,
   MenuItem,
   Radio,
   RadioGroup,
-  Stack,
   TextField,
   Typography,
 } from '@mui/material';
@@ -19,6 +18,37 @@ import { CURRICULO_MAXIMO_BYTES, LIMITES, REDES } from '../formulario';
 import { Campo } from '../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- o valor muda de forma com o tipo do campo */
+
+/** A pergunta com mais de um controle embaixo: o arquivo, a faixa, as opções */
+function Pergunta({ campo, children }: { campo: Campo; children: ReactNode }) {
+  return (
+    <Box
+      component="fieldset"
+      sx={{ display: 'grid', gap: 1, minWidth: 0, m: 0, p: 0, border: 0 }}
+    >
+      <Box
+        component="legend"
+        sx={{ mb: 1, p: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}
+      >
+        {campo.rotulo}
+        {campo.obrigatorio && ' *'}
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
+/** Uma opção por linha, e a linha toda marca */
+const opcaoSx = {
+  gap: 0.5,
+  minHeight: { xs: 44, lg: 36 },
+  m: 0,
+  pr: 1,
+  borderRadius: 2,
+  '&:hover': { backgroundColor: 'background.hover' },
+  '& .MuiFormControlLabel-label': { fontSize: 14, fontWeight: 500 },
+  '& .MuiCheckbox-root, & .MuiRadio-root': { p: 1 },
+};
 
 /** Um campo do formulário, pelo tipo */
 export function CampoDoFormulario({
@@ -40,16 +70,29 @@ export function CampoDoFormulario({
   switch (campo.tipo) {
     case 'CURRICULO':
       return (
-        <Stack spacing={0.75}>
-          <FormLabel required={required}>{rotulo}</FormLabel>
-          <Stack direction="row" alignItems="center" gap={1.5} flexWrap="wrap">
+        <Pergunta campo={campo}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 1.5,
+              rowGap: 1,
+              p: 1.5,
+              border: '1px dashed',
+              borderColor: 'border',
+              borderRadius: '10px',
+              backgroundColor: ({ palette }) =>
+                alpha(palette.secondary.main, 0.04),
+            }}
+          >
             <Button
               component="label"
               variant="outlined"
               startIcon={
                 curriculo ? <PictureAsPdfOutlined /> : <UploadFileOutlined />
               }
-              sx={{ textTransform: 'none' }}
+              sx={{ backgroundColor: 'background.paper' }}
             >
               {curriculo ? 'Trocar arquivo' : 'Escolher PDF'}
               <input
@@ -68,14 +111,17 @@ export function CampoDoFormulario({
               />
             </Button>
             <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ overflowWrap: 'anywhere' }}
+              sx={{
+                fontSize: curriculo ? 14 : 13,
+                fontWeight: curriculo ? 600 : 400,
+                color: curriculo ? 'text.primary' : 'text.secondary',
+                overflowWrap: 'anywhere',
+              }}
             >
               {curriculo ? curriculo.name : 'PDF, até 5 MB'}
             </Typography>
-          </Stack>
-        </Stack>
+          </Box>
+        </Pergunta>
       );
     case 'PRETENSAO_SALARIAL': {
       const faixa = valor ?? {};
@@ -91,17 +137,21 @@ export function CampoDoFormulario({
               <InputAdornment position="start">R$</InputAdornment>
             ),
           }}
-          sx={{ flex: 1 }}
         />
       );
       return (
-        <Stack spacing={0.75}>
-          <FormLabel required={required}>{rotulo}</FormLabel>
-          <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
+        <Pergunta campo={campo}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: 1.5,
+            }}
+          >
             {numero('min', 'Valor (ou mínimo)')}
             {numero('max', 'Máximo (opcional)')}
-          </Stack>
-        </Stack>
+          </Box>
+        </Pergunta>
       );
     }
     case 'MENSAGEM':
@@ -111,7 +161,7 @@ export function CampoDoFormulario({
       return (
         <TextField
           label={rotulo}
-          InputLabelProps={{ required }}
+          InputLabelProps={{ required, sx: { fontWeight: 600 } }}
           placeholder={
             campo.tipo === 'MENSAGEM'
               ? 'Conte quem você é e por que quer a vaga'
@@ -121,6 +171,7 @@ export function CampoDoFormulario({
           onChange={(e) => onChange(e.target.value)}
           inputProps={{ maxLength: limite }}
           helperText={`${(valor ?? '').length}/${limite}`}
+          FormHelperTextProps={{ sx: { textAlign: 'right' } }}
           multiline
           minRows={campo.tipo === 'MENSAGEM' ? 4 : 2}
         />
@@ -130,7 +181,7 @@ export function CampoDoFormulario({
       return (
         <TextField
           label={rotulo}
-          InputLabelProps={{ required }}
+          InputLabelProps={{ required, sx: { fontWeight: 600 } }}
           placeholder={campo.rede ? REDES[campo.rede].placeholder : undefined}
           value={valor ?? ''}
           onChange={(e) => onChange(e.target.value)}
@@ -142,7 +193,7 @@ export function CampoDoFormulario({
         <TextField
           select
           label={rotulo}
-          InputLabelProps={{ required }}
+          InputLabelProps={{ required, sx: { fontWeight: 600 } }}
           value={valor ?? ''}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -160,9 +211,9 @@ export function CampoDoFormulario({
       );
     case 'OPCAO_UNICA':
       return (
-        <FormControl>
-          <FormLabel required={required}>{rotulo}</FormLabel>
+        <Pergunta campo={campo}>
           <RadioGroup
+            aria-label={rotulo}
             value={valor ?? ''}
             onChange={(e) => onChange(e.target.value)}
           >
@@ -172,21 +223,22 @@ export function CampoDoFormulario({
                 value={o}
                 control={<Radio />}
                 label={o}
+                sx={opcaoSx}
               />
             ))}
           </RadioGroup>
-        </FormControl>
+        </Pergunta>
       );
     case 'CAIXAS': {
       const marcadas: string[] = valor ?? [];
       return (
-        <FormControl>
-          <FormLabel required={required}>{rotulo}</FormLabel>
-          <FormGroup>
+        <Pergunta campo={campo}>
+          <Box sx={{ display: 'grid' }}>
             {campo.opcoes?.map((o) => (
               <FormControlLabel
                 key={o}
                 label={o}
+                sx={opcaoSx}
                 control={
                   <Checkbox
                     checked={marcadas.includes(o)}
@@ -201,8 +253,8 @@ export function CampoDoFormulario({
                 }
               />
             ))}
-          </FormGroup>
-        </FormControl>
+          </Box>
+        </Pergunta>
       );
     }
   }

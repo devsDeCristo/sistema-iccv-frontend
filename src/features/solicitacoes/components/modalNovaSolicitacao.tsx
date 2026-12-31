@@ -60,17 +60,15 @@ interface Props {
  *
  * Com "Outro", a pessoa diz qual é o ministério (o teatro, a dança).
  *
- * Fechar com algo preenchido (Cancelar, fora da janela, Esc, arrastar a
- * folha) pergunta antes de descartar, no rodapé: o SweetAlert do resto do
- * sistema abriria por baixo desta janela.
+ * Fechar com algo preenchido (Cancelar, fora da janela, Esc) pergunta antes de
+ * descartar, no rodapé.
  *
  * Os obrigatórios levam o asterisco pelo rótulo (`InputLabelProps.required`),
  * e não pelo `required` do campo: esse acendia o balão nativo do navegador,
  * "Preencha este campo.", fora de qualquer envio de formulário.
  */
 function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
-  const theme = useTheme();
-  const cor = theme.palette.secondary.main;
+  const { palette } = useTheme();
   const [dados, setDados] = useState(VAZIO);
   const [produtos, setProdutos] = useState<Produto[]>(() => [novoProduto()]);
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
@@ -143,30 +141,49 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
       title="Nova solicitação"
       actions={
         confirmandoDescarte ? (
-          <>
-            <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
+          <Box
+            sx={{
+              flex: 1,
+              display: 'flex',
+              flexWrap: { xs: 'wrap', sm: 'nowrap' },
+              alignItems: 'center',
+              gap: 1,
+              '& .MuiButton-root': { flex: { xs: 1, sm: 'none' } },
+            }}
+          >
+            <Typography
+              role="alert"
+              sx={{
+                flex: { xs: '1 0 100%', sm: 1 },
+                fontSize: 14,
+                fontWeight: 600,
+              }}
+            >
               Descartar o que você preencheu?
             </Typography>
-            <Button
-              onClick={() => setConfirmandoDescarte(false)}
-              color="inherit"
-            >
+            <Button size="large" onClick={() => setConfirmandoDescarte(false)}>
               Continuar editando
             </Button>
-            <Button onClick={fechar} color="error" variant="contained">
+            <Button
+              size="large"
+              onClick={fechar}
+              color="error"
+              variant="contained"
+            >
               Descartar
             </Button>
-          </>
+          </Box>
         ) : (
           <>
             <Button
+              size="large"
               onClick={pedirParaFechar}
               disabled={criar.isLoading}
-              color="inherit"
             >
               Cancelar
             </Button>
             <Button
+              size="large"
               variant="contained"
               disabled={!pronto || criar.isLoading}
               onClick={enviar}
@@ -177,12 +194,12 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
         )
       }
     >
-      <Stack spacing={2} sx={{ pt: 1 }}>
-        <Typography variant="body2" color="text.secondary">
+      <Stack gap={2}>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           O pedido vai para a {igreja}, e você acompanha a resposta por aqui.
         </Typography>
 
-        <Stack spacing={1}>
+        <Stack gap={1}>
           <Typography sx={{ fontSize: 14, fontWeight: 500 }}>
             Ministério que está pedindo
           </Typography>
@@ -191,7 +208,10 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
             aria-label="Ministério que está pedindo"
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
+              gridTemplateColumns: {
+                xs: 'repeat(3, minmax(0, 1fr))',
+                sm: 'repeat(4, minmax(0, 1fr))',
+              },
               gap: 1,
             }}
           >
@@ -206,49 +226,55 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
                     setDados((atual) => ({ ...atual, ministerio: m }))
                   }
                   sx={{
-                    flexDirection: 'column',
-                    gap: 0.75,
-                    py: 1.5,
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    justifyContent: { xs: 'center', sm: 'flex-start' },
+                    gap: { xs: 0.5, sm: 1 },
+                    minWidth: 0,
+                    minHeight: { xs: 60, sm: 44, lg: 40 },
                     px: 1,
+                    py: 0.5,
                     borderRadius: 2,
-                    border: `1px solid ${ativo ? cor : theme.palette.divider}`,
-                    bgcolor: ativo ? alpha(cor, 0.1) : 'transparent',
-                    color: ativo ? cor : 'text.secondary',
-                    transition: theme.transitions.create([
-                      'background-color',
-                      'border-color',
-                      'color',
-                    ]),
+                    border: '1px solid',
+                    borderColor: ativo ? 'primary.main' : 'border',
+                    boxShadow: ativo
+                      ? `inset 0 0 0 1px ${palette.primary.main}`
+                      : 'none',
+                    backgroundColor: ativo
+                      ? alpha(palette.secondary.main, 0.13)
+                      : 'transparent',
+                    fontSize: 13,
+                    fontWeight: ativo ? 600 : 500,
+                    lineHeight: 1.2,
+                    textAlign: { xs: 'center', sm: 'left' },
+                    transition: 'background-color .15s, border-color .15s',
+                    '& svg': {
+                      flex: 'none',
+                      fontSize: 20,
+                      color: 'primary.main',
+                      transition: 'transform .25s cubic-bezier(.3, 1.6, .5, 1)',
+                    },
                     '&:hover': {
-                      borderColor: ativo ? cor : alpha(cor, 0.5),
-                      bgcolor: alpha(cor, ativo ? 0.14 : 0.05),
+                      borderColor: ativo ? 'primary.main' : 'secondary.main',
+                    },
+                    '@media (prefers-reduced-motion: no-preference)': {
+                      '&:hover svg': {
+                        transform: 'scale(1.14) rotate(-6deg)',
+                      },
                     },
                     '&.Mui-focusVisible': {
-                      outline: `2px solid ${cor}`,
+                      outline: `2px solid ${palette.primary.main}`,
                       outlineOffset: 2,
                     },
-                    '& svg': { fontSize: 22 },
                   }}
                 >
                   {ICONE_DO_MINISTERIO[m]}
-                  <Typography
-                    sx={{
-                      fontSize: 12.5,
-                      lineHeight: 1.2,
-                      textAlign: 'center',
-                      fontWeight: ativo ? 600 : 500,
-                      color: ativo ? 'text.primary' : 'text.secondary',
-                    }}
-                  >
-                    {m}
-                  </Typography>
+                  {m}
                 </ButtonBase>
               );
             })}
           </Box>
           {outro && (
             <TextField
-              size="small"
               label="Qual ministério?"
               placeholder="Ex.: teatro"
               value={dados.ministerioOutro}
@@ -279,7 +305,7 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
           minRows={3}
         />
 
-        <Stack spacing={1}>
+        <Stack gap={1}>
           <Typography sx={{ fontSize: 14, fontWeight: 500 }}>
             Produtos
           </Typography>
@@ -288,16 +314,17 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
             return (
               <Stack
                 key={p.id}
-                spacing={1.5}
+                gap={1.5}
                 sx={{
                   p: 1.5,
-                  borderRadius: 2,
-                  border: `1px solid ${theme.palette.divider}`,
+                  borderRadius: 3,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  backgroundColor: alpha(palette.secondary.main, 0.04),
                 }}
               >
-                <Stack direction="row" spacing={1} alignItems="flex-start">
+                <Stack direction="row" gap={1.5}>
                   <TextField
-                    size="small"
                     label="Produto"
                     placeholder="Ex.: microfone sem fio"
                     value={p.nome}
@@ -307,14 +334,13 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
                     sx={{ flex: 1, minWidth: 0 }}
                   />
                   <TextField
-                    size="small"
                     label="Qtd."
                     value={p.quantidade}
                     onChange={mudarProduto(i, 'quantidade')}
                     error={!quantidadeValida(p.quantidade)}
                     inputProps={{ inputMode: 'numeric', maxLength: 3 }}
                     InputLabelProps={{ required: true }}
-                    sx={{ width: 76, flex: 'none' }}
+                    sx={{ width: 88, flex: 'none' }}
                   />
                   {produtos.length > 1 && (
                     <IconButton
@@ -322,14 +348,20 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
                       onClick={() =>
                         setProdutos((atual) => atual.filter((_, j) => j !== i))
                       }
-                      sx={{ mt: 0.25 }}
+                      sx={{
+                        flex: 'none',
+                        // na linha do campo, que tem o rótulo em cima
+                        alignSelf: 'flex-end',
+                        width: { xs: 44, lg: 40 },
+                        height: { xs: 44, lg: 40 },
+                        ml: -0.5,
+                      }}
                     >
-                      <DeleteOutline fontSize="small" />
+                      <DeleteOutline sx={{ fontSize: 20 }} />
                     </IconButton>
                   )}
                 </Stack>
                 <TextField
-                  size="small"
                   label="Link do produto (opcional)"
                   placeholder="https://"
                   value={p.link}
@@ -356,9 +388,10 @@ function ModalNovaSolicitacao({ open, igreja, onClose }: Props) {
           })}
           {produtos.length < MAX_PRODUTOS && (
             <Button
+              variant="outlined"
               startIcon={<Add />}
               onClick={() => setProdutos((atual) => [...atual, novoProduto()])}
-              sx={{ alignSelf: 'flex-start', textTransform: 'none' }}
+              sx={{ alignSelf: 'flex-start' }}
             >
               Adicionar produto
             </Button>

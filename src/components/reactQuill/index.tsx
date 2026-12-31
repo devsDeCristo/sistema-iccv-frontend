@@ -1,91 +1,28 @@
-import { memo } from 'react';
-import ReactQuill from 'react-quill';
+import { memo, useMemo } from 'react';
 import 'react-quill/dist/quill.snow.css';
-import './tamanhosDeFonte';
-import './fontes';
-// import ImageResize from "quill-image-resize-module-react";
-// Quill.register("modules/imageResize", ImageResize);
-
-interface ReactQuillProps {
-  value: string;
-  // onChange: (content: string) => void;
-}
-
-// viewer não precisa de toolbar custom; desabilitamos o toolbar para evitar erro
-const modules = {
-  toolbar: false,
-  // imageResize: {
-  //   modules: ["Resize", "DisplaySize"],
-  //   handleStyles: {
-  //     backgroundColor: 'black',
-  //     border: 'none',
-  //     color: 'white'
-  //   },
-  //   displayStyles: {
-  //     backgroundColor: 'black',
-  //     border: 'none',
-  //     color: 'white'
-  //   }
-  // },
-};
-
-const formats = [
-  'font',
-  'size',
-  'bold',
-  'italic',
-  'underline',
-  'strike',
-  'color',
-  'background',
-  'script',
-  'header',
-  'blockquote',
-  'code-block',
-  'indent',
-  'list',
-  'direction',
-  'align',
-  'link',
-  'image',
-  'video',
-  'formula',
-  // 'width',
-  // 'height',
-  // 'style',
-];
+import { limparTexto } from './limparTexto';
 
 /**
- * `memo` não é otimização aqui, é correção.
+ * Mostra o texto escrito no `ReactQuillEditor`. As classes são as do Quill, que
+ * dão o visual, mas sem ele: abrir o editor inteiro só para ler custava 500 KB
+ * na página do evento.
  *
- * O `react-quill` é um editor: a cada renderização ele compara o `value`
- * recebido com o HTML que ele mesmo gera e, se forem diferentes, apaga e
- * reescreve o conteúdo inteiro. Texto salvo quase nunca é idêntico, byte a
- * byte, ao HTML do Quill — então qualquer mudança de estado na tela em volta
- * reescrevia o texto. No Safari do iPhone, que não preserva a posição da
- * rolagem quando o conteúdo é refeito, isso jogava a leitura de volta para o
- * topo: no termo da inscrição, o aceite libera perto do fim, a tela
- * re-renderiza e o texto "pisca e sobe" sem deixar chegar ao final.
- *
- * Com `memo`, o visualizador só redesenha quando o texto muda de verdade.
+ * O `memo` não é só otimização: refazer o texto a cada mudança na tela em volta
+ * joga a leitura de volta para o topo no Safari do iPhone.
  */
 const ReactQuillViewer = memo(function ReactQuillViewer({
   value,
-}: ReactQuillProps) {
+}: {
+  value: string;
+}) {
+  const html = useMemo(() => ({ __html: limparTexto(value) }), [value]);
+
   return (
-    <>
-      <ReactQuill
-        theme="snow"
-        value={value}
-        readOnly={true}
-        modules={modules}
-        formats={formats}
-        className="viewer-rquil"
-        style={{
-          minHeight: 180,
-        }}
-      />
-    </>
+    <div className="quill viewer-rquil" style={{ minHeight: 180 }}>
+      <div className="ql-container ql-snow ql-disabled">
+        <div className="ql-editor" dangerouslySetInnerHTML={html} />
+      </div>
+    </div>
   );
 });
 

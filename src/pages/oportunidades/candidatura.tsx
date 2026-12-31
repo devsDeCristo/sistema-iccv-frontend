@@ -1,20 +1,15 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Link,
-  Paper,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Link, Paper, Typography } from '@mui/material';
 
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { EstadoVazio } from '../../components/estadoVazio';
+import { Buscando } from '../../components/loading/buscando';
 import { superficieSx } from '../../components/listPageStyles';
+import { corDoModulo } from '../../constants/identidadeDosModulos';
+import { Voltar } from '../../features/admin/users/components/voltar';
 import { useGetMe } from '../../features/profile/api';
 import { getStoredUser } from '../../auth/session';
 import {
@@ -25,10 +20,28 @@ import {
 import {
   formatarSalario,
   preenchido,
-  respostaEmTexto,
 } from '../../features/oportunidades/formulario';
 import { CampoDoFormulario } from '../../features/oportunidades/components/campoDoFormulario';
-import { ImagemDaVaga } from '../../features/oportunidades/components/cardDaVaga';
+import { FormularioCarregando } from '../../features/oportunidades/components/formularioCarregando';
+import { LogoDaVaga } from '../../features/oportunidades/components/logoDaVaga';
+import { Respostas } from '../../features/oportunidades/components/respostas';
+
+const folhaSx = {
+  ...superficieSx,
+  display: 'grid',
+  gap: 2.5,
+  p: { xs: 2, sm: 2.5 },
+};
+
+/** O texto do que falta e os botões; no celular eles dividem a linha */
+const peSx = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 1,
+  '& .MuiButton-root': { flex: { xs: 1, sm: 'none' } },
+};
 
 /**
  * A candidatura a uma vaga: os dados do perfil (que vão junto), o formulário
@@ -56,31 +69,45 @@ function Candidatura() {
 
   const voltar = () => navigate(`/oportunidades?vaga=${id}`);
 
+  const cabecalho = (
+    <Header
+      title={vaga?.title ?? 'Candidatura'}
+      modulo="oportunidades"
+      description={vaga?.company}
+      resumo={podeVer && isLoading && <Buscando>Buscando a vaga</Buscando>}
+      lugarDaMarcaDagua={{ left: 460 }}
+      acimaDoTitulo={
+        <Voltar
+          semHistorico={vaga ? `/oportunidades?vaga=${id}` : '/oportunidades'}
+        >
+          Oportunidades
+        </Voltar>
+      }
+    />
+  );
+
   if (podeVer && isLoading) {
     return (
       <PageStyle>
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
+        {cabecalho}
+        <FormularioCarregando />
       </PageStyle>
     );
   }
   if (isError || !vaga) {
     return (
       <PageStyle>
-        <Header
-          title="Candidatura"
+        {cabecalho}
+        <EstadoVazio
           modulo="oportunidades"
-          pageBack="/oportunidades"
-          buttonBack
+          titulo={
+            !igreja
+              ? 'As oportunidades são só para os membros da igreja'
+              : !podeVer
+                ? `A ${igreja.name} ainda não divulga oportunidades por aqui`
+                : 'Esta vaga não está mais recebendo candidaturas'
+          }
         />
-        <Alert severity="info">
-          {!igreja
-            ? 'As oportunidades são só para os membros da igreja.'
-            : !podeVer
-              ? `A ${igreja.name} ainda não divulga oportunidades por aqui.`
-              : 'Esta vaga não está mais recebendo candidaturas.'}
-        </Alert>
       </PageStyle>
     );
   }
@@ -99,109 +126,58 @@ function Candidatura() {
 
   return (
     <PageStyle>
-      <Header
-        title={vaga.title}
-        modulo="oportunidades"
-        description={vaga.company}
-        pageBack={`/oportunidades?vaga=${vaga.id}`}
-        buttonBack
-      />
+      {cabecalho}
 
-      <Stack spacing={2}>
-        <Paper sx={{ ...superficieSx, overflow: 'hidden' }}>
-          <Stack direction="row" alignItems="stretch">
-            <Box sx={{ width: 120, flexShrink: 0 }}>
-              <ImagemDaVaga vaga={vaga} altura={96} />
-            </Box>
-            <Stack justifyContent="center" sx={{ p: 2, minWidth: 0 }}>
-              <Typography fontWeight={800} noWrap>
-                {vaga.title}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" noWrap>
-                {[vaga.company, vaga.location, formatarSalario(vaga.salario)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Typography>
-            </Stack>
-          </Stack>
-        </Paper>
-
-        {vaga.minhaCandidatura ? (
-          <Paper sx={{ ...superficieSx, p: 2.5 }}>
-            <Stack spacing={2}>
-              <Alert severity="success">
-                Candidatura enviada em{' '}
-                {new Date(vaga.minhaCandidatura.createdAt).toLocaleDateString(
-                  'pt-BR'
-                )}
-                .{vaga.encerrada && ' A vaga já foi encerrada.'}
-              </Alert>
-              {Object.values(vaga.minhaCandidatura.respostas).map((r) => (
-                <Box key={r.rotulo}>
-                  <Typography variant="caption" color="text.secondary">
-                    {r.rotulo}
-                  </Typography>
-                  <Typography
-                    sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
-                  >
-                    {respostaEmTexto(r)}
-                  </Typography>
-                </Box>
-              ))}
-              <Typography variant="body2" color="text.secondary">
-                Para mudar alguma resposta, retire a candidatura e envie de novo
-                {vaga.encerrada ? ' (só enquanto a vaga estiver aberta)' : ''}.
-              </Typography>
-              <Stack direction="row" justifyContent="flex-end" gap={1}>
-                <Button color="inherit" onClick={voltar}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            md: 'minmax(0, 1fr) 320px',
+          },
+          gap: 2,
+          alignItems: 'start',
+        }}
+      >
+        <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+          {vaga.minhaCandidatura ? (
+            <>
+              <Paper sx={folhaSx}>
+                <Alert severity="success">
+                  Candidatura enviada em{' '}
+                  {new Date(vaga.minhaCandidatura.createdAt).toLocaleDateString(
+                    'pt-BR'
+                  )}
+                  .{vaga.encerrada && ' A vaga já foi encerrada.'}
+                </Alert>
+                <Respostas
+                  respostas={Object.values(vaga.minhaCandidatura.respostas)}
+                />
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  Para mudar alguma resposta, retire a candidatura e envie de
+                  novo
+                  {vaga.encerrada ? ' (só enquanto a vaga estiver aberta)' : ''}
+                  .
+                </Typography>
+              </Paper>
+              <Box sx={peSx}>
+                <Button size="large" onClick={voltar}>
                   Voltar
                 </Button>
                 <Button
+                  size="large"
                   color="error"
                   variant="outlined"
                   onClick={() => setRetirando(true)}
                 >
                   Retirar candidatura
                 </Button>
-              </Stack>
-            </Stack>
-          </Paper>
-        ) : (
-          <>
-            <Paper sx={{ ...superficieSx, p: 2.5 }}>
-              <Typography fontWeight={700} sx={{ mb: 1 }}>
-                Seus dados
-              </Typography>
-              <Typography variant="body2">{eu?.fullName}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {[eu?.email, eu?.cellphone].filter(Boolean).join(' · ')}
-              </Typography>
-              {semCelular ? (
-                <Alert severity="warning" sx={{ mt: 1.5 }}>
-                  Cadastre seu celular no{' '}
-                  <Link component={RouterLink} to="/perfil">
-                    perfil
-                  </Link>{' '}
-                  antes de se candidatar: é por ele que quem oferece a vaga
-                  costuma entrar em contato.
-                </Alert>
-              ) : (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: 'block', mt: 1 }}
-                >
-                  Vêm do seu perfil.{' '}
-                  <Link component={RouterLink} to="/perfil">
-                    Editar
-                  </Link>
-                </Typography>
-              )}
-            </Paper>
-
-            {campos.length > 0 && (
-              <Paper sx={{ ...superficieSx, p: 2.5 }}>
-                <Stack spacing={2.5}>
+              </Box>
+            </>
+          ) : (
+            <>
+              {campos.length > 0 && (
+                <Paper sx={folhaSx}>
                   {campos.map((campo) => (
                     <CampoDoFormulario
                       key={campo.id}
@@ -214,48 +190,157 @@ function Candidatura() {
                       onCurriculo={setCurriculo}
                     />
                   ))}
-                </Stack>
-              </Paper>
-            )}
-
-            <Alert severity="info">
-              Ao se candidatar, seu nome, celular, e-mail e o que você preencher
-              aqui (inclusive o currículo) ficam com a igreja e com quem oferece
-              a vaga, para o processo dela.
-            </Alert>
-
-            <Stack
-              direction="row"
-              justifyContent="flex-end"
-              alignItems="center"
-              gap={1.5}
-              flexWrap="wrap"
-            >
-              {faltando.length > 0 && (
-                <Typography variant="body2" color="text.secondary">
-                  Falta: {faltando.map((c) => c.rotulo).join(', ')}
-                </Typography>
+                </Paper>
               )}
-              <Button color="inherit" onClick={voltar}>
-                Cancelar
-              </Button>
-              <Button
-                variant="contained"
-                disabled={
-                  faltando.length > 0 || semCelular || candidatar.isLoading
-                }
-                onClick={enviar}
+              <Alert severity="info">
+                Ao se candidatar, seu nome, celular, e-mail e o que você
+                preencher aqui (inclusive o currículo) ficam com a igreja e com
+                quem oferece a vaga, para o processo dela.
+              </Alert>
+              <Box sx={peSx}>
+                {faltando.length > 0 && (
+                  <Typography
+                    role="status"
+                    sx={{
+                      flex: { xs: '1 0 100%', sm: '1 1 200px' },
+                      pr: { sm: 0.5 },
+                      fontSize: 13,
+                      textAlign: { sm: 'right' },
+                      color: 'text.secondary',
+                    }}
+                  >
+                    Falta: {faltando.map((c) => c.rotulo).join(', ')}
+                  </Typography>
+                )}
+                <Button size="large" onClick={voltar}>
+                  Cancelar
+                </Button>
+                <Button
+                  size="large"
+                  variant="contained"
+                  disabled={
+                    faltando.length > 0 || semCelular || candidatar.isLoading
+                  }
+                  onClick={enviar}
+                >
+                  {candidatar.isLoading ? 'Enviando…' : 'Enviar candidatura'}
+                </Button>
+              </Box>
+            </>
+          )}
+        </Box>
+
+        <Box
+          component="aside"
+          sx={{
+            position: { md: 'sticky' },
+            top: 16,
+            order: { xs: -1, md: 0 },
+            display: 'grid',
+            gridTemplateColumns: {
+              sm: 'repeat(2, minmax(0, 1fr))',
+              md: 'minmax(0, 1fr)',
+            },
+            gap: 2,
+            minWidth: 0,
+          }}
+        >
+          <Paper
+            sx={{
+              ...superficieSx,
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              overflow: 'hidden',
+              p: 2,
+              pt: 2.5,
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                inset: '0 0 auto',
+                height: 4,
+                backgroundColor: (theme) =>
+                  vaga.cor ?? corDoModulo(theme, 'oportunidades'),
+              },
+            }}
+          >
+            <LogoDaVaga vaga={vaga} tamanho={44} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                sx={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  lineHeight: 1.3,
+                  overflowWrap: 'anywhere',
+                }}
               >
-                {candidatar.isLoading ? 'Enviando…' : 'Enviar candidatura'}
-              </Button>
-            </Stack>
-          </>
-        )}
-      </Stack>
+                {vaga.title}
+              </Typography>
+              <Typography
+                sx={{ fontSize: 13, lineHeight: 1.45, color: 'text.secondary' }}
+              >
+                {[vaga.company, vaga.location, formatarSalario(vaga.salario)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Typography>
+            </Box>
+          </Paper>
+
+          {!vaga.minhaCandidatura && (
+            <Paper
+              sx={{
+                ...superficieSx,
+                p: 2,
+                fontSize: 13,
+                color: 'text.secondary',
+              }}
+            >
+              <Typography
+                component="h3"
+                sx={{
+                  mb: 1,
+                  fontSize: 16,
+                  fontWeight: 600,
+                  color: 'text.primary',
+                }}
+              >
+                Seus dados
+              </Typography>
+              <Typography
+                sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}
+              >
+                {eu?.fullName}
+              </Typography>
+              <Typography sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
+                {[eu?.email, eu?.cellphone].filter(Boolean).join(' · ')}
+              </Typography>
+              {semCelular ? (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  Cadastre seu celular no{' '}
+                  <Link component={RouterLink} to="/perfil">
+                    perfil
+                  </Link>{' '}
+                  antes de se candidatar: é por ele que quem oferece a vaga
+                  costuma entrar em contato.
+                </Alert>
+              ) : (
+                <Box sx={{ mt: 0.5 }}>
+                  Vêm do seu perfil.{' '}
+                  <Link component={RouterLink} to="/perfil" fontWeight={600}>
+                    Editar
+                  </Link>
+                </Box>
+              )}
+            </Paper>
+          )}
+        </Box>
+      </Box>
 
       <ConfirmModal
         open={retirando}
         onClose={() => setRetirando(false)}
+        perigo
         title="Retirar candidatura?"
         message="Suas respostas e o currículo saem da lista da igreja e de quem oferece a vaga. O que já tiver sido baixado ou repassado não tem como voltar."
         confirmLabel="Retirar"

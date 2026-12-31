@@ -49,11 +49,12 @@ function ModalNovaCongregacao({ open, churchId, onClose, onCriada }: Props) {
       title="Nova congregação"
       actions={
         <>
-          <Button onClick={onClose} color="inherit">
+          <Button size="large" onClick={onClose} color="inherit">
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={criar}
             disabled={!nome.trim() || !churchId || criarNaApi.isLoading}
           >

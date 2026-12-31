@@ -138,6 +138,7 @@ function TabelaDeIgrejas({
 
   return (
     <DataGrid
+      ignoreDiacritics
       rows={igrejas}
       columns={colunas}
       loading={carregando}

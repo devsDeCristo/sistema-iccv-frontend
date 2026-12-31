@@ -1,6 +1,5 @@
 import { ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
 import { useRole } from '../../hooks/useRole';
 import { useEventRole } from '../../hooks/useEventRole';
 import { useGetEvents } from '../../features/admin/events/api/getEvents';
@@ -9,12 +8,7 @@ import { useModulos } from '../../hooks/useModulos';
 import { useIgrejaEscolhida } from '../../hooks/useIgrejaEscolhida';
 import { ModuloDaIgreja } from '../../constants/modulos';
 import { ForaDoPlano } from '../foraDoPlano';
-
-const Carregando = () => (
-  <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
-    <CircularProgress />
-  </Box>
-);
+import { Loading } from '../loading';
 
 type RequireRoleProps = {
   /** Perfis com acesso à rota */
@@ -109,7 +103,7 @@ export { RequireRole };
 function RequireEventRole({
   children,
   redirectTo = '/admin/inicio',
-  carregando = <Carregando />,
+  carregando = <Loading minHeight={280} />,
 }: Omit<RequireRoleProps, 'allowedRoles'> & {
   /** O que aparece até o evento chegar */
   carregando?: ReactNode;

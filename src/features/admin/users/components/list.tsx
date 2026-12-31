@@ -8,18 +8,10 @@ import {
   Skeleton,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
-  useMediaQuery,
   useTheme,
 } from '@mui/material';
-import {
-  GridView,
-  Key,
-  MoreVert,
-  TableRowsOutlined,
-} from '@mui/icons-material';
+import { Key, MoreVert } from '@mui/icons-material';
 import {
   DataGrid,
   GridColDef,
@@ -36,9 +28,12 @@ import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
 import { EstadoVazio } from '../../../../components/estadoVazio';
 import {
+  alturaAutomatica,
   cardTabelaSx,
   dataGridSx,
+  emCardsSx,
 } from '../../../../components/listPageStyles';
+import { useVisao } from '../../../../components/trocaDeVisao';
 import { useRole } from '../../../../hooks/useRole';
 import { User } from '../../../../types/user';
 import {
@@ -91,55 +86,6 @@ const getSelectedRowsToExport = ({
   }
 
   return gridFilteredSortedRowIdsSelector(apiRef);
-};
-
-/** As linhas viram uma grade de cards; as medidas em linha do DataGrid saem */
-const emCardsSx = {
-  '& .MuiDataGrid-columnHeaders': {
-    border: 0,
-    '& .MuiDataGrid-columnHeadersInner': { transform: 'none !important' },
-    '& .MuiDataGrid-columnHeader:not([data-field="__check__"])': {
-      display: 'none',
-    },
-    '& .MuiDataGrid-columnHeader[data-field="__check__"]': {
-      overflow: 'visible',
-      justifyContent: 'flex-start',
-      pl: { xs: 1, sm: 1.5 },
-      '& .MuiDataGrid-columnHeaderDraggableContainer': { width: 'auto' },
-      '&::after': {
-        content: '"Marcar todos"',
-        fontSize: 13,
-        whiteSpace: 'nowrap',
-        color: 'text.secondary',
-      },
-    },
-  },
-  '& .MuiDataGrid-virtualScroller': {
-    height: 'auto !important',
-    overflow: 'visible !important',
-  },
-  '& .MuiDataGrid-virtualScrollerContent': {
-    width: '100% !important',
-    height: 'auto !important',
-    minHeight: '0 !important',
-  },
-  '& .MuiDataGrid-virtualScrollerRenderZone': {
-    '--folga': '8px',
-    position: 'static',
-    transform: 'none !important',
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(min(248px, 100%), 1fr))',
-    gap: 1.5,
-    width: '100%',
-    px: { xs: 1.5, sm: 2 },
-    pt: 0.5,
-    pb: 2,
-  },
-  '&.MuiDataGrid-root--densityCompact .MuiDataGrid-virtualScrollerRenderZone': {
-    '--folga': '4px',
-  },
-  '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-virtualScrollerRenderZone':
-    { '--folga': '12px' },
 };
 
 function EsqueletoEmTabela() {
@@ -205,13 +151,11 @@ function EsqueletoEmCards() {
  */
 function List() {
   const theme = useTheme();
-  const telaGrande = useMediaQuery(theme.breakpoints.up('lg'));
-  const celular = useMediaQuery(theme.breakpoints.down('sm'));
   const { isAdmin, isSuperAdmin } = useRole();
   const { data, isLoading, isError, refetch } = useGetUsers({});
 
   const [busca, setBusca] = useState('');
-  const [escolhida, setEscolhida] = useState<'tabela' | 'cards' | null>(null);
+  const { emCards, troca } = useVisao();
   const [ordem, setOrdem] = useState<GridSortModel>([]);
   const [colunas, setColunas] = useState<Record<string, boolean>>({
     birthday: false,
@@ -229,9 +173,6 @@ function List() {
   } | null>(null);
   const naJanela = (qual: string) =>
     (janela?.qual === qual && janela.user) || null;
-
-  const emCards =
-    celular || (escolhida ?? (telaGrande ? '' : 'cards')) === 'cards';
 
   const todos = useMemo(
     () => (Array.isArray(data) ? (data as User[]) : []),
@@ -429,12 +370,13 @@ function List() {
         onLimpar={() => setSelecionados([])}
       />
       <DataGrid
+        ignoreDiacritics
         rows={usuarios}
         columns={columns}
         loading={isLoading}
         autoHeight
         // a linha cresce com os chips de eventos, que quebram em várias linhas
-        getRowHeight={() => 'auto'}
+        getRowHeight={alturaAutomatica}
         columnHeaderHeight={44}
         disableVirtualization={emCards}
         // marcar é pela caixa, e não pelo clique na linha: as células copiam
@@ -493,25 +435,8 @@ function List() {
                 ))}
               </TextField>
             ),
-            depois: !celular && (
-              <ToggleButtonGroup
-                exclusive
-                size="small"
-                aria-label="Visão"
-                value={emCards ? 'cards' : 'tabela'}
-                onChange={(_, visao) => visao && setEscolhida(visao)}
-                sx={{
-                  ml: { sm: 'auto', lg: 0.5 },
-                  '& svg': { fontSize: 20 },
-                }}
-              >
-                <ToggleButton value="tabela" aria-label="Tabela" title="Tabela">
-                  <TableRowsOutlined />
-                </ToggleButton>
-                <ToggleButton value="cards" aria-label="Cards" title="Cards">
-                  <GridView />
-                </ToggleButton>
-              </ToggleButtonGroup>
+            depois: troca && (
+              <Box sx={{ ml: { sm: 'auto', lg: 0.5 } }}>{troca}</Box>
             ),
             printOptions: { getRowsToExport: getSelectedRowsToExport },
           },

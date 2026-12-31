@@ -1,13 +1,6 @@
-import { ButtonBase, Stack, Typography, useTheme } from '@mui/material';
-import CustomChip from '../../../../components/customChip';
+import { Box, ButtonBase, Typography } from '@mui/material';
 import { ResumoDaSessao } from '../api/getLogs';
-
-const FIM_DA_SESSAO: Record<string, string> = {
-  LOGOUT: 'Saiu',
-  ADMIN: 'Encerrada pelo painel',
-  BLOCKED: 'Conta bloqueada',
-  PASSWORD_CHANGED: 'Senha trocada',
-};
+import { FIM_DA_SESSAO } from '../constants';
 
 /**
  * A coluna Sessão de Logins e Atividades: ativa (leva para Sessões) ou
@@ -21,35 +14,37 @@ function CelulaDaSessao({
   sessao: ResumoDaSessao | null;
   onAbrir?: () => void;
 }) {
-  const theme = useTheme();
-
   if (!sessao) {
     return (
-      <Typography fontSize={13} color="text.disabled">
+      <Box component="span" sx={{ color: 'text.secondary' }}>
         —
-      </Typography>
+      </Box>
     );
   }
 
   const ativa = sessao.estado === 'ativa';
-  const conteudo = (
-    <Stack spacing={0} alignItems="flex-start">
-      <CustomChip
-        size="small"
-        label={ativa ? 'Ativa' : sessao.estado === 'expirada' ? 'Expirada' : 'Encerrada'}
-        customColor={ativa ? theme.palette.chips.success : theme.palette.text.secondary}
-      />
-      {onAbrir && (
-        <Typography fontSize={11} color="text.secondary" mt={0.25}>
-          {ativa
-            ? 'Ver em Sessões ›'
-            : `${sessao.endReason ? `${FIM_DA_SESSAO[sessao.endReason]} · ` : ''}ver histórico ›`}
-        </Typography>
-      )}
-    </Stack>
+  const caixa = {
+    display: 'block',
+    width: '100%',
+    minWidth: 0,
+    px: 1.25,
+    border: '1px solid color-mix(in srgb, currentColor 45%, transparent)',
+    borderRadius: 2.5,
+    textAlign: 'left',
+    color: ativa ? 'success.main' : 'text.secondary',
+    backgroundColor: 'color-mix(in srgb, currentColor 8%, transparent)',
+  } as const;
+  const estado = (
+    <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>
+      {ativa
+        ? 'Ativa'
+        : sessao.estado === 'expirada'
+          ? 'Expirada'
+          : 'Encerrada'}
+    </Typography>
   );
 
-  if (!onAbrir) return conteudo;
+  if (!onAbrir) return <Box sx={{ ...caixa, py: 0.75 }}>{estado}</Box>;
 
   return (
     <ButtonBase
@@ -58,9 +53,26 @@ function CelulaDaSessao({
         evento.stopPropagation();
         onAbrir();
       }}
-      sx={{ borderRadius: 1.5, px: 0.75, mx: -0.75, py: 0.5, justifyContent: 'flex-start' }}
+      sx={{
+        ...caixa,
+        minHeight: { xs: 44, lg: 40 },
+        py: 0.25,
+        '&:hover': {
+          backgroundColor: 'color-mix(in srgb, currentColor 15%, transparent)',
+        },
+      }}
     >
-      {conteudo}
+      {estado}
+      <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+        {ativa
+          ? 'Ver em Sessões'
+          : [
+              sessao.endReason && FIM_DA_SESSAO[sessao.endReason],
+              'ver histórico',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+      </Typography>
     </ButtonBase>
   );
 }

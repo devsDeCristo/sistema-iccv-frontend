@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Box, Tooltip } from '@mui/material';
 import { keyframes } from '@emotion/react';
 
@@ -8,7 +8,8 @@ import { keyframes } from '@emotion/react';
  * Magos cruzando a tela. Cores tradicionais de Natal, não as do tema.
  *
  * Vale do 1º de dezembro ao Dia de Reis (6/1), pela data do navegador; fora
- * disso nada é desenhado. A frase da estrela acompanha o tempo litúrgico.
+ * disso nada é desenhado. Tudo em `memo`: a barra se redesenha a toda hora, e
+ * estes enfeites não mudam. A frase da estrela acompanha o tempo litúrgico.
  */
 function fraseDeNatal(hoje = new Date()): string | null {
   const mes = hoje.getMonth();
@@ -340,7 +341,7 @@ function Vao({
  * antes do Toolbar, que desenha por cima: logo e botões nunca ficam atrás de
  * lâmpada. Não pega clique.
  */
-export function FioDePisca() {
+export const FioDePisca = memo(function FioDePisca() {
   // só os vãos que cabem na maior largura que a janela pode ter (a do
   // monitor): desenhar os 80 sempre animava lâmpada fora da tela
   const piscas = useMemo(() => {
@@ -375,7 +376,7 @@ export function FioDePisca() {
       </Box>
     </Box>
   );
-}
+});
 
 /** Largura e caimento de cada onda do festão (dois vãos do pisca). */
 const ONDA_DO_FESTAO = 104;
@@ -458,7 +459,7 @@ function imagemDoFestao() {
  * camadas do verde-escuro às pontas claras, com uma sombra leve embaixo.
  * Estático: vira imagem uma vez e não anima.
  */
-export function FestaoDeNatal() {
+export const FestaoDeNatal = memo(function FestaoDeNatal() {
   if (!fraseDeNatal()) return null;
   return (
     <Box
@@ -480,7 +481,7 @@ export function FestaoDeNatal() {
       />
     </Box>
   );
-}
+});
 
 /** Tons de vermelho dos laços: claro no alto, fechado embaixo. */
 const TONS_DO_LACO = [
@@ -522,7 +523,7 @@ const LACOS = (() => {
  * laço as monta espelhando para a direita. A cor vem de quem usa a peça, por
  * isso o corpo delas não tem `fill`; só as sombras e brilhos têm cor própria.
  */
-export function LacosDeNatal() {
+export const LacosDeNatal = memo(function LacosDeNatal() {
   if (!fraseDeNatal()) return null;
   return (
     <Box
@@ -640,13 +641,13 @@ export function LacosDeNatal() {
       </svg>
     </Box>
   );
-}
+});
 
 /**
  * Estrela de Belém no fim de "Eventos", um pouco acima da linha, como um
  * sobrescrito; a frase do tempo litúrgico vai no tooltip.
  */
-export function EstrelaDeBelem() {
+export const EstrelaDeBelem = memo(function EstrelaDeBelem() {
   const frase = fraseDeNatal();
   if (!frase) return null;
   return (
@@ -672,10 +673,10 @@ export function EstrelaDeBelem() {
       </Box>
     </Tooltip>
   );
-}
+});
 
 /** Neve e estrela-guia por cima da tela inteira, sem pegar clique. */
-export function NeveDeNatal() {
+export const NeveDeNatal = memo(function NeveDeNatal() {
   const flocos = useMemo(
     () =>
       // 36 no computador; em tela estreita eles lotavam, então lá a conta é
@@ -776,4 +777,4 @@ export function NeveDeNatal() {
       />
     </Box>
   );
-}
+});

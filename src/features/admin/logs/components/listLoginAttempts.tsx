@@ -1,498 +1,538 @@
-import { MouseEvent, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import {
-  Autocomplete,
   Box,
+  Button,
   ButtonBase,
   Card,
-  Divider,
-  IconButton,
-  MenuItem,
-  Paper,
-  Popover,
   Stack,
-  TextField,
-  Tooltip,
   Typography,
-  alpha,
   useTheme,
 } from '@mui/material';
+import { Check } from '@mui/icons-material';
+import { DataGrid, GridColDef, GridRowProps, ptBR } from '@mui/x-data-grid';
+import { CampoDeBusca } from '../../../../components/campoDeBusca';
+import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
 import {
-  Check,
-  CheckCircleOutline,
-  ContentCopy,
-  DevicesOther,
-  Login,
-  PhoneIphone,
-  TabletMac,
-  WarningAmber,
-  Computer,
-} from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
-import CustomChip from '../../../../components/customChip';
-import {
+  alturaAutomatica,
   cardTabelaSx,
-  dataGridSx,
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
 } from '../../../../components/listPageStyles';
-import { StatusCard, StatusCards } from '../../../../components/statusCards';
-import { UserAvatar } from '../../../../components/userAvatar';
-import { formatDateTime, tempoRelativo } from '../../../../utils';
-import { useGetUsers } from '../../users/api/getUsers';
-import { Intervalo, SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
+import { Intervalo } from '../../../../components/seletorDeIntervalo';
+import { useVisao } from '../../../../components/trocaDeVisao';
 import { User } from '../../../../types/user';
 import {
-  DEFAULT_PERIOD_HOURS,
-} from '../constants';
-import { LoginAttempt, useGetLoginAttempts } from '../api/getLogs';
-import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
-import { LogPerson, ResumoDaSessao } from '../api/getLogs';
+  Aparelho,
+  CaboSolto,
+  doCabo,
+  EstadoDoCabo,
+  Faisca,
+  Plugue,
+} from '../../sessoes/components/cabos';
+import { cartao, ramo } from '../../sessoes/components/cartaoDaPessoa';
+import { gradeSx } from '../../sessoes/components/grade';
+import { TomadaDoResumo } from '../../sessoes/components/resumoEmTomadas';
+import { MONO } from '../../sessoes/utils';
+import {
+  LoginAttempt,
+  LogPerson,
+  ResumoDaSessao,
+  useGetLoginAttempts,
+} from '../api/getLogs';
+import { DEFAULT_PERIOD_HOURS } from '../constants';
+import { quemTentou, resultadoDoLogin } from '../utils';
 import { CelulaDaSessao } from './celulaDaSessao';
-import { BotaoDaPessoa } from './botaoDaPessoa';
+import { PessoaDoRegistro, Quando } from './celulas';
+import {
+  BarraDeFiltros,
+  daParaAmpliar,
+  FiltroDePessoa,
+  ultimasHoras,
+} from './filtros';
+import { JanelaDoAparelho } from './janelaDoAparelho';
 
-const PAGE_SIZE = 25;
+/** Ligado na sessão que ainda vale, faiscando na recusa, solto na que acabou */
+const caboDoLogin = ({ success, sessao }: LoginAttempt): EstadoDoCabo =>
+  !success ? 'falha' : sessao?.estado === 'ativa' ? 'ligado' : 'solto';
 
-const ICONE_DO_DISPOSITIVO = {
-  celular: PhoneIphone,
-  tablet: TabletMac,
-  computador: Computer,
-  desconhecido: DevicesOther,
-};
-
-const NOME_DO_TIPO = {
-  celular: 'Celular',
-  tablet: 'Tablet',
-  computador: 'Computador',
-  desconhecido: 'Não identificado',
-};
-
-/** Uma linha do popover. Sem valor, diz que o navegador não informou. */
-function Linha({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
-  return (
-    <Stack direction="row" spacing={2} justifyContent="space-between">
-      <Typography fontSize={12.5} color="text.secondary" flexShrink={0}>
-        {rotulo}
-      </Typography>
-      <Typography
-        fontSize={12.5}
-        fontWeight={valor ? 600 : 400}
-        color={valor ? 'text.primary' : 'text.disabled'}
-        textAlign="right"
-      >
-        {valor || 'Não informado'}
-      </Typography>
-    </Stack>
-  );
-}
-
-/**
- * Aparelho, sistema e navegador de quem tentou entrar.
- *
- * O detalhe abre num popover ao clicar, e não num tooltip: o texto cru do
- * navegador é longo, e no tooltip ele virava um bloco corrido difícil de ler.
- * Aqui cada dado tem sua linha, e o texto cru fica numa caixa própria, com
- * botão de copiar — é ele que serve de prova numa investigação.
- */
-function CelulaDoDispositivo({
-  row,
-}: {
-  row: Pick<LoginAttempt, 'userAgent' | 'dispositivo'>;
-}) {
-  const theme = useTheme();
-  const [ancora, setAncora] = useState<HTMLElement | null>(null);
-  const [copiado, setCopiado] = useState(false);
-  const dispositivo = row.dispositivo;
-
-  if (!row.userAgent || !dispositivo) {
-    return <Typography fontSize={13} color="text.secondary">—</Typography>;
-  }
-
-  const Icone = ICONE_DO_DISPOSITIVO[dispositivo.tipo];
-  const navegador = [dispositivo.navegador, dispositivo.versaoDoNavegador]
-    .filter(Boolean)
-    .join(' ');
-
-  const abrir = (evento: MouseEvent<HTMLElement>) => {
-    // o clique é da célula: sem isto a grade também reage a ele
-    evento.stopPropagation();
-    setAncora(evento.currentTarget);
-  };
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(row.userAgent ?? '');
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1500);
-    } catch {
-      // sem permissão de área de transferência: o texto continua selecionável
-    }
-  };
-
-  return (
-    <>
-      <ButtonBase
-        onClick={abrir}
-        sx={{
-          width: '100%',
-          justifyContent: 'flex-start',
-          textAlign: 'left',
-          borderRadius: 1.5,
-          px: 0.75,
-          mx: -0.75,
-          py: 0.75,
-          '&:hover': { backgroundColor: alpha(theme.palette.text.primary, 0.05) },
-        }}
-      >
-        <Stack direction="row" spacing={1} alignItems="center" minWidth={0}>
-          <Icone sx={{ fontSize: 20, color: 'text.secondary', flexShrink: 0 }} />
-          <Stack spacing={0} minWidth={0}>
-            <Typography fontSize={13} noWrap>
-              {dispositivo.resumo ?? 'Aparelho não identificado'}
-            </Typography>
-            {navegador && (
-              <Typography fontSize={11} color="text.secondary" noWrap>
-                {navegador}
-              </Typography>
-            )}
-          </Stack>
-        </Stack>
-      </ButtonBase>
-
-      <Popover
-        open={!!ancora}
-        anchorEl={ancora}
-        onClose={() => setAncora(null)}
-        onClick={(evento) => evento.stopPropagation()}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { width: 340, borderRadius: 2.5, mt: 0.5 } } }}
-      >
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2 }}>
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: 2,
-              display: 'grid',
-              placeItems: 'center',
-              flexShrink: 0,
-              color: 'primary.main',
-              backgroundColor: alpha(theme.palette.primary.main, 0.1),
-            }}
-          >
-            <Icone sx={{ fontSize: 22 }} />
-          </Box>
-          <Box minWidth={0}>
-            <Typography fontSize={14} fontWeight={700} noWrap>
-              {dispositivo.resumo ?? 'Aparelho não identificado'}
-            </Typography>
-            <Typography fontSize={12} color="text.secondary">
-              {[NOME_DO_TIPO[dispositivo.tipo], navegador]
-                .filter(Boolean)
-                .join(' · ')}
-            </Typography>
-          </Box>
-        </Stack>
-
-        <Divider />
-
-        {/* quando e IP já estão na linha da tabela: aqui fica o que só o
-            texto do navegador conta */}
-        <Stack spacing={1} sx={{ p: 2 }}>
-          <Linha rotulo="Aparelho" valor={dispositivo.aparelho} />
-          <Linha rotulo="Sistema" valor={dispositivo.sistema} />
-          <Linha rotulo="Versão do sistema" valor={dispositivo.versaoDoSistema} />
-          <Linha rotulo="Navegador" valor={dispositivo.navegador} />
-          <Linha rotulo="Versão do navegador" valor={dispositivo.versaoDoNavegador} />
-          <Linha rotulo="Motor" valor={dispositivo.motor} />
-          <Linha rotulo="Arquitetura" valor={dispositivo.arquitetura} />
-        </Stack>
-
-        <Divider />
-
-        <Box sx={{ p: 2 }}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between" mb={0.75}>
-            <Typography fontSize={11} fontWeight={700} letterSpacing="0.06em" color="text.secondary">
-              TEXTO ENVIADO PELO NAVEGADOR
-            </Typography>
-            <Tooltip title={copiado ? 'Copiado' : 'Copiar'}>
-              <IconButton size="small" onClick={copiar} aria-label="Copiar texto do navegador">
-                {copiado ? (
-                  <Check sx={{ fontSize: 16, color: 'success.main' }} />
-                ) : (
-                  <ContentCopy sx={{ fontSize: 16 }} />
-                )}
-              </IconButton>
-            </Tooltip>
-          </Stack>
-          <Typography
-            component="pre"
-            sx={{
-              m: 0,
-              p: 1.25,
-              borderRadius: 1.5,
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              fontSize: 11,
-              lineHeight: 1.5,
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              color: 'text.secondary',
-              backgroundColor: alpha(theme.palette.text.primary, 0.05),
-            }}
-          >
-            {row.userAgent}
-          </Typography>
-        </Box>
-      </Popover>
-    </>
-  );
-}
-
-function ListLoginAttempts({
-  onAbrirPessoa,
-  onAbrirSessao,
-}: {
-  /** só no controle de acesso do dev: abre a gaveta de quem tentou entrar */
+interface AberturasProps {
+  /** só no controle de acesso do dev: abre a janela de quem tentou entrar */
   onAbrirPessoa?: (pessoa: LogPerson) => void;
   /** a sessão que o login abriu: ativa vai para Sessões, encerrada mostra o histórico */
   onAbrirSessao?: (sessao: ResumoDaSessao, pessoa: LogPerson | null) => void;
-} = {}) {
+}
+
+const QuemTentou = ({
+  login,
+  onAbrir,
+}: {
+  login: LoginAttempt;
+  onAbrir?: (pessoa: LogPerson) => void;
+}) => (
+  <PessoaDoRegistro
+    pessoa={login.user}
+    nome={quemTentou(login)}
+    onAbrir={onAbrir}
+  >
+    <Typography
+      noWrap
+      title={login.document}
+      sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}
+    >
+      {login.document}
+    </Typography>
+    {login.method !== 'PASSWORD' && (
+      <Typography noWrap sx={{ fontSize: 12, color: 'info.main' }}>
+        {login.method === 'GOOGLE'
+          ? 'Pelo Google'
+          : 'Pelo cadastro (conta nova)'}
+      </Typography>
+    )}
+  </PessoaDoRegistro>
+);
+
+/** O aparelho de onde veio: abre a janela com os dados dele */
+const BotaoDoAparelho = ({
+  login: { dispositivo, userAgent },
+  onAbrir,
+}: {
+  login: LoginAttempt;
+  onAbrir: () => void;
+}) => (
+  <ButtonBase
+    onClick={onAbrir}
+    disabled={!dispositivo || !userAgent}
+    title="Ver os dados do aparelho"
+    sx={{
+      justifyContent: 'flex-start',
+      gap: 1,
+      width: '100%',
+      minHeight: 46,
+      px: 1,
+      py: 0.5,
+      border: '1px solid color-mix(in srgb, var(--cabo) 45%, transparent)',
+      borderRadius: 2.5,
+      backgroundColor: 'color-mix(in srgb, var(--cabo) 8%, transparent)',
+      textAlign: 'left',
+      '&:hover': { borderColor: 'var(--cabo)' },
+    }}
+  >
+    <Aparelho tipo={dispositivo?.tipo ?? 'desconhecido'} width={36} />
+    <Box sx={{ minWidth: 0 }}>
+      <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>
+        {dispositivo?.resumo ?? 'Aparelho não identificado'}
+      </Typography>
+      <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+        {[dispositivo?.navegador, dispositivo?.versaoDoNavegador]
+          .filter(Boolean)
+          .join(' ')}
+      </Typography>
+    </Box>
+  </ButtonBase>
+);
+
+const Sucesso = () => (
+  <Box
+    component="span"
+    sx={({ palette }) => ({
+      position: 'relative',
+      zIndex: 1,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 0.5,
+      px: 1.25,
+      borderRadius: 99,
+      fontSize: 12,
+      fontWeight: 600,
+      lineHeight: '24px',
+      color: 'success.main',
+      backgroundColor: `color-mix(in srgb, ${palette.success.main} 14%, ${palette.background.paper})`,
+      boxShadow: `0 0 0 1px color-mix(in srgb, ${palette.success.main} 45%, transparent)`,
+    })}
+  >
+    <Check sx={{ fontSize: 14 }} />
+    Sucesso
+  </Box>
+);
+
+/** O plugue que não ligou, a faísca e o motivo */
+const Falha = ({ login }: { login: LoginAttempt }) => (
+  <>
+    <Plugue style={{ flexShrink: 0 }} />
+    <Faisca style={{ flexShrink: 0 }} />
+    <Box sx={{ minWidth: 0, ml: 0.5, fontSize: 12, lineHeight: 1.35 }}>
+      <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'error.main' }}>
+        Falha
+      </Typography>
+      {resultadoDoLogin(login)}
+    </Box>
+  </>
+);
+
+const fio = {
+  content: '""',
+  position: 'absolute',
+  left: 0,
+  top: 'calc(50% - 2px)',
+  height: 4,
+  backgroundColor: 'var(--cabo)',
+};
+
+function CartaoDoLogin({
+  row,
+  onAparelho,
+  onAbrirPessoa,
+  onAbrirSessao,
+}: GridRowProps & AberturasProps & { onAparelho: (l: LoginAttempt) => void }) {
+  const login = row as LoginAttempt;
+  const { sessao } = login;
+  const passo = { ...ramo, py: 0.75 };
+
+  return (
+    <Box role="row" sx={[doCabo(caboDoLogin(login)), cartao, { pt: 1.5 }]}>
+      <QuemTentou login={login} onAbrir={onAbrirPessoa} />
+      <Box sx={{ mb: 'auto', py: 1.25 }}>
+        <Box sx={passo}>
+          <BotaoDoAparelho login={login} onAbrir={() => onAparelho(login)} />
+        </Box>
+        <Box
+          sx={{
+            ...passo,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5,
+            minHeight: 44,
+          }}
+        >
+          {login.success ? <Sucesso /> : <Falha login={login} />}
+        </Box>
+        {login.success && (
+          <Box sx={passo}>
+            <CelulaDaSessao
+              sessao={sessao}
+              onAbrir={
+                onAbrirSessao && sessao
+                  ? () => onAbrirSessao(sessao, login.user)
+                  : undefined
+              }
+            />
+          </Box>
+        )}
+      </Box>
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ py: 1, borderTop: 1, borderColor: 'divider' }}
+      >
+        <Quando em={login.createdAt} />
+        <Box component="code" sx={{ fontFamily: MONO, fontSize: 12 }}>
+          {login.ip || '—'}
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
+
+const Esqueleto = () => (
+  <EsqueletoDaTabela
+    linhas={8}
+    colunas={[
+      { largura: 128, texto: 2 },
+      { figura: [34, 34], texto: 2 },
+      { figura: [36, 27], texto: 2 },
+      { largura: 190, selos: 1 },
+      { largura: 178, texto: 2 },
+      { largura: 120 },
+    ]}
+  />
+);
+
+function ListLoginAttempts({
+  topo,
+  onAbrirPessoa,
+  onAbrirSessao,
+}: AberturasProps & {
+  /** O cabeçalho da página, com os números daqui */
+  topo: (tomadas: TomadaDoResumo[]) => ReactNode;
+}) {
   const theme = useTheme();
+  const { emCards, troca } = useVisao();
   // abre nas últimas 24 horas, até agora — como o Registro de Atividades
-  const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
-    de: new Date(Date.now() - DEFAULT_PERIOD_HOURS * 60 * 60 * 1000),
-    ate: null,
-  }));
+  const [intervalo, setIntervalo] = useState<Intervalo>(() =>
+    ultimasHoras(DEFAULT_PERIOD_HOURS)
+  );
   const [usuario, setUsuario] = useState<User | null>(null);
   const [documento, setDocumento] = useState('');
   const [success, setSuccess] = useState('');
-  const [page, setPage] = useState(0);
+  const [pagina, setPagina] = useState({ page: 0, pageSize: 25 });
+  const [aparelho, setAparelho] = useState<LoginAttempt | null>(null);
   const { data, isFetching } = useGetLoginAttempts({
     from: intervalo.de?.toISOString(),
     to: intervalo.ate?.toISOString(),
     userId: usuario?.id,
     document: documento || undefined,
     success: success === '' ? undefined : success === 'true',
-    page: page + 1,
-    limit: PAGE_SIZE,
+    page: pagina.page + 1,
+    limit: pagina.pageSize,
   });
-  const { data: usersData = [] } = useGetUsers({});
-  const usuarios = (Array.isArray(usersData) ? usersData : []) as User[];
-  const items = data?.items ?? [];
 
-  const cards: StatusCard[] = [
-    {
-      title: 'Tentativas no período',
-      value: data?.total ?? 0,
-      subtitle: 'Entradas registradas',
-      icon: <Login sx={{ fontSize: 20 }} />,
-      color: theme.palette.primary.main,
-    },
-    {
-      title: 'Logins aceitos',
-      value: data?.summary.success ?? 0,
-      subtitle: 'Credenciais válidas',
-      icon: <CheckCircleOutline sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.success,
-    },
-    {
-      title: 'Falhas',
-      value: data?.summary.failure ?? 0,
-      subtitle: 'Entradas recusadas',
-      icon: <WarningAmber sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.canceled,
-    },
-  ];
+  /** Mudou um filtro: volta para a primeira página */
+  const filtrar =
+    <T,>(mudar: (valor: T) => void) =>
+    (valor: T) => {
+      mudar(valor);
+      setPagina((atual) => ({ ...atual, page: 0 }));
+    };
+  const quantos = [usuario, documento, success].filter(Boolean).length;
+  const limpar = () => {
+    setUsuario(null);
+    setDocumento('');
+    filtrar(setSuccess)('');
+  };
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<LoginAttempt>[] = [
     {
       field: 'createdAt',
       headerName: 'Quando',
-      width: 165,
-      renderCell: ({ row }) => (
-        <Stack spacing={0} py={1}>
-          <Typography fontSize={13}>{formatDateTime(row.createdAt)}</Typography>
-          <Typography fontSize={11} color="text.secondary">
-            {tempoRelativo(row.createdAt)}
-          </Typography>
-        </Stack>
-      ),
+      width: 132,
+      renderCell: ({ row }) => <Quando em={row.createdAt} />,
     },
     {
       field: 'user',
-      headerName: 'Usuário',
+      headerName: 'Quem tentou',
       flex: 1,
-      minWidth: 220,
-      renderCell: ({ row }) =>
-        row.user ? (
-          <BotaoDaPessoa onAbrir={onAbrirPessoa} pessoa={row.user}>
-            <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
-              <UserAvatar
-                name={row.user.name}
-                photoUrl={row.user.photoUrl}
-                sx={{ width: 30, height: 30, fontSize: 12 }}
-              />
-              <Typography fontSize={13} noWrap>{row.user.name}</Typography>
-            </Stack>
-          </BotaoDaPessoa>
-        ) : (
-          <Typography fontSize={13} color="text.secondary">
-            {row.method === 'GOOGLE' ? 'Sem cadastro vinculado' : 'Documento não encontrado'}
-          </Typography>
-        ),
-    },
-    {
-      field: 'document',
-      headerName: 'Documento ou conta',
-      width: 220,
+      minWidth: 180,
       renderCell: ({ row }) => (
-        <Box minWidth={0}>
-          <Typography fontSize={13} noWrap>{row.document}</Typography>
-          {row.method !== 'PASSWORD' && (
-            <Typography fontSize={11} color="text.secondary">
-              {row.method === 'GOOGLE' ? 'Pelo Google' : 'Pelo cadastro (conta nova)'}
-            </Typography>
-          )}
+        <QuemTentou login={row} onAbrir={onAbrirPessoa} />
+      ),
+    },
+    // aparelho, resultado e sessão são um cabo só, sem espaço entre as células
+    {
+      field: 'dispositivo',
+      headerName: 'Aparelho',
+      flex: 1,
+      minWidth: 180,
+      maxWidth: 230,
+      renderCell: ({ row }) => (
+        <Box sx={[doCabo(caboDoLogin(row)), { width: '100%', py: 1 }]}>
+          <BotaoDoAparelho login={row} onAbrir={() => setAparelho(row)} />
         </Box>
       ),
     },
     {
       field: 'success',
       headerName: 'Resultado',
-      width: 150,
+      flex: 0.9,
+      minWidth: 170,
+      maxWidth: 210,
       renderCell: ({ row }) => (
-        <CustomChip
-          label={row.success ? 'Sucesso' : 'Falha'}
-          customColor={row.success ? theme.palette.chips.success : theme.palette.chips.canceled}
-          size="small"
-        />
+        <Box
+          sx={[
+            doCabo(caboDoLogin(row)),
+            {
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              width: '100%',
+              minHeight: 46,
+              '&::before': { ...fio, width: row.success ? '100%' : 22 },
+              ...(row.success
+                ? { justifyContent: 'center' }
+                : { gap: 0.5, pl: 2.5 }),
+            },
+          ]}
+        >
+          {row.success ? <Sucesso /> : <Falha login={row} />}
+        </Box>
       ),
-    },
-    {
-      field: 'reason',
-      headerName: 'Motivo',
-      flex: 1,
-      minWidth: 190,
-      renderCell: ({ row }) => (
-        <Typography fontSize={13} color={row.success ? 'text.disabled' : 'text.primary'}>
-          {row.success
-            ? '—'
-            : row.reason === 'WRONG_PASSWORD'
-              ? 'Senha incorreta'
-              : row.reason === 'BLOCKED'
-                ? 'Conta bloqueada'
-              : row.method === 'GOOGLE'
-                ? 'Conta Google sem cadastro vinculado'
-                : 'Documento não encontrado'}
-        </Typography>
-      ),
-    },
-    {
-      field: 'dispositivo',
-      headerName: 'Dispositivo',
-      width: 200,
-      sortable: false,
-      renderCell: ({ row }) => <CelulaDoDispositivo row={row} />,
     },
     {
       field: 'sessao',
       headerName: 'Sessão',
-      width: 190,
-      sortable: false,
-      renderCell: ({ row }: { row: LoginAttempt }) => (
-        <CelulaDaSessao
-          sessao={row.sessao}
-          onAbrir={
-            onAbrirSessao && row.sessao
-              ? () => onAbrirSessao(row.sessao!, row.user)
-              : undefined
-          }
-        />
+      width: 176,
+      renderCell: ({ row }) => (
+        <Box
+          sx={[
+            doCabo(caboDoLogin(row)),
+            {
+              display: 'flex',
+              alignItems: 'center',
+              width: '100%',
+              pr: 1,
+              '& > svg': { flexShrink: 0, zIndex: 1, mr: '-2px' },
+            },
+          ]}
+        >
+          {/* acabou: o plugue para antes da sessão */}
+          {row.success && (
+            <Plugue
+              style={
+                row.sessao?.estado === 'ativa' ? undefined : { marginRight: 8 }
+              }
+            />
+          )}
+          <CelulaDaSessao
+            sessao={row.sessao}
+            onAbrir={
+              onAbrirSessao && row.sessao
+                ? () => onAbrirSessao(row.sessao!, row.user)
+                : undefined
+            }
+          />
+        </Box>
       ),
     },
     {
       field: 'ip',
       headerName: 'IP',
-      width: 145,
-      renderCell: ({ value }) => <Typography fontSize={13}>{value || '—'}</Typography>,
+      width: 116,
+      renderCell: ({ value }) => (
+        <Box component="code" sx={{ fontFamily: MONO, fontSize: 12 }}>
+          {value || '—'}
+        </Box>
+      ),
     },
   ];
 
-  const trocarIntervalo = (valor: Intervalo) => {
-    setIntervalo(valor);
-    setPage(0);
-  };
+  // estável: criado a cada render, o DataGrid remontaria os cards
+  const Cartao = useMemo(
+    () =>
+      function Cartao(props: GridRowProps) {
+        return (
+          <CartaoDoLogin
+            {...props}
+            onAparelho={setAparelho}
+            onAbrirPessoa={onAbrirPessoa}
+            onAbrirSessao={onAbrirSessao}
+          />
+        );
+      },
+    [onAbrirPessoa, onAbrirSessao]
+  );
+
+  const semNada = () => (
+    <EstadoVazio
+      solto
+      desenho={<CaboSolto />}
+      titulo="Nenhuma tentativa no período"
+      acao={
+        quantos > 0 ? (
+          <Button variant="outlined" size="large" onClick={limpar}>
+            Limpar filtros
+          </Button>
+        ) : (
+          daParaAmpliar(intervalo) && (
+            <Button
+              variant="outlined"
+              size="large"
+              onClick={() => filtrar(setIntervalo)(ultimasHoras(24 * 7))}
+            >
+              Ampliar para 7 dias
+            </Button>
+          )
+        )
+      }
+    />
+  );
 
   return (
     <>
-      <StatusCards cards={cards} isLoading={isFetching && !data} />
-      <Paper sx={{ ...superficieSx, ...barraLarguraCheiaNoCelularSx, p: 2, mb: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
-          <SeletorDeIntervalo value={intervalo} onChange={trocarIntervalo} semFim="agora" disableFuture />
-          <Autocomplete
-            size="small"
-            sx={{ minWidth: 250, flex: 1 }}
-            options={usuarios}
-            value={usuario}
-            onChange={(_, value) => { setUsuario(value); setPage(0); }}
-            getOptionLabel={(option) => option.fullName ?? ''}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} label="Usuário" />}
-          />
-          <TextField
-            size="small"
-            label="Documento"
-            value={documento}
-            onChange={(event) => { setDocumento(event.target.value); setPage(0); }}
-            sx={{ minWidth: 180 }}
-          />
-          <TextField
-            select
-            {...propsDeSelectDeFiltro}
-            size="small"
-            label="Resultado"
-            value={success}
-            onChange={(event) => { setSuccess(event.target.value); setPage(0); }}
-            sx={{ minWidth: 150 }}
-          >
-            <MenuItem value="">Todos</MenuItem>
-            <MenuItem value="true">Sucesso</MenuItem>
-            <MenuItem value="false">Falha</MenuItem>
-          </TextField>
-        </Stack>
-      </Paper>
+      {topo([
+        {
+          valor: data?.total,
+          rotulo: 'tentativas no período',
+          dica: 'Entradas registradas no período escolhido',
+          cor: '#2F8FE0',
+        },
+        {
+          valor: data?.summary.success,
+          rotulo: 'logins aceitos',
+          dica: 'Credenciais válidas',
+          cor: '#0FA58A',
+        },
+        {
+          valor: data?.summary.failure,
+          rotulo: 'falhas',
+          dica: 'Entradas recusadas',
+          cor: '#F26B4A',
+        },
+      ])}
       <Card sx={cardTabelaSx}>
+        <BarraDeFiltros
+          intervalo={intervalo}
+          onIntervalo={filtrar(setIntervalo)}
+          quantos={quantos}
+          onLimpar={limpar}
+          troca={troca}
+        >
+          <FiltroDePessoa valor={usuario} onChange={filtrar(setUsuario)} />
+          <CampoDeBusca
+            valor={documento}
+            onChange={filtrar(setDocumento)}
+            exemplo="Documento ou conta"
+            rotulo="Documento ou conta"
+            sx={{ flex: { xs: '1 0 100%', sm: '1 1 170px' } }}
+          />
+          <FiltroEmBotoes
+            rotulo="Filtrar pelo resultado"
+            valor={success}
+            onChange={filtrar(setSuccess)}
+            opcoes={[
+              { valor: '', rotulo: 'Todos' },
+              { valor: 'true', rotulo: 'Sucesso' },
+              { valor: 'false', rotulo: 'Falha' },
+            ]}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          />
+        </BarraDeFiltros>
         <DataGrid
-          rows={items}
+          ignoreDiacritics
+          rows={data?.items ?? []}
           columns={columns.map((coluna) => ({ ...coluna, sortable: false }))}
-          loading={isFetching}
-          getRowId={(row) => row.id}
-          rowHeight={72}
+          loading={isFetching && !data}
+          getRowHeight={alturaAutomatica}
+          // em cards não há cabeçalho para mostrar
+          columnHeaderHeight={emCards ? 0 : 44}
+          disableColumnMenu
+          disableVirtualization={emCards}
           disableRowSelectionOnClick
           localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-          sx={dataGridSx(theme)}
+          sx={[
+            ...gradeSx(theme, emCards, 300),
+            {
+              // buscando a página seguinte: a de antes fica, apagada
+              '& .MuiDataGrid-virtualScroller': {
+                opacity: isFetching && data ? 0.5 : 1,
+              },
+              '& [data-field="dispositivo"].MuiDataGrid-cell': { pr: 0 },
+              '& :is([data-field="success"], [data-field="sessao"]).MuiDataGrid-cell':
+                { px: 0 },
+            },
+          ]}
           // a página tem só 25 de milhares: ordenar ou filtrar pelo cabeçalho
           // mexia só nelas e parecia valer para tudo. Quem filtra são os
           // campos acima, no servidor
           disableColumnFilter
           paginationMode="server"
           rowCount={data?.total ?? 0}
-          paginationModel={{ page, pageSize: PAGE_SIZE }}
-          onPaginationModelChange={(model) => setPage(model.page)}
-          pageSizeOptions={[PAGE_SIZE]}
+          paginationModel={pagina}
+          onPaginationModelChange={setPagina}
+          pageSizeOptions={[25, 50, 100]}
           autoHeight
           slots={{
-            noRowsOverlay: () => (
-              <Stack height="100%" alignItems="center" justifyContent="center" py={5}>
-                <Login sx={{ fontSize: 34, color: 'text.disabled' }} />
-                <Typography color="text.secondary">Nenhuma tentativa no período</Typography>
-              </Stack>
-            ),
+            noRowsOverlay: semNada,
+            loadingOverlay: Esqueleto,
+            ...(emCards && { row: Cartao }),
           }}
         />
       </Card>
+      <JanelaDoAparelho
+        tentativa={aparelho}
+        onFechar={() => setAparelho(null)}
+      />
     </>
   );
 }
 
-export { ListLoginAttempts, CelulaDoDispositivo };
+export { ListLoginAttempts };

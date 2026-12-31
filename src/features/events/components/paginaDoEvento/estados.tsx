@@ -4,7 +4,7 @@ import { Loading } from '../../../../components/loading';
 import { NomeDaFigura, Poeira } from '../../../../components/poeira';
 import { CARVAO, COR_DA_MARCA } from '../../../../themes/cores';
 import { BotaoDoEvento } from './botao';
-import { anima, LETRA_DE_CARTAZ, rasgado } from './estilos';
+import { LETRA_DE_CARTAZ, rasgoQueCorre } from './estilos';
 
 /** A página antes de saber qual é o evento veste as cores do Purim */
 const CORES_DO_PURIM = {
@@ -22,10 +22,7 @@ const Rasgo = () => (
       left: 0,
       right: 0,
       height: 16,
-      backgroundColor: COR_DA_MARCA.laranja,
-      ...rasgado(600, 20, -2),
-      '@keyframes correrORasgo': { to: { maskPosition: '600px -2px' } },
-      ...anima('correrORasgo 30s linear infinite'),
+      ...rasgoQueCorre(20, -2, COR_DA_MARCA.laranja),
     }}
   />
 );

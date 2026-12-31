@@ -24,7 +24,7 @@ do painel — não vira aba vazia.
 
 Arquivos: `src/features/admin/events/eventModules.ts` (`moduloAtivo`,
 `quadranteAtivo`), `src/features/admin/events/components/formEventModules.tsx`,
-`src/pages/admin/events/details/index.tsx` (`ABA_DO_MODULO`, `visibleTabs`).
+`src/pages/admin/events/details/index.tsx` (`ABAS`).
 
 ## Estrutura comum (quartos e transporte)
 
@@ -44,7 +44,7 @@ Arquivos: `src/features/admin/events/eventModules.ts` (`moduloAtivo`,
 - **Participantes oferecidos:** a lista de pessoas para escolher vem dos
   inscritos do evento com grupo de inscrição preenchido
   (`useGetUsers` → `groupsRegistration`); quem não tem grupo não aparece.
-- **Capacidade trava a seleção:** sem capacidade definida (`<= 1`), o campo de
+- **Capacidade trava a seleção:** sem capacidade definida, o campo de
   participantes fica desabilitado. Ao atingir o limite, novas seleções são
   recusadas com aviso e as opções restantes ficam desabilitadas na lista —
   exceto quem já está selecionado, que continua podendo ser removido.
@@ -55,10 +55,9 @@ Arquivos: `src/features/admin/events/eventModules.ts` (`moduloAtivo`,
   listando quem está fora — a tela nunca remove essas pessoas sozinha, é
   preciso desmarcá-las ou reabrir o grupo delas para salvar.
 
-Arquivos: `src/features/admin/events/components/modalBedRoom.tsx`,
-`src/features/admin/events/components/modalTransport.tsx`,
-`src/features/admin/events/components/listBedRooms.tsx`,
-`src/features/admin/events/components/listTransports.tsx`.
+Os três usam a mesma tela (`AbaLugares`) e a mesma janela de criar e editar
+(`ModalDoLugar`); o que muda de um para o outro (nomes, ícone, consultas) está em
+`lugares.ts`. Tudo em `src/features/admin/events/components/painel/`.
 
 ## Equipes
 
@@ -72,25 +71,27 @@ Mesma ideia de capacidade, mas com dois papéis em vez de tags de restrição:
   seleções nos dois campos.
 - **Líderes e participantes são opcionais:** a equipe pode ser criada vazia e
   montada depois, como quartos e transportes (que também não exigem
-  participante). Sem líder, o cartão da equipe e o PDF não mostram o bloco
-  "Líderes"; equipe sem ninguém aparece como "Sem participantes".
-- **PDF de equipes:** botão próprio na aba, gerado no navegador (`@react-pdf`,
+  participante). Sem líder, o PDF não mostra o bloco "Líderes".
+- **PDF das equipes:** em **Mais**, gerado no navegador (`@react-pdf`,
   `PdfTeams`), separando líderes de membros por equipe — distinto do PDF de
   crachás/envelopes do servidor (ver `admin-pdfs.md`).
-- **Quadrante:** quando ligado no evento, a aba de equipes ganha o botão "Ver
-  Quadrante", que leva à tela própria de quadrante (ver `quadrante.md`).
+- **Quadrante:** quando ligado no evento, o menu **Mais** ganha "Ver
+  quadrante", que leva à tela própria de quadrante (ver `quadrante.md`).
 
-Arquivos: `src/features/admin/events/components/modalTeam.tsx`,
-`src/features/admin/events/components/listTeams.tsx`,
-`src/components/pdfTeams/index.tsx`.
+Arquivo do PDF: `src/components/pdfTeams/index.tsx`.
 
 ## Listagem
 
-As três listas seguem o mesmo padrão visual: cartões em grade, busca por nome,
-paginação, barra de ocupação (`usados/capacidade`, %) e avatares dos alocados.
-Quarto e transporte mostram as tags e, se restritos, um chip com cadeado por
-grupo permitido. Editar e excluir ficam em botões diretos no desktop e num
-menu (⋮) no celular.
+- **Título** com o total: "19 quartos, 230 de 276 lugares ocupados".
+- **Busca** por nome (sem acento) e filtro **Com lugar**; nos quartos, também
+  **Feminino** e **Masculino**, pela tag. Ordem alfabética, com número em ordem
+  numérica; 24 por página.
+- **Cartão:** nome, anotação, tags, um cadeado por grupo permitido, a barra com
+  "3/4" e quantos lugares restam (ou "Lotado"), e os rostos de quem está lá. Passando de 11
+  pessoas, "+N" abre a lista completa. O **+** tracejado abre a edição para
+  colocar alguém. Nas equipes, a cor da borda é só para diferenciar, e a
+  **estrela** marca quem é líder.
+- **⋮:** Ver pessoas (janela com busca), Editar e Excluir (com confirmação).
 
 ## Quando alguém sai do evento
 

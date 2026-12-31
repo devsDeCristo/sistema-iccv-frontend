@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Box, CircularProgress } from '@mui/material';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { Buscando } from '../../../components/loading/buscando';
+import { Voltar } from '../../../features/admin/users/components/voltar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
 import {
   caminhoNoPainel,
   useOportunidadesDaIgreja,
 } from '../../../features/oportunidades/api';
+import { CandidaturasCarregando } from '../../../features/oportunidades/components/candidaturasCarregando';
 import { PaginaDeCandidaturas } from '../../../features/oportunidades/components/paginaDeCandidaturas';
 
 /** As candidaturas de uma vaga da igreja escolhida no painel */
@@ -26,15 +29,19 @@ function CandidaturasDaVaga() {
         description={
           vaga ? [vaga.title, vaga.company].join(' · ') : 'Vaga da igreja'
         }
-        pageBack="/admin/oportunidades"
-        buttonBack
+        resumo={isLoading && <Buscando>Buscando as candidaturas</Buscando>}
+        lugarDaMarcaDagua={{ left: 460 }}
+        acimaDoTitulo={
+          <Voltar semHistorico="/admin/oportunidades">Oportunidades</Voltar>
+        }
       />
       {isLoading ? (
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
+        <CandidaturasCarregando />
       ) : !churchId || !vaga ? (
-        <Alert severity="info">Vaga não encontrada na igreja escolhida.</Alert>
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo="Vaga não encontrada na igreja escolhida"
+        />
       ) : (
         <PaginaDeCandidaturas
           vaga={vaga}

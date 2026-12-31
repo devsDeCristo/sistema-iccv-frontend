@@ -40,32 +40,38 @@ A tela é sempre de **uma** igreja (`useIgrejaSelecionada`, sem "Todas as
 igrejas"): sem escolha, ela pede uma; a lista e o calendário são dela, e a
 linha de baixo do título não repete a igreja.
 
-Lista em grade (`NewsAdminList`) com busca por título/chamada e botão "Nova
-notícia". São quatro colunas, só o necessário para decidir o que fazer com a
-notícia:
+A faixa do módulo tem o megafone com ondas (`OndasDoMegafone`) e o botão "Nova
+notícia". Embaixo, a lista e o calendário lado a lado em tela larga (`lg`).
+
+Lista (`NewsAdminList`, DataGrid com `BarraDaTabela`): a busca por título ou
+chamada fica dentro do cartão, ao lado de colunas, filtros, densidade e
+exportar. No celular cada linha vira um bloco (`linhasEmCartaoNoCelularSx`).
 
 | Coluna | O que mostra |
 | --- | --- |
 | **Notícia** | miniatura da capa, título e, embaixo, o público ("Todos os usuários" ou "Só: {evento}") |
-| **Situação** | chip Publicada, Agendada ou Rascunho, com a data de publicação embaixo (a do último disparo agendado, que conta como nova publicação) |
-| **Disparadores** | um chip por canal por onde a notícia sai (ver abaixo) |
-| ações | editar, reenviar no WhatsApp e excluir |
+| **Situação** | selo Publicada, Agendada ou Rascunho; embaixo, a data de publicação (a do último disparo agendado, que conta como nova publicação), o próximo horário da agendada ou "Só o admin vê" |
+| **Disparadores** | um selo por canal por onde a notícia sai (ver abaixo) |
+| **Ações** | editar, reenviar no WhatsApp e excluir |
 
-- **Colunas que saíram (09/10/2026):** capa (foi para dentro da coluna
-  Notícia), público (virou a linha de baixo do título), publicada em (foi para
-  a coluna Situação), autor e última alteração. Era informação que não muda a
-  decisão, e a tabela não cabia ao lado do calendário.
+- **Lista e calendário conversam:** as notícias com disparo no dia escolhido
+  ficam acesas na lista; passar o mouse numa notícia acende os dias dela no
+  calendário.
 - **Situação:** rascunho só é visto pelo admin; publicada aparece no feed;
   **Agendada** (publicada sem `publishedAt`) espera o primeiro horário para
-  entrar no mural.
+  entrar no mural (`situacaoDaNoticia`). O filtro, a ordem e a exportação usam
+  a palavra do selo, e não o código guardado.
 - **Disparadores:**
   - **Mural:** verde quando a notícia está no ar e cinza quando ainda não
     está. O tooltip diz quem vê.
   - **WhatsApp N/M:** só aparece com destino marcado, contando grupos de
     evento e links avulsos (`destinosDaNoticia`). Verde quando todos
-    receberam, vermelho com erro e neutro em andamento. O tooltip lista os
+    receberam, vermelho com erro e âmbar em andamento. O tooltip lista os
     destinos, ou o motivo de cada erro.
-- **Reenviar (ícone do WhatsApp):** desabilitado sem grupo marcado na notícia
+- **Estados:** carregando (esqueleto da tabela), nenhuma notícia, busca sem
+  resultado, erro com "Tentar de novo", sem igreja e WhatsApp desconectado ou
+  conectando (`WhatsappOfflineAlert`).
+- **Reenviar (seta em círculo):** desabilitado sem grupo marcado na notícia
   ou sem número de WhatsApp conectado (tooltip explica qual dos dois é o
   motivo, apontando "Configurações → Disparadores"). Confirma antes de
   reenviar, avisando que vai para **todos** os grupos marcados, inclusive os
@@ -77,24 +83,20 @@ Arquivos: `src/pages/admin/news/index.tsx`,
 
 ### Calendário de disparos (`CalendarioDeDisparos`)
 
-Fica **ao lado da lista** em tela larga (`lg`, coluna de 352px, com o
-calendário em cima e os disparos do dia embaixo), e abaixo dela em tela menor.
-O `DateCalendar` do MUI tem 320px fixos e, com o cartão ocupando a largura
-toda, encostava no canto. Por isso ele ocupa a largura disponível até 460px,
-centralizado e com os dias espalhados. A partir de `sm` os dias crescem de 36
-para 44px; na coluna estreita (`lg`) voltam a 36. A legenda fica centralizada
-embaixo. É um calendário do mês (`DateCalendar` do MUI X)
-com uma bolinha em cada dia que teve disparo: **verde** para o que já saiu no
-WhatsApp e **azul** para o que está agendado. Passar o mouse mostra o título
-das notícias do dia.
+Fica ao lado da lista em tela larga (`lg`, coluna de 328px, parada enquanto a
+lista rola), com os disparos do dia embaixo do mês. Em tela menor desce para
+baixo da lista; na média, os disparos ficam ao lado do mês. É o `DateCalendar`
+do MUI X com uma bolinha em cada dia que teve disparo: **verde** para o que já
+saiu no WhatsApp e **azul** para o que está agendado. Passar o mouse mostra o
+título das notícias do dia. Os dados vêm de `useDisparos`, na página.
 
-Ao lado fica a lista do dia escolhido (hoje, ao abrir), com:
+A lista do dia escolhido (hoje, ao abrir) tem:
 
 - o horário;
 - a notícia;
 - a origem: publicação, reenvio ou agendado; para agendados, "Uma vez" ou "Toda semana";
 - falhas e grupos sem link, quando houver;
-- um chip: "Enviado · N grupo(s)", "Não saiu" ou "Agendado".
+- um selo: "Enviado · N grupo(s)", "Não saiu" ou "Agendado".
 
 Busca um mês por vez (`GET /news/calendar`, chave `GET_NEWS_CALENDAR`), e é
 atualizado ao salvar, reenviar ou agendar. O histórico só tem disparos a partir
@@ -105,7 +107,11 @@ Arquivos: `src/features/news/components/calendarioDeDisparos.tsx`,
 
 ## Formulário (`NewsFormModal`)
 
-Um modal só para criar e editar, em **4 passos** (`Stepper` do MUI):
+Uma janela só para criar e editar, em **4 passos** (`TrilhaDePassos`, presa no
+alto). Ao lado, a **prévia** (`PreviaDaNoticia`): o cartão do mural ou a mensagem
+do grupo, montada com as mesmas trocas do servidor (`mensagemDoWhatsapp`, igual a
+`htmlParaTexto` em `news.service.ts`: mudou lá, muda aqui). Em tela menor que
+`md`, a prévia fica no fim do último passo.
 
 1. **Conteúdo:** a igreja, o texto e a imagem.
    - **Igreja da notícia** é a primeira pergunta, como "Igreja do evento" na
@@ -147,7 +153,7 @@ Navegação:
 - **Ao salvar:** confere todos os passos e volta para o primeiro com problema.
 - **Revisão:** o último passo resume título, imagem, público, grupos e
   agendamentos antes de criar.
-- **Altura mínima:** o modal tem altura mínima para não "pular" entre passos.
+- **Altura fixa:** a janela não muda de tamanho entre os passos.
 
 As seções de cada passo:
 
@@ -203,7 +209,9 @@ As seções de cada passo:
   que salvar não reenvia, é preciso usar o "Reenviar" da lista) ou a
   contagem de grupos que vão receber ao salvar.
 
-Arquivo: `src/features/news/components/newsFormModal.tsx`.
+Arquivos: `src/features/news/components/newsFormModal.tsx` (estado e salvar),
+`passoConteudo.tsx`, `passoDisparadores.tsx`, `passoAgendamento.tsx`,
+`trilhaDePassos.tsx` e `previaDaNoticia.tsx`.
 
 ## Tipos e API
 
@@ -225,7 +233,3 @@ Arquivos: `src/features/news/types.ts`, `src/features/news/api/getNews.tsx`,
 `src/features/news/api/getWhatsappGroups.tsx`,
 `src/features/news/api/saveNews.tsx`, `src/features/news/api/resendNews.tsx`,
 `src/features/news/api/deleteNews.tsx`.
-
-## Filtro e ordenação das colunas (08/12/2026)
-
-Lista de notícias: coluna Situação (Publicada, Agendada, Rascunho). O valor de cada coluna (`valueGetter`) é o texto que aparece na tela, e não o código guardado: é com ele que o filtro e a ordenação do cabeçalho comparam, e é ele que vai para a exportação. Com o código no valor, filtrar "Pago" ou "Lançamento manual" não achava nada, e a ordenação seguia a ordem dos códigos.

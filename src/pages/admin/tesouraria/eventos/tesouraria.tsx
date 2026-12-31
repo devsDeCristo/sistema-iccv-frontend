@@ -1,29 +1,18 @@
 import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Skeleton, Typography } from '@mui/material';
 import {
   Add,
-  ArrowBack,
-  ConfirmationNumber,
-  SupervisorAccountOutlined,
+  ConfirmationNumberOutlined,
+  PeopleOutlined,
 } from '@mui/icons-material';
-import { Link, useParams } from 'react-router-dom';
+import { AxiosError } from 'axios';
+import { useParams } from 'react-router-dom';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
 import { useRole } from '../../../../hooks/useRole';
 import { Role } from '../../../../constants/roles';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../components/listPageStyles';
 import { ModalTesoureiros } from '../../../../features/admin/events/components/modalTesoureiros';
 import { ModalLancamentoDoEvento } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/modalLancamentoDoEvento';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
@@ -33,7 +22,10 @@ import {
   useLancamentosDaTesouraria,
   useTesouraria,
 } from '../../../../features/admin/tesouraria/eventosECongregacoes/api';
-import { BarraDoFechamento } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/barraDoFechamento';
+import {
+  AvisoDeFechada,
+  BotaoDeFechar,
+} from '../../../../features/admin/tesouraria/eventosECongregacoes/components/fechamento';
 import { ConciliacaoDaTesouraria } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/conciliacaoDaTesouraria';
 import { LancamentosDaTesouraria } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/lancamentosDaTesouraria';
 
@@ -57,55 +49,53 @@ function TesourariaDoEvento() {
   const [lancando, setLancando] = useState(false);
   const [tesoureiros, setTesoureiros] = useState(false);
 
-  const { data: tesouraria, isLoading } = useTesouraria(churchId, id);
+  const {
+    data: tesouraria,
+    isLoading,
+    error,
+    refetch,
+  } = useTesouraria(churchId, id);
   const { data: conciliacao } = useConciliacaoDaTesouraria(churchId, id);
-  const { data: lancamentos } = useLancamentosDaTesouraria(
+  const {
+    data: lancamentos,
+    isError: erroNosLancamentos,
+    refetch: buscarLancamentos,
+  } = useLancamentosDaTesouraria(
     churchId,
     aba === 'lancamentos' ? id : undefined
   );
 
-  const voltar = (
-    <Button
-      component={Link}
-      to={LISTA}
-      size="small"
-      startIcon={<ArrowBack />}
-      sx={{ textTransform: 'none', mb: 1 }}
-    >
-      Tesourarias de eventos
-    </Button>
-  );
-
-  if (!soTesoureiroDeEvento && (escopo.precisaEscolher || escopo.semIgreja)) {
-    return (
-      <PageStyle>
-        {voltar}
-        <Alert severity="info">
-          {escopo.semIgreja
-            ? 'Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por igreja.'
-            : 'Escolha no topo da página de qual igreja é a tesouraria: cada igreja tem a sua.'}
-        </Alert>
-      </PageStyle>
-    );
-  }
-
-  if (isLoading || escopo.carregando) {
-    return (
-      <PageStyle>
-        {voltar}
-        <Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} />
-      </PageStyle>
-    );
-  }
+  const voltar = { link: LISTA, children: 'Tesourarias de eventos' };
 
   if (!tesouraria || !churchId) {
+    const buscando = isLoading || escopo.carregando;
+    const status = (error as AxiosError | null)?.response?.status ?? 500;
     return (
       <PageStyle>
-        {voltar}
-        <Alert severity="warning">
-          Tesouraria não encontrada, ou de um evento em que você não é
-          tesoureiro(a).
-        </Alert>
+        <FaixaDaTesouraria
+          titulo="Tesouraria de evento"
+          descricao=""
+          buscando={buscando}
+          voltar={voltar}
+          escopo={soTesoureiroDeEvento ? undefined : escopo}
+        />
+        {!soTesoureiroDeEvento &&
+        (escopo.precisaEscolher || escopo.semIgreja) ? (
+          <Alert severity="info">
+            {escopo.semIgreja
+              ? 'Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por igreja.'
+              : 'Escolha no topo da página de qual igreja é a tesouraria: cada igreja tem a sua.'}
+          </Alert>
+        ) : buscando ? (
+          <Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} />
+        ) : error && status >= 500 ? (
+          <ErroAoBuscar oQue="a tesouraria" onTentar={() => refetch()} />
+        ) : (
+          <Alert severity="warning">
+            Tesouraria não encontrada, ou de um evento em que você não é
+            tesoureiro(a).
+          </Alert>
+        )}
       </PageStyle>
     );
   }
@@ -118,25 +108,50 @@ function TesourariaDoEvento() {
     (isSuperAdmin || perfilNaIgreja(churchId) === Role.ADMIN) && (
       <Button
         variant="outlined"
-        startIcon={<SupervisorAccountOutlined />}
+        size="large"
+        startIcon={<PeopleOutlined />}
         onClick={() => setTesoureiros(true)}
-        sx={{ textTransform: 'none', width: { xs: '100%', sm: 'auto' } }}
       >
         Configurar tesoureiros
       </Button>
     );
 
-  const conteudo = (
-    <>
-      <BarraDoFechamento
-        tesouraria={tesouraria}
-        churchId={churchId}
-        aConciliar={conciliacao?.aConciliar}
-        deEvento
-        acoes={botaoTesoureiros || undefined}
+  return (
+    <PageStyle>
+      <FaixaDaTesouraria
+        titulo={tesouraria.nome}
+        descricao={[
+          'Tesouraria de evento',
+          tesouraria.periodo,
+          tesouraria.eventoId ? '' : 'fora do sistema',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        voltar={voltar}
+        // o tesoureiro(a) do evento não escolhe igreja: o evento é dele
+        escopo={soTesoureiroDeEvento ? undefined : escopo}
+        acoes={
+          (botaoTesoureiros || tesouraria.podeFechar) && (
+            <>
+              {botaoTesoureiros}
+              <BotaoDeFechar
+                tesouraria={tesouraria}
+                churchId={churchId}
+                aConciliar={conciliacao?.aConciliar}
+              />
+            </>
+          )
+        }
       />
+      <AvisoDeFechada tesouraria={tesouraria} />
       <AbasDaTesouraria
         atual={aba === 'lancamentos' ? 'lancamentos' : 'conciliacao'}
+        texto={
+          !tesouraria.fechamento &&
+          (tesouraria.podeFechar
+            ? 'Com o dinheiro todo assentado, feche a tesouraria: nada mais entra, sai ou muda de categoria. Fechar não é o fim do evento — vem depois.'
+            : 'Fechar a tesouraria é do admin e da tesouraria da igreja.')
+        }
         abas={[
           {
             valor: 'conciliacao',
@@ -151,44 +166,50 @@ function TesourariaDoEvento() {
         ]}
       />
       {aba === 'lancamentos' && !fechada && (
-        <Paper
-          sx={{ ...superficieSx, ...barraLarguraCheiaNoCelularSx, p: 2, mb: 2 }}
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            alignItems: 'center',
+            gap: { xs: 1.5, sm: 2 },
+            mb: 2,
+          }}
         >
-          <Stack
-            direction="row"
-            spacing={2}
-            alignItems="center"
-            flexWrap="wrap"
-            useFlexGap
+          <Typography
+            sx={{ fontSize: 13, lineHeight: 1.55, color: 'text.secondary' }}
           >
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ flex: 1, minWidth: 220 }}
-            >
-              Os pagamentos das inscrições e dos produtos vêm do evento. O que
-              não passa por eles — uma venda no intervalo, um gasto pago em
-              dinheiro — lance aqui; ele entra a conciliar com o banco.
-            </Typography>
-            <Button
-              variant="contained"
-              startIcon={<Add />}
-              onClick={() => setLancando(true)}
-              sx={{ textTransform: 'none', width: { xs: '100%', sm: 'auto' } }}
-            >
-              Novo lançamento
-            </Button>
-          </Stack>
-        </Paper>
+            Os pagamentos das inscrições e dos produtos vêm do evento. O que não
+            passa por eles — uma venda no intervalo, um gasto pago em dinheiro —
+            lance aqui; ele entra a conciliar com o banco.
+          </Typography>
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => setLancando(true)}
+            sx={{
+              flexShrink: 0,
+              ml: { sm: 'auto' },
+              width: { xs: '100%', sm: 'auto' },
+            }}
+          >
+            Novo lançamento
+          </Button>
+        </Box>
       )}
-      {aba === 'lancamentos' ? (
+      {aba === 'lancamentos' && erroNosLancamentos && !lancamentos ? (
+        <ErroAoBuscar
+          oQue="os lançamentos"
+          onTentar={() => buscarLancamentos()}
+        />
+      ) : aba === 'lancamentos' ? (
         <LancamentosDaTesouraria
           lancamentos={lancamentos ?? []}
+          carregando={!lancamentos}
           periodo="No evento"
           destaque={{
             categoria: 'Ingressos',
             legenda: 'Das inscrições do evento',
-            icone: <ConfirmationNumber sx={{ fontSize: 20 }} />,
+            icone: <ConfirmationNumberOutlined />,
           }}
         />
       ) : (
@@ -214,30 +235,6 @@ function TesourariaDoEvento() {
           onClose={() => setTesoureiros(false)}
         />
       )}
-    </>
-  );
-
-  return (
-    <PageStyle>
-      {voltar}
-      <Header
-        title={tesouraria.nome}
-        description={[
-          'Tesouraria de evento',
-          tesouraria.periodo,
-          tesouraria.eventoId ? '' : 'fora do sistema',
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        acaoAoLado
-      >
-        {/* o tesoureiro(a) do evento não escolhe igreja: o evento é dele */}
-        {!soTesoureiroDeEvento && (
-          <ChurchScopeBar escopo={escopo} oQueMuda="a tesouraria" />
-        )}
-      </Header>
-
-      {conteudo}
     </PageStyle>
   );
 }

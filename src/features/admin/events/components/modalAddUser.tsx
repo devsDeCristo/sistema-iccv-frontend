@@ -1,10 +1,9 @@
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
-  Chip,
   IconButton,
-  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -23,7 +22,10 @@ import { PessoaEncontrada } from '../../membros/types';
 import { GroupRole } from '../types';
 import { formatCurrency } from '../../../../utils';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
-import { UserAvatar } from '../../../../components/userAvatar';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
+import { emVariasLinhas } from './painel/estilos';
+import { Pessoa } from './painel/pecasDoPainel';
 
 interface ModalAddUserProps {
   open: boolean;
@@ -36,6 +38,8 @@ interface ModalAddUserProps {
    */
   regras?: GroupRole['roles'];
   roleName?: string;
+  /** Vagas que sobram no grupo; nulo é sem limite */
+  livres?: number | null;
   /** a igreja do evento: a busca de pessoas é a de Membros, por igreja */
   churchId?: string | null;
 }
@@ -69,6 +73,7 @@ function ModalAddUserOnEvent({
   usersAdded = [],
   regras = [],
   roleName,
+  livres = null,
   churchId = null,
 }: ModalAddUserProps) {
   const [linhas, setLinhas] = useState<Linha[]>([]);
@@ -162,7 +167,7 @@ function ModalAddUserOnEvent({
       inscritos && `${inscritos} inscrito${inscritos > 1 ? 's' : ''}`,
       naEspera && `${naEspera} na lista de espera (grupo cheio)`,
     ].filter(Boolean);
-    if (partes.length) toast.success(partes.join(' · '));
+    if (partes.length) toast.success(partes.join(', '));
 
     if (falhas.length) {
       setLinhas(falhas);
@@ -172,6 +177,7 @@ function ModalAddUserOnEvent({
   };
 
   const quantos = linhas.length;
+  const semVaga = livres !== null && quantos > livres;
 
   return (
     <ResponsiveModal
@@ -179,30 +185,21 @@ function ModalAddUserOnEvent({
       onClose={handleClose}
       disableClose={enviando}
       maxWidth="sm"
-      title={
-        <>
-          Adicionar inscritos
-          {roleName && (
-            <Typography component="span" display="block" color="text.secondary">
-              Grupo {roleName}
-            </Typography>
-          )}
-        </>
-      }
+      title={roleName ? `Inscrever em ${roleName}` : 'Inscrever'}
       actions={
         <>
           <Typography
-            sx={{ flex: 1, alignSelf: 'center' }}
+            sx={{ flex: 1, alignSelf: 'center', fontSize: 14 }}
             color="text.secondary"
-            fontSize={14}
           >
             {quantos > 0 &&
-              `${quantos} ${quantos > 1 ? 'pessoas' : 'pessoa'} · ${formatCurrency(total)}`}
+              `${quantos} ${quantos > 1 ? 'pessoas' : 'pessoa'}, ${formatCurrency(total)}`}
           </Typography>
-          <Button onClick={handleClose} disabled={enviando}>
+          <Button size="large" onClick={handleClose} disabled={enviando}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={enviar}
             disabled={!quantos || faltaRegra || enviando}
@@ -217,7 +214,6 @@ function ModalAddUserOnEvent({
       }
     >
       <Autocomplete
-        size="small"
         options={opcoes}
         value={null}
         inputValue={busca}
@@ -243,11 +239,11 @@ function ModalAddUserOnEvent({
         renderOption={(props, o) => (
           <li {...props} key={o.id}>
             <Box>
-              <Typography variant="body2">{o.fullName}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography fontSize={14}>{o.fullName}</Typography>
+              <Typography fontSize={13} color="text.secondary">
                 CPF {o.cpf}
-                {jaInscrito(o) ? ' · já inscrito' : ''}
-                {naLista(o) ? ' · já na lista' : ''}
+                {jaInscrito(o) ? ', já inscrito' : ''}
+                {naLista(o) ? ', já na lista' : ''}
               </Typography>
             </Box>
           </li>
@@ -262,107 +258,84 @@ function ModalAddUserOnEvent({
       />
 
       {quantos === 0 ? (
-        <Stack
-          alignItems="center"
-          gap={1}
-          sx={{ py: 4, color: 'text.secondary', textAlign: 'center' }}
+        <EstadoVazio
+          solto
+          desenho={
+            <PersonAddAlt1Outlined
+              sx={{ '&&': { fontSize: 40 }, color: 'text.secondary' }}
+            />
+          }
+          titulo="Ninguém escolhido ainda"
         >
-          <PersonAddAlt1Outlined sx={{ fontSize: 36, opacity: 0.6 }} />
-          <Typography fontSize={14}>
-            Busque e escolha as pessoas. Cada uma entra com a regra que você
-            marcar, e é a regra que define o valor.
-          </Typography>
-        </Stack>
+          Busque e escolha as pessoas. Cada uma entra com a regra que você
+          marcar, e é a regra que define o valor.
+        </EstadoVazio>
       ) : (
-        <Stack
-          sx={{ mt: 2 }}
-          divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}
-        >
+        <Stack gap={1.5} sx={{ mt: 2 }}>
+          {semVaga && (
+            <Alert severity="warning">
+              {livres
+                ? `Só ${livres === 1 ? 'há 1 vaga' : `há ${livres} vagas`} neste grupo: quem passar disso vai para a lista de espera.`
+                : 'O grupo está lotado: a inscrição vai para a lista de espera.'}
+            </Alert>
+          )}
           {linhas.map(({ pessoa, regraId, erro }) => (
             <Stack
               key={pessoa.id}
-              direction={{ xs: 'column', sm: 'row' }}
-              alignItems={{ xs: 'stretch', sm: 'center' }}
-              gap={{ xs: 1, sm: 2 }}
-              sx={{ py: 1.5 }}
+              gap={1.25}
+              sx={{
+                p: 1.5,
+                border: '1px solid',
+                borderColor: erro ? 'error.main' : 'border',
+                borderRadius: 2.5,
+              }}
             >
-              <Stack
-                direction="row"
-                alignItems="center"
-                gap={1.5}
-                flex={1}
-                minWidth={0}
-              >
-                <UserAvatar
-                  name={pessoa.fullName}
-                  photoUrl={pessoa.profilePhotoUrl}
-                  disablePreview
-                  sx={{ width: 36, height: 36, fontSize: '0.85rem' }}
-                />
-                <Box minWidth={0} flex={1}>
-                  <Typography fontSize={14} fontWeight={600} noWrap>
-                    {pessoa.fullName}
-                  </Typography>
-                  <Typography fontSize={12} color="text.secondary">
-                    CPF {pessoa.cpf}
-                  </Typography>
-                  {erro && (
-                    <Chip
-                      size="small"
-                      color="error"
-                      variant="outlined"
-                      label={erro}
-                      sx={{
-                        mt: 0.5,
-                        maxWidth: '100%',
-                        height: 'auto',
-                        '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
-                      }}
-                    />
-                  )}
+              <Stack direction="row" alignItems="center" gap={1}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Pessoa
+                    nome={pessoa.fullName}
+                    foto={pessoa.profilePhotoUrl}
+                    apoio={`CPF ${pessoa.cpf}`}
+                  />
                 </Box>
-                {/* no celular o X fica na linha do nome; a regra desce */}
                 <Tooltip title="Tirar da lista">
-                  <IconButton
-                    size="small"
-                    aria-label={`Tirar ${pessoa.fullName} da lista`}
-                    onClick={() => remover(pessoa.id)}
-                    disabled={enviando}
-                    sx={{ display: { sm: 'none' } }}
-                  >
-                    <Close fontSize="small" />
-                  </IconButton>
+                  <span>
+                    <IconButton
+                      aria-label={`Tirar ${pessoa.fullName} da lista`}
+                      onClick={() => remover(pessoa.id)}
+                      disabled={enviando}
+                      sx={{
+                        width: { xs: 44, lg: 36 },
+                        height: { xs: 44, lg: 36 },
+                      }}
+                    >
+                      <Close sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  </span>
                 </Tooltip>
               </Stack>
-
-              <TextField
-                select
-                size="small"
-                label="Regra"
-                value={regraId}
-                onChange={(e) => trocarRegra(pessoa.id, e.target.value)}
-                disabled={enviando}
-                error={!regraId}
-                sx={{ width: { xs: '100%', sm: 220 }, flexShrink: 0 }}
-              >
-                {regras.map((regra) => (
-                  <MenuItem key={regra.id} value={regra.id}>
-                    {regra.description} · {formatCurrency(regra.price)}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <Tooltip title="Tirar da lista">
-                <IconButton
-                  size="small"
-                  aria-label={`Tirar ${pessoa.fullName} da lista`}
-                  onClick={() => remover(pessoa.id)}
-                  disabled={enviando}
-                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+              <FiltroEmBotoes
+                rotulo={`Regra de ${pessoa.fullName}`}
+                valor={regraId}
+                onChange={(regra) => trocarRegra(pessoa.id, regra)}
+                opcoes={regras.map((regra) => ({
+                  valor: regra.id ?? '',
+                  rotulo: `${regra.description}, ${formatCurrency(regra.price)}`,
+                  desabilitada: enviando,
+                }))}
+                sx={emVariasLinhas}
+              />
+              {(erro || !regraId) && (
+                <Typography
+                  role={erro ? 'alert' : undefined}
+                  sx={{
+                    fontSize: 13,
+                    color: erro ? 'error.main' : 'text.secondary',
+                  }}
                 >
-                  <Close fontSize="small" />
-                </IconButton>
-              </Tooltip>
+                  {erro || 'Escolha a regra desta pessoa.'}
+                </Typography>
+              )}
             </Stack>
           ))}
         </Stack>

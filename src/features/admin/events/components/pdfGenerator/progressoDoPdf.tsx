@@ -117,13 +117,12 @@ function ProgressoDoPdf({ ativo, titulo, children }: ProgressoDoPdfProps) {
               </Box>
             </Box>
 
-            <Typography fontWeight={700} sx={{ mt: 2.5 }}>
+            <Typography sx={{ mt: 2.5, fontSize: 16, fontWeight: 600 }}>
               {titulo}
             </Typography>
             <Typography
-              variant="body2"
               color="text.secondary"
-              sx={{ mt: 0.5, maxWidth: 320 }}
+              sx={{ mt: 0.5, maxWidth: 320, fontSize: 14 }}
             >
               O download começa sozinho quando o PDF ficar pronto. Não feche
               esta janela.
@@ -141,12 +140,11 @@ function ProgressoDoPdf({ ativo, titulo, children }: ProgressoDoPdfProps) {
             />
 
             <Typography
-              variant="caption"
               color="text.secondary"
-              sx={{ mt: 1, fontVariantNumeric: 'tabular-nums' }}
+              sx={{ mt: 1, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
             >
               {segundos}s
-              {segundos >= DEMORA_S && ' · lotes grandes levam um pouco mais'}
+              {segundos >= DEMORA_S && ', lotes grandes levam um pouco mais'}
             </Typography>
           </Box>
         </Box>

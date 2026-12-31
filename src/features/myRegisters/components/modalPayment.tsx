@@ -9,7 +9,6 @@ import {
   useTheme,
 } from '@mui/material';
 import { Add, Check } from '@mui/icons-material';
-import Swal from 'sweetalert2';
 
 import {
   methodPaymentOptions,
@@ -152,7 +151,7 @@ export function ModalPayment({
       setGerando(false);
       if (data.paid) handleClose();
     },
-    onError: (erro) => {
+    onError: async (erro) => {
       setGerando(false);
 
       /**
@@ -160,6 +159,7 @@ export function ModalPayment({
        * saída escrita — o valor continua devido e se acerta com a organização.
        */
       if (ehPagamentoForaDoSite(erro)) {
+        const { default: Swal } = await import('sweetalert2');
         Swal.fire({
           title: 'Pagamento fora do site',
           text: 'Esta igreja não recebe pagamento pelo site. O valor é combinado diretamente com a organização do evento.',
@@ -218,6 +218,7 @@ export function ModalPayment({
     */}
       <Backdrop
         open={gerando && !escolha}
+        unmountOnExit
         sx={{
           zIndex: theme.zIndex.modal + 1,
           flexDirection: 'column',

@@ -2,7 +2,7 @@ import { GlobalStyles, alpha, useTheme } from '@mui/material';
 import { ACAO } from '../../themes/cores';
 
 /**
- * Os alertas do SweetAlert (confirmações, avisos, "deseja pagar agora?") com a
+ * Os avisos do canto (toast) e os alertas do SweetAlert (confirmações, avisos, "deseja pagar agora?") com a
  * cara dos modais do sistema, no claro e no escuro.
  *
  * Um estilo global, e não um ajuste em cada `Swal.fire`: são dezenas de
@@ -42,6 +42,22 @@ export function TemaDosAlertas() {
   return (
     <GlobalStyles
       styles={{
+        // os avisos do canto (toast): o mesmo fundo e a mesma letra
+        '.Toastify': {
+          '--toastify-font-family': theme.typography.fontFamily,
+          '--toastify-color-light': theme.palette.background.paper,
+          '--toastify-text-color-light': theme.palette.text.primary,
+          '--toastify-toast-bd-radius': `${raio}px`,
+          '--toastify-color-info': theme.palette.info.main,
+          '--toastify-color-success': theme.palette.success.main,
+          '--toastify-color-warning': theme.palette.warning.main,
+          '--toastify-color-error': theme.palette.error.main,
+        },
+        '.Toastify__toast': {
+          fontSize: 14,
+          border: `1px solid ${theme.palette.divider}`,
+        },
+        '.Toastify__close-button': { color: 'inherit' },
         '.swal2-container.swal2-backdrop-show': {
           backgroundColor: `${alpha('#000', theme.palette.mode === 'dark' ? 0.6 : 0.45)} !important`,
         },
@@ -91,40 +107,16 @@ export function TemaDosAlertas() {
         '.swal2-title': {
           padding: '0 !important',
           textAlign: 'center',
-          fontSize: '1.25rem !important',
+          fontSize: '20px !important',
           fontWeight: '700 !important',
           lineHeight: 1.3,
           color: `${theme.palette.text.primary} !important`,
-        },
-        // o rótulo de `comSelo`, na cor do ícone do alerta
-        '.swal2-selo': {
-          display: 'block',
-          // o rótulo é do ícone, não do título: sobe para perto do ✓ (a
-          // margem do ícone é 20px; sobram 8) e deixa folga até o título
-          marginTop: `-${theme.spacing(1.5)}`,
-          marginBottom: theme.spacing(1.5),
-          fontSize: '0.8rem',
-          fontWeight: 800,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          color: theme.palette.text.secondary,
-        },
-        '.swal2-icon-success .swal2-selo': {
-          color: theme.palette.success.main,
-        },
-        '.swal2-icon-error .swal2-selo': { color: theme.palette.error.main },
-        '.swal2-icon-warning .swal2-selo': {
-          color: theme.palette.warning.main,
-        },
-        '.swal2-icon-info .swal2-selo': { color: theme.palette.info.main },
-        '.swal2-icon-question .swal2-selo': {
-          color: theme.palette.primary.main,
         },
         '.swal2-html-container': {
           margin: `${theme.spacing(1)} 0 0 !important`,
           padding: '0 !important',
           textAlign: 'center',
-          fontSize: '0.95rem !important',
+          fontSize: '14px !important',
           lineHeight: 1.5,
           color: `${theme.palette.text.secondary} !important`,
         },
@@ -140,10 +132,12 @@ export function TemaDosAlertas() {
         },
         '.swal2-styled': {
           margin: '0 !important',
+          minHeight: 36,
+          '@media (max-width: 1199.95px)': { minHeight: 44 },
           padding: '6px 16px !important',
           borderRadius: `${raio}px !important`,
           fontFamily: `${theme.typography.fontFamily} !important`,
-          fontSize: '0.875rem !important',
+          fontSize: '14px !important',
           fontWeight: 600,
           boxShadow: 'none !important',
           border: '1px solid transparent !important',
@@ -186,7 +180,7 @@ export function TemaDosAlertas() {
         },
         '.swal2-close': {
           color: `${theme.palette.text.secondary} !important`,
-          fontSize: '2rem !important',
+          fontSize: '24px !important',
         },
         '.swal2-close:hover': {
           color: `${theme.palette.text.primary} !important`,

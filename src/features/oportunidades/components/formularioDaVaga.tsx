@@ -2,30 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Button,
-  Grid,
   InputAdornment,
   Paper,
-  Stack,
+  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import {
-  ArrowBack,
-  ArrowForward,
-  Check,
-  DeleteOutline,
-  ImageOutlined,
-  ListAltOutlined,
-  WorkOutline,
-} from '@mui/icons-material';
+import { ArrowForward } from '@mui/icons-material';
 import { format, isValid } from 'date-fns';
-import { toast } from 'react-toastify';
 import ReactQuillEditor from '../../../components/reactQuillEditor';
-import { Input } from '../../../components/input';
 import { InputDatePicker } from '../../../components/inputDatePicker';
 import { superficieSx } from '../../../components/listPageStyles';
-import { StepProgress } from '../../../components/step';
 import {
   campoPadrao,
   descricaoEmHtml,
@@ -33,9 +21,11 @@ import {
   diaDe,
   problemasDoFormulario,
 } from '../formulario';
-import { EditorDoFormulario, PreviaDoFormulario } from './editorDoFormulario';
-import { ImagemDaVaga } from './cardDaVaga';
 import { DadosDaOportunidade, OportunidadeDaIgreja } from '../types';
+import { EditorDoFormulario } from './editorDoFormulario';
+import { ImagemEscolhida } from './imagemEscolhida';
+import { PassosDaVaga } from './passosDaVaga';
+import { PreviaDoFormulario } from './previaDoFormulario';
 
 /** "2026-12-31" como data local (sem o fuso empurrar para o dia anterior) */
 const dataDoDia = (dia: string | null) => {
@@ -44,7 +34,32 @@ const dataDoDia = (dia: string | null) => {
   return new Date(ano, mes - 1, d);
 };
 
-const IMAGEM_MAXIMA_BYTES = 5 * 1024 * 1024;
+const REAIS = <InputAdornment position="start">R$</InputAdornment>;
+
+const tituloSx = { fontSize: 16, fontWeight: 600 };
+
+/** Cada passo entra deslizando */
+const passoSx = {
+  display: 'grid',
+  gap: 2,
+  minWidth: 0,
+  '@keyframes passo-da-vaga': {
+    from: { opacity: 0, transform: 'translateX(16px)' },
+  },
+  animation: 'passo-da-vaga .35s cubic-bezier(.22, 1, .36, 1)',
+  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+};
+
+const colunasSx = (quantas: number) => ({
+  display: 'grid',
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr)',
+    sm: 'repeat(2, minmax(0, 1fr))',
+    lg: `repeat(${quantas}, minmax(0, 1fr))`,
+  },
+  gap: 2,
+  alignItems: 'start',
+});
 
 const nova = (): DadosDaOportunidade => ({
   titulo: '',
@@ -64,24 +79,6 @@ const nova = (): DadosDaOportunidade => ({
   },
 });
 
-function Secao({
-  titulo,
-  children,
-}: {
-  titulo: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Box>
-      {/* o título de passo do cadastro de evento */}
-      <Typography variant="h6" fontSize={18} sx={{ mb: 2 }}>
-        {titulo}
-      </Typography>
-      {children}
-    </Box>
-  );
-}
-
 /** O que a tela precisa de uma vaga que já existe para preencher o formulário */
 export type VagaEditavel = Pick<
   OportunidadeDaIgreja,
@@ -93,9 +90,10 @@ export type VagaEditavel = Pick<
   | 'salario'
   | 'formulario'
   | 'imagemUrl'
+  | 'cor'
 >;
 
-interface Props {
+interface FormularioDaVagaProps {
   /** a vaga em edição; sem ela, o formulário começa vazio (com os campos padrão) */
   inicial?: VagaEditavel;
   /**
@@ -123,7 +121,7 @@ export function FormularioDaVaga({
   onCancelar,
   ocupado,
   textoDoBotao,
-}: Props) {
+}: FormularioDaVagaProps) {
   const [dados, setDados] = useState<DadosDaOportunidade>(nova);
   // 1: a vaga; 2: o formulário de inscrição
   const [passo, setPasso] = useState(1);
@@ -203,313 +201,218 @@ export function FormularioDaVaga({
       imagem
     );
 
+  const irPara = (novo: number) =>
+    // o formulário só com a vaga completa
+    setPasso(novo === 2 && problemasDaVaga.length > 0 ? 1 : novo);
+
   return (
-    // o layout do cadastro de evento: régua, passo e botões num Paper só
     <Paper
-      sx={{
-        ...superficieSx,
-        // os espaços do cadastro de evento: 24px de borda e da régua ao passo,
-        // 16px do passo aos botões
-        p: 3,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-      }}
+      sx={{ ...superficieSx, display: 'grid', gap: 2.5, p: { xs: 2, sm: 2.5 } }}
     >
-      <Box sx={{ mb: 1 }}>
-        <StepProgress
-          steps={[
-            { id: 1, label: 'Vaga', icon: WorkOutline },
-            { id: 2, label: 'Formulário de inscrição', icon: ListAltOutlined },
-          ]}
-          currentStep={passo}
-          // no celular a régua deixa pular de passo: o formulário só com a vaga completa
-          setCurrentStep={(novo) =>
-            setPasso(novo === 2 && problemasDaVaga.length > 0 ? 1 : novo)
-          }
-        />
-      </Box>
+      <PassosDaVaga atual={passo} onPasso={irPara} />
 
       {passo === 1 && (
-        <Secao titulo="A vaga">
-          <Stack spacing={2}>
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              gap={2}
-              alignItems={{ sm: 'center' }}
-            >
-              <Box
+        <Box key="vaga" sx={passoSx}>
+          <Typography component="h3" sx={tituloSx}>
+            A vaga
+          </Typography>
+          <ImagemEscolhida
+            company={dados.empresa}
+            imagemUrl={imagemAtual}
+            cor={imagem === undefined ? inicial?.cor : null}
+            onEscolher={setImagem}
+            onRemover={() => setImagem(inicial?.imagemUrl ? null : undefined)}
+          />
+          <TextField
+            label="Vaga"
+            placeholder="Ex.: Auxiliar administrativo"
+            value={dados.titulo}
+            onChange={(e) => mudar({ titulo: e.target.value })}
+            required
+            inputProps={{ maxLength: 120 }}
+          />
+          <Box sx={colunasSx(2)}>
+            <TextField
+              label="Quem oferece"
+              placeholder="A própria igreja ou a empresa de um membro"
+              value={dados.empresa}
+              onChange={(e) => mudar({ empresa: e.target.value })}
+              required
+              inputProps={{ maxLength: 120 }}
+            />
+            <TextField
+              label="Local"
+              placeholder="Cidade, bairro ou “Remoto”"
+              value={dados.local}
+              onChange={(e) => mudar({ local: e.target.value })}
+              inputProps={{ maxLength: 120 }}
+            />
+          </Box>
+          <Box sx={colunasSx(faixa ? 4 : 3)}>
+            <Box>
+              <Typography
+                id="tipo-de-salario"
+                sx={{ mb: 0.5, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}
+              >
+                Salário (opcional)
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                value={faixa ? 'faixa' : 'fixo'}
+                onChange={(_, valor) => {
+                  if (!valor) return;
+                  setFaixa(valor === 'faixa');
+                  // o fixo não tem máximo: ele não vai junto
+                  if (valor === 'fixo')
+                    mudar({ salario: { min: salario.min } });
+                }}
+                aria-labelledby="tipo-de-salario"
                 sx={{
-                  width: { xs: '100%', sm: 200 },
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                  flexShrink: 0,
+                  '& .MuiToggleButton-root': { minHeight: { xs: 44, lg: 40 } },
                 }}
               >
-                <ImagemDaVaga
-                  vaga={{ imagemUrl: imagemAtual, company: dados.empresa }}
-                  altura={112}
-                />
-              </Box>
-              <Stack spacing={1}>
-                <Typography variant="body2" color="text.secondary">
-                  Imagem da vaga, geralmente a logo da empresa. PNG, JPG ou
-                  WEBP, até 5 MB.
-                </Typography>
-                <Stack direction="row" gap={1}>
-                  <Button
-                    component="label"
-                    variant="outlined"
-                    startIcon={<ImageOutlined />}
-                    sx={{ textTransform: 'none' }}
-                  >
-                    {imagemAtual ? 'Trocar' : 'Escolher imagem'}
-                    <input
-                      hidden
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => {
-                        const arquivo = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!arquivo) return;
-                        if (arquivo.size > IMAGEM_MAXIMA_BYTES) {
-                          toast.error('A imagem vai até 5 MB');
-                        } else setImagem(arquivo);
-                      }}
-                    />
-                  </Button>
-                  {imagemAtual && (
-                    <Button
-                      color="error"
-                      startIcon={<DeleteOutline />}
-                      onClick={() =>
-                        setImagem(inicial?.imagemUrl ? null : undefined)
-                      }
-                      sx={{ textTransform: 'none' }}
-                    >
-                      Remover
-                    </Button>
-                  )}
-                </Stack>
-              </Stack>
-            </Stack>
-
-            {/* os campos do cadastro de evento: Input pequeno numa grade de 16px.
-                A Box segura a margem negativa da Grid, que a Stack zeraria */}
-            <Box>
-              <Grid container spacing={2}>
-                <Grid item xs={12}>
-                  <Input
-                    size="small"
-                    label="Vaga"
-                    placeholder="Ex.: Auxiliar administrativo"
-                    value={dados.titulo}
-                    onChange={(e) => mudar({ titulo: e.target.value })}
-                    required
-                    inputProps={{ maxLength: 120 }}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <Input
-                    size="small"
-                    label="Quem oferece"
-                    placeholder="A própria igreja ou a empresa de um membro"
-                    value={dados.empresa}
-                    onChange={(e) => mudar({ empresa: e.target.value })}
-                    required
-                    inputProps={{ maxLength: 120 }}
-                  />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <Input
-                    size="small"
-                    label="Local"
-                    placeholder="Cidade, bairro ou “Remoto”"
-                    value={dados.local}
-                    onChange={(e) => mudar({ local: e.target.value })}
-                    inputProps={{ maxLength: 120 }}
-                  />
-                </Grid>
-                {/* o salário: valor fixo ou faixa; os dois são opcionais */}
-                <Grid item xs={12}>
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    gap={1.5}
-                    flexWrap="wrap"
-                  >
-                    <Typography variant="body2" color="text.secondary">
-                      Salário (opcional)
-                    </Typography>
-                    <ToggleButtonGroup
-                      exclusive
-                      size="small"
-                      value={faixa ? 'faixa' : 'fixo'}
-                      onChange={(_, valor) => {
-                        if (!valor) return;
-                        setFaixa(valor === 'faixa');
-                        // o fixo não tem máximo: ele não vai junto
-                        if (valor === 'fixo')
-                          mudar({ salario: { min: salario.min } });
-                      }}
-                      aria-label="Tipo de salário"
-                    >
-                      <ToggleButton
-                        value="fixo"
-                        sx={{ textTransform: 'none', px: 1.5 }}
-                      >
-                        Valor fixo
-                      </ToggleButton>
-                      <ToggleButton
-                        value="faixa"
-                        sx={{ textTransform: 'none', px: 1.5 }}
-                      >
-                        Faixa
-                      </ToggleButton>
-                    </ToggleButtonGroup>
-                  </Stack>
-                </Grid>
-                <Grid item xs={12} md={faixa ? 4 : 6}>
-                  <Input
-                    size="small"
-                    label={faixa ? 'De' : 'Salário'}
-                    type="number"
-                    value={salario.min ?? ''}
-                    onChange={(e) =>
-                      mudar({ salario: { ...salario, min: e.target.value } })
-                    }
-                    inputProps={{ min: 0, step: 50 }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">R$</InputAdornment>
-                      ),
-                    }}
-                    helperText="Vazio: não aparece"
-                  />
-                </Grid>
-                {faixa && (
-                  <Grid item xs={12} md={4}>
-                    <Input
-                      size="small"
-                      label="Até"
-                      type="number"
-                      value={salario.max ?? ''}
-                      onChange={(e) =>
-                        mudar({ salario: { ...salario, max: e.target.value } })
-                      }
-                      inputProps={{ min: 0, step: 50 }}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">R$</InputAdornment>
-                        ),
-                      }}
-                      error={faixaInvertida}
-                      helperText={
-                        faixaInvertida ? 'Menor que o valor inicial' : ' '
-                      }
-                    />
-                  </Grid>
-                )}
-                {/* o seletor de data do sistema (o mesmo do cadastro de usuário) */}
-                <Grid item xs={12} md={faixa ? 4 : 6}>
-                  <InputDatePicker
-                    label="Candidaturas até"
-                    value={dataDoDia(dados.encerraEm)}
-                    onChange={(dia) =>
-                      mudar({
-                        encerraEm:
-                          dia && isValid(dia)
-                            ? format(dia, 'yyyy-MM-dd')
-                            : null,
-                      })
-                    }
-                    disablePast
-                    slotProps={{
-                      field: { clearable: true },
-                      textField: {
-                        size: 'small',
-                        helperText: 'Opcional. Depois do dia, encerra sozinha',
-                      },
-                    }}
-                  />
-                </Grid>
-                <Grid item xs={12}>
-                  {/* o rótulo do "Descrição detalhada" do evento */}
-                  <Typography variant="subtitle1" fontSize={16} mb={1}>
-                    Descrição * — atividades, requisitos, horário, benefícios…
-                  </Typography>
-                  {/* o editor do sistema: fundo, borda e ícones iguais aos dos campos */}
-                  <ReactQuillEditor
-                    value={dados.descricao}
-                    onChange={(html: string) => mudar({ descricao: html })}
-                  />
-                </Grid>
-              </Grid>
+                <ToggleButton value="fixo">Valor fixo</ToggleButton>
+                <ToggleButton value="faixa">Faixa</ToggleButton>
+              </ToggleButtonGroup>
             </Box>
-          </Stack>
-        </Secao>
+            <TextField
+              label={faixa ? 'De' : 'Salário'}
+              type="number"
+              value={salario.min ?? ''}
+              onChange={(e) =>
+                mudar({ salario: { ...salario, min: e.target.value } })
+              }
+              inputProps={{ min: 0, step: 50 }}
+              InputProps={{ startAdornment: REAIS }}
+              helperText="Vazio: não aparece"
+            />
+            {faixa && (
+              <TextField
+                label="Até"
+                type="number"
+                value={salario.max ?? ''}
+                onChange={(e) =>
+                  mudar({ salario: { ...salario, max: e.target.value } })
+                }
+                inputProps={{ min: 0, step: 50 }}
+                InputProps={{ startAdornment: REAIS }}
+                error={faixaInvertida}
+                helperText={faixaInvertida && 'Menor que o valor inicial'}
+              />
+            )}
+            <InputDatePicker
+              label="Candidaturas até"
+              value={dataDoDia(dados.encerraEm)}
+              onChange={(dia) =>
+                mudar({
+                  encerraEm:
+                    dia && isValid(dia) ? format(dia, 'yyyy-MM-dd') : null,
+                })
+              }
+              disablePast
+              slotProps={{
+                field: { clearable: true },
+                textField: {
+                  helperText: 'Opcional. Depois do dia, encerra sozinha',
+                },
+              }}
+            />
+          </Box>
+          <Box>
+            <Typography
+              sx={{ mb: 0.5, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}
+            >
+              Descrição *{' '}
+              <Box
+                component="span"
+                sx={{ fontWeight: 400, color: 'text.secondary' }}
+              >
+                atividades, requisitos, horário, benefícios…
+              </Box>
+            </Typography>
+            <ReactQuillEditor
+              value={dados.descricao}
+              onChange={(html: string) => mudar({ descricao: html })}
+            />
+          </Box>
+        </Box>
       )}
 
-      {/* o editor e, ao lado, a prévia num Paper só dela; no celular a prévia desce */}
+      {/* no celular a prévia desce para baixo do editor */}
       {passo === 2 && (
         <Box
+          key="formulario"
           sx={{
-            display: 'grid',
+            ...passoSx,
             gridTemplateColumns: {
-              xs: '1fr',
-              lg: 'minmax(0, 1fr) minmax(0, 1fr)',
+              xs: 'minmax(0, 1fr)',
+              md: 'minmax(0, 1fr) minmax(300px, 380px)',
             },
-            gap: 2,
+            gap: 2.5,
             alignItems: 'start',
           }}
         >
-          <Secao titulo="Formulário de candidatura">
+          <Box>
+            <Typography component="h3" sx={{ ...tituloSx, mb: 1.5 }}>
+              Formulário de candidatura
+            </Typography>
             <EditorDoFormulario
               campos={dados.formulario.campos}
               onChange={(campos) => mudar({ formulario: { campos } })}
             />
-          </Secao>
+          </Box>
           {/* top conta a partir do #layout-scroll, que já fica abaixo da appbar */}
-          <Box sx={{ position: { lg: 'sticky' }, top: { lg: 16 } }}>
+          <Box
+            component="aside"
+            sx={{ position: { md: 'sticky' }, top: 16, minWidth: 0 }}
+          >
             <PreviaDoFormulario campos={dados.formulario.campos} />
           </Box>
         </Box>
       )}
 
-      <Stack
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        gap={1.5}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 1,
+          '& .MuiButton-root': { flex: { xs: 1, sm: 'none' } },
+        }}
       >
-        <Button
-          variant="outlined"
-          startIcon={passo === 2 ? <ArrowBack /> : undefined}
-          sx={{ minWidth: 120 }}
-          onClick={passo === 1 ? onCancelar : () => setPasso(1)}
-          disabled={ocupado}
-        >
-          {passo === 1 ? 'Cancelar' : 'Voltar'}
-        </Button>
         {problemas.length > 0 && (
           <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ flex: 1, textAlign: 'right' }}
+            role="status"
+            sx={{
+              flex: { xs: '1 0 100%', sm: '1 1 200px' },
+              pr: { sm: 0.5 },
+              fontSize: 13,
+              textAlign: { sm: 'right' },
+              color: 'text.secondary',
+            }}
           >
             Falta: {problemas.join('; ')}
           </Typography>
         )}
         <Button
+          size="large"
+          onClick={passo === 1 ? onCancelar : () => setPasso(1)}
+          disabled={ocupado}
+        >
+          {passo === 1 ? 'Cancelar' : 'Voltar'}
+        </Button>
+        <Button
+          size="large"
           variant="contained"
-          sx={{ minWidth: 120 }}
           disabled={problemas.length > 0 || ocupado}
           onClick={passo === 1 ? () => setPasso(2) : enviar}
-          endIcon={passo === 1 ? <ArrowForward /> : <Check />}
+          endIcon={passo === 1 ? <ArrowForward /> : undefined}
         >
           {passo === 1 ? 'Próximo' : ocupado ? 'Salvando…' : textoDoBotao}
         </Button>
-      </Stack>
+      </Box>
     </Paper>
   );
 }

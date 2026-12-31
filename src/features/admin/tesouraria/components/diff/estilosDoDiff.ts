@@ -101,6 +101,14 @@ export const estilosDoDiff = (theme: Theme) => {
       backgroundColor: 'transparent',
       backgroundImage: `repeating-linear-gradient(135deg, ${tinta(11, suave)} 0 6px, transparent 6px 12px)`,
     },
+    // um movimento que paga vários lançamentos: as linhas dele ficam juntas
+    '& .linha.continua': { borderTop: 0 },
+    '& .celula.segue': {
+      minHeight: 28,
+      paddingLeft: '76px',
+      fontSize: 12,
+      color: suave,
+    },
     '& .linha .celula.marcada': {
       backgroundColor: tinta(15, primary.main),
       boxShadow: `inset 4px 0 0 ${primary.main}`,
@@ -192,6 +200,7 @@ export const estilosDoDiff = (theme: Theme) => {
         borderTop: '2px solid var(--q)',
         transition: 'width .25s',
       },
+      '&.ligado:empty::before': { width: '100%' },
       '&.ligado::before': { left: 0 },
       '&.ligado::after': { right: 0 },
       '& .MuiIconButton-root': {

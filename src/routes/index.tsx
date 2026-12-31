@@ -5,10 +5,6 @@ import {
   Route,
 } from 'react-router-dom';
 import { RoutesLogin } from '../pages/login/routes';
-import { RegisterUser } from '../pages/users/register';
-import { Terms } from '../pages/terms';
-import { VerificarCertificado } from '../pages/certificado';
-import { Profile } from '../pages/profile';
 import { TemaDoModulo } from '../components/temaDoModulo';
 
 import { RoutesHomeAdmin } from '../pages/admin/home/routes';
@@ -31,11 +27,24 @@ import { Layout, LayoutOpcional } from '../pages/layout';
 import { UserProvider } from '../contexts/userContext';
 import { RoutesMyRegisters } from '../pages/myRegisters/routers';
 import { RoutesSettings } from '../pages/settings/routes';
+import { sobDemanda } from '../utils/sobDemanda';
+import { ErroNaTela } from '../components/erroNaTela';
+
+const RegisterUser = sobDemanda(
+  () => import('../pages/users/register'),
+  'RegisterUser'
+);
+const Terms = sobDemanda(() => import('../pages/terms'), 'Terms');
+const VerificarCertificado = sobDemanda(
+  () => import('../pages/certificado'),
+  'VerificarCertificado'
+);
+const Profile = sobDemanda(() => import('../pages/profile'), 'Profile');
 
 const routers = (): ReturnType<typeof createBrowserRouter> => {
   return createBrowserRouter(
     createRoutesFromElements(
-      <Route>
+      <Route errorElement={<ErroNaTela />}>
         <Route path="*" element={<Navigate replace to="/login" />} />
         {RoutesLogin()}
         <Route path="/usuario/cadastrar" element={<RegisterUser />} />

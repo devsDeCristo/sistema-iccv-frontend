@@ -1,23 +1,15 @@
 import { useState } from 'react';
+import { Alert, Button } from '@mui/material';
 import {
-  Alert,
-  Box,
-  Button,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-} from '@mui/material';
-import { Add, HolidayVillage, PlaceOutlined } from '@mui/icons-material';
+  Add,
+  HolidayVillageOutlined,
+  PlaceOutlined,
+} from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../components/listPageStyles';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useTesourarias } from '../../../../features/admin/tesouraria/eventosECongregacoes/api';
 import { AvisoNaoAlocados } from '../../../../features/admin/tesouraria/eventosECongregacoes/components/avisoNaoAlocados';
@@ -33,24 +25,36 @@ function TesourariaDeCongregacoes() {
   const navigate = useNavigate();
   const escopo = useIgrejaSelecionada(true);
   const [criando, setCriando] = useState(false);
-  const { data: tesourarias, isLoading } = useTesourarias(
-    escopo.churchId,
-    'CONGREGATION'
-  );
+  const {
+    data: tesourarias,
+    isLoading,
+    isError,
+    refetch,
+  } = useTesourarias(escopo.churchId, 'CONGREGATION');
 
   const abrir = (id: string) =>
     navigate(`/admin/tesouraria/congregacoes/${id}`);
 
   return (
     <PageStyle>
-      <Header
-        title="Tesouraria das congregações"
-        modulo="tesouraria"
-        description="Cada congregação com a sua tesouraria"
-        acaoAoLado
-      >
-        <ChurchScopeBar escopo={escopo} oQueMuda="a tesouraria" />
-      </Header>
+      <FaixaDaTesouraria
+        titulo="Tesouraria das congregações"
+        descricao="Cada congregação com a sua tesouraria"
+        buscando={isLoading}
+        escopo={escopo}
+        acoes={
+          escopo.churchId && (
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<Add />}
+              onClick={() => setCriando(true)}
+            >
+              Nova congregação
+            </Button>
+          )
+        }
+      />
 
       {escopo.precisaEscolher ? (
         <Alert severity="info">
@@ -66,54 +70,17 @@ function TesourariaDeCongregacoes() {
         <>
           <AvisoNaoAlocados tipo="CONGREGATION" />
 
-          <Paper
-            sx={{
-              ...superficieSx,
-              ...barraLarguraCheiaNoCelularSx,
-              p: 2,
-              mb: 2,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={2}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              <Box sx={{ flex: 1, minWidth: 220 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Cada congregação tem a sua tesouraria. Por enquanto, criar a
-                  tesouraria cria também a congregação.
-                </Typography>
-              </Box>
-              <Button
-                variant="contained"
-                startIcon={<Add />}
-                onClick={() => setCriando(true)}
-                sx={{
-                  textTransform: 'none',
-                  width: { xs: '100%', sm: 'auto' },
-                }}
-              >
-                Nova congregação
-              </Button>
-            </Stack>
-          </Paper>
-
-          {isLoading ? (
-            <Skeleton variant="rounded" height={200} sx={{ borderRadius: 3 }} />
+          {isError && !tesourarias ? (
+            <ErroAoBuscar oQue="as tesourarias" onTentar={() => refetch()} />
           ) : (
             <ListaDeTesourarias
-              tesourarias={(tesourarias ?? []).map((t) => ({
+              texto="Cada congregação tem a sua tesouraria. Por enquanto, criar a tesouraria cria também a congregação."
+              tesourarias={tesourarias?.map((t) => ({
                 id: t.id,
                 nome: t.nome,
-                icone: <HolidayVillage />,
+                icone: <HolidayVillageOutlined />,
                 detalhes: [
-                  {
-                    icone: <PlaceOutlined />,
-                    texto: t.local ?? 'Sem local',
-                  },
+                  { icone: <PlaceOutlined />, texto: t.local ?? 'Sem local' },
                 ],
                 fechamento: t.fechamento,
                 resumo: t.resumo,

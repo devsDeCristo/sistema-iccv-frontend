@@ -22,6 +22,9 @@ export interface IngressoDoEvento {
 /** Vagas que sobram a partir de onde a página avisa que está acabando */
 const ULTIMAS_VAGAS = 5;
 
+/** Grupo antigo, de antes do limite ser obrigatório: o servidor aceita todos */
+const semLimite = (grupo: GroupRole) => grupo.capacity == null;
+
 function montar(
   grupo: GroupRole,
   estado: EstadoDoGrupo,
@@ -33,7 +36,7 @@ function montar(
   }
   if (estado !== 'aberto') return { ...base, situacao: 'Encerrado' };
   // sem dizer nem que está lotado: o visitante não recebe essa conta
-  if (ocultarVagas) return { ...base, situacao: 'Aberto' };
+  if (ocultarVagas || semLimite(grupo)) return { ...base, situacao: 'Aberto' };
 
   const inscritos = grupo.roles.reduce(
     (soma, role) => soma + (role?.registered || 0),
@@ -94,7 +97,10 @@ export function useIngressosDoEvento(event?: EventDetails) {
   /** O convite que passa na fita e na barra de baixo */
   let convite = motivo;
   if (podeSeInscrever) {
-    if (ocultarVagas) {
+    if (
+      ocultarVagas ||
+      visiveis.some((g) => g.estado === 'aberto' && semLimite(g.grupo))
+    ) {
       situacao = 'Inscrições abertas';
       convite = 'Garanta o seu lugar';
     } else {

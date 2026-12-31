@@ -113,6 +113,10 @@ function HistoricoDeVersoes({
                       size="small"
                       label="Vigente"
                       customColor={palette.primary.main}
+                      sx={{
+                        color: 'primary.contrastText',
+                        backgroundColor: 'primary.main',
+                      }}
                     />
                   )}
                   <CustomChip

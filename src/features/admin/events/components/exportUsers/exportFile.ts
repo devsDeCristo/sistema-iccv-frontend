@@ -1,5 +1,4 @@
 import FileSaver from 'file-saver';
-import * as XLSX from 'xlsx';
 
 /**
  * Nome de arquivo seguro a partir do nome do evento. `sufixo` diz o que é o
@@ -20,7 +19,8 @@ export function buildFileName(
   return `${slug || 'evento'}-${sufixo}.${extension}`;
 }
 
-export function exportXlsx(data: string[][], fileName: string) {
+export async function exportXlsx(data: string[][], fileName: string) {
+  const XLSX = await import('xlsx');
   const worksheet = XLSX.utils.aoa_to_sheet(data);
 
   // largura das colunas pelo maior conteúdo, senão tudo sai espremido
@@ -46,7 +46,8 @@ export function exportXlsx(data: string[][], fileName: string) {
 export const semFormula = (celula: string) =>
   /^[=+\-@\t\r]/.test(celula ?? '') ? `'${celula}` : celula;
 
-export function exportCsv(data: string[][], fileName: string) {
+export async function exportCsv(data: string[][], fileName: string) {
+  const XLSX = await import('xlsx');
   const worksheet = XLSX.utils.aoa_to_sheet(
     data.map((linha) => linha.map(semFormula))
   );

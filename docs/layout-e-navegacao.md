@@ -160,29 +160,19 @@ as abas dividem a largura em vez de rolar. O rótulo continua como
 cabem no celular, como o filtro do painel de sessões (Todos / Online /
 Inativos / Com alerta). Toda opção precisa de ícone.
 
-## Cards de resumo (`src/components/statusCards`)
+## Resumo no topo das listagens
 
-A régua de cards no topo das listagens (Início, Usuários, Eventos, as abas do evento, Logs) é um componente só, `StatusCards`.
-
-No Purim, a tela principal de cada módulo trocou os quatro cards por um **resumo próprio dentro da faixa** (`resumo` do `Header`): a fita das famílias em Membros, os crachás em Usuários. `StatusCards` fica para as telas que não têm um desenho próprio.
-
-- **Cores dentro de um módulo:** variações das cores do módulo, pela ordem do card — primária, secundária, terciária e, do quarto em diante, a primária e a terciária 30% mais claras (30% mais fechadas no escuro, onde as cores do módulo já são claras). A cor que a tela passa (`color`) não vale ali. Antes cada tela pintava com as cores dos chips de status (sucesso, alerta, pendente…), e a régua saía com cores sem relação com o módulo nem entre si. O módulo vem do contexto `ModuloAtual` (`src/components/temaDoModulo/moduloAtual.ts`), que o `TemaDoModulo` preenche — o tema só carrega as cores, não diz qual módulo é. Fora dos módulos (Início, Usuários, Logs) vale a `color` de cada card.
-- **Cards de problema dentro de um módulo:** quem vem com a cor de cancelado (`chips.canceled`) fica vermelho, e quem vem com a de atenção (`chips.alert`), laranja — mas tirados das cores do módulo (`noMatiz`): a primária (no vermelho) e a secundária (no laranja) levadas para o matiz 356° e 28°, com a saturação e a luz delas. A luz fica numa faixa (36–48% no claro, 62–72% no escuro) e a saturação em 65% no mínimo, para o resultado ainda se ler como vermelho ou laranja. Assim o aviso continua, e da família do módulo — Membros sai num vermelho e num laranja diferentes dos de Tesouraria.
-- **Ícone:** branco, ou escuro quando a cor do card é clara (`getContrastText`) — no tema escuro as cores dos módulos são claras, e o branco sumia no quadrado.
-
-- **Colunas:** uma por card, até cinco lado a lado na tela grande; com cinco, três na média.
-- **Celular:** dois por linha, e não um, que empilhava quatro cards e empurrava a lista para três telas abaixo. Com número ímpar, o último ocupa a linha toda. No celular o card também é mais baixo: número em 22px (16px nos de dinheiro, `compact`), ícone em 24px e menos respiro.
-- **Colunas que encolhem:** a grade usa `minmax(0, 1fr)`, e não `1fr`. O `1fr` não encolhe abaixo do texto mais longo do card, e no celular uma legenda comprida ("Menores aguardando autorização") empurrava a segunda coluna para fora da tela. Agora título e legenda cortam com reticências.
+A régua de quatro cards (`StatusCards`) não existe mais. Cada módulo mostra os números num **resumo próprio dentro da faixa** (`resumo` do `Header`): a fita das famílias em Membros, os crachás em Usuários. Tela nova de listagem segue esse caminho.
 
 ## Barra de busca e filtros no celular (`barraLarguraCheiaNoCelularSx`)
 
-O cartão de busca das listagens (Eventos, Usuários, Notícias, Igrejas, Registro de Atividades, Registro de Login e as abas do evento) usa `barraLarguraCheiaNoCelularSx`, de `src/components/listPageStyles.ts`. Abaixo de 600px, cada item da barra e cada campo, select, autocomplete ou grupo de botões de filtro ocupa a linha inteira; no grupo de botões (24 horas / 7 dias / 30 dias) os botões dividem a largura.
+O cartão de busca das listagens (Eventos, Usuários, Notícias, Igrejas, Registro de Atividades e Registro de Login) usa `barraLarguraCheiaNoCelularSx`, de `src/components/listPageStyles.ts`. Abaixo de 600px, cada item da barra e cada campo, select, autocomplete ou grupo de botões de filtro ocupa a linha inteira; no grupo de botões (24 horas / 7 dias / 30 dias) os botões dividem a largura.
 
 Antes, o campo pedia `width: 100%` de uma caixa que, na barra em linha com quebra, encolhia até o tamanho do conteúdo: no celular a busca, o select de status e o botão de criar ficavam estreitos, cada um de um tamanho. A regra força os filhos (`&&`, especificidade dobrada) porque cada tela dá larguras próprias para a tela grande; da tela média para cima, nada muda. Barra nova de listagem entra com `...barraLarguraCheiaNoCelularSx` no `sx` do `Paper`.
 
-O campo de busca dessas barras tem sempre a **lupa** no começo (`InputAdornment` com `<Search />`) e o texto como `placeholder`, não como `label` flutuante — na lista de Eventos e nas abas Quartos, Equipes e Transporte do evento era rótulo, sem lupa, e destoava das outras.
+O campo de busca dessas barras tem sempre a **lupa** no começo (`InputAdornment` com `<Search />`) e o texto como `placeholder`, não como `label` flutuante — nunca um rótulo solto sem lupa.
 
-Os **selects de filtro** dessas barras levam o **funil** no começo — o mesmo ícone do botão "Filtros" —, de `src/components/filtroDeLista`: `{...propsDeSelectDeFiltro}` no `TextField select` (o funil e `displayEmpty`: com o ícone o rótulo fica sempre no alto, e a opção vazia, "Todos os produtos", aparece em vez de um campo em branco), `startAdornment={iconeDeFiltro}` no `InputSelect`, e o `FiltroMultiplo` já vem com ele. Estão em: Eventos (Status, Período), aba Pedidos do evento (Produto, Status do pagamento), aba Presença, check-in (Grupo, Situação), Registro de Atividades (Tabela, Ação), Registro de Login (Resultado), Membros (Família), Dizimistas (Dízimo no ano, Ano), Lançamentos (Tipo, Categoria, Origem, Conciliação) e Tesouraria da congregação (Período). Select de formulário (dentro de modal ou cadastro) não leva: lá ele escolhe um valor, não filtra a lista.
+Os **selects de filtro** que restam (Tabela e Ação, no Registro de Atividades) levam o **funil** no começo, de `src/components/filtroDeLista`: `{...propsDeSelectDeFiltro}` no `TextField select`. As telas já redesenhadas usam `filtroEmBotoes`, ou uma janela de filtros. Select de formulário não leva funil: lá ele escolhe um valor, não filtra a lista.
 
 ## Barra de seleção (`src/components/barraDeSelecao`)
 
@@ -242,7 +232,7 @@ visual, definido uma vez no tema (`MuiOutlinedInput` em `src/themes/index.tsx`):
 
 O **editor de texto rico** (`ReactQuillEditor`, Quill) não é um
 `OutlinedInput`, então segue o mesmo visual com CSS próprio
-(`src/components/reactQuillEditor/index.tsx`):
+(`src/components/reactQuillEditor/editor.tsx`; o `index.tsx` só o carrega quando aparece):
 
 - fundo, borda, hover, foco e raio iguais aos dos campos;
 - ícones da barra em `text.secondary`, e o botão ativo na cor primária;
@@ -307,12 +297,6 @@ o tema e o layout dos modais por um estilo global (`GlobalStyles`, montado no
   inscrito que já pagou.
 - **Cores na chamada** (`confirmButtonColor`…) perdem para o estilo global, de
   propósito; as que existiam saíram das chamadas.
-- **Rótulo na cor do ícone:** `comSelo(rotulo, titulo)`
-  (`src/components/temaDosAlertas/comSelo.ts`) monta o `title` com um rótulo
-  curto em caixa alta logo abaixo do ícone, pintado na cor dele (verde no
-  sucesso, laranja no aviso…). O texto é escapado, porque o `title` do
-  SweetAlert é HTML. Hoje: "Inscrito!" nos alertas de inscrição realizada (do
-  inscrito e do admin) e "Na lista de espera" quando tudo ficou na espera.
 - **O ✓ de sucesso:** a animação é feita com peças que pintam por cima do anel
   na cor do fundo; elas são forçadas para `background.paper`, senão saem
   brancas no escuro (disco branco com traços).
@@ -476,6 +460,25 @@ clique. Nunca se deduz "a primeira igreja" para super admin ou dev.
 - **Grupo usuário** (`authLoader`): `/home`, `/eventos` (redireciona para `/home`), `/historicoEventos`, `/eventos/:id`, `/eventos/:id/inscricao`, `/eventos/:id/produtos`, `/eventos/:id/quadrante`, `/minhasInscricoes`, `/perfil`.
 
 Cada grupo tem `shouldRevalidate` restrito a mudança de caminho, para o loader de autenticação não rodar de novo a cada troca de query string.
+
+## Telas leves
+
+O sistema precisa abrir em celular de entrada. O que segura isso:
+
+- **Cada tela é um arquivo** (`utils/sobDemanda.ts`), e o que é pesado e raro
+  (PDF, Excel, leitor de QR Code, editor de texto) só baixa no clique.
+- **Animação que não para mexe só em `transform` e `opacity`.** Animar
+  `box-shadow`, `mask`, `clip-path` ou `background-position` faz o navegador
+  redesenhar a tela 60 vezes por segundo: a página do evento parada usava 95%
+  do processador de um celular fraco. O ponto "ao vivo" é o
+  `components/pontoAoVivo`; a faixa rasgada, o `rasgoQueCorre`.
+- **`APARELHO_FRACO`** (`utils/movimento.ts`, até 4 GB de memória ou 4
+  núcleos): as artes em canvas e os traços que correm aparecem prontos e parados.
+- **Nada de `MuiDataGrid.defaultProps` no tema**: com ele a tabela refaz todas
+  as células a cada medida. Por isso `ignoreDiacritics` se repete em cada uma,
+  e a altura da linha é sempre a mesma função (`alturaAutomatica`).
+- **Janela de espera escondida sai da tela** (`unmountOnExit`), senão a coroa
+  fica girando sem ninguém ver.
 
 ## Ponto de atenção encontrado
 

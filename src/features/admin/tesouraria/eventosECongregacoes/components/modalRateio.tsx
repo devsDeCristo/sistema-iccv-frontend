@@ -53,11 +53,12 @@ function ModalRateio({ linhas, paraEste, onClose, onTrazer }: Props) {
       title="Ratear e trazer"
       actions={
         <>
-          <Button onClick={onClose} color="inherit">
+          <Button size="large" onClick={onClose} color="inherit">
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             disabled={!linhas.every(valida)}
             onClick={() =>
               onTrazer(
@@ -109,7 +110,7 @@ function ModalRateio({ linhas, paraEste, onClose, onTrazer }: Props) {
               <Typography fontWeight={600} fontSize={14}>
                 {atual.movimento.descricao}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography sx={{ fontSize: 13 }} color="text.secondary">
                 {diaEMes(atual.movimento.data)} · {atual.movimento.banco}
                 {atual.movimento.pagador
                   ? ` · ${atual.movimento.pagador}`

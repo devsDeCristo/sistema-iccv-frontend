@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Box, CircularProgress } from '@mui/material';
+import { Alert } from '@mui/material';
 import { toast } from 'react-toastify';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
+import { Buscando } from '../../../components/loading/buscando';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { Voltar } from '../../../features/admin/users/components/voltar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
 import {
   caminhoNoPainel,
@@ -12,6 +15,7 @@ import {
   useOportunidadesDaIgreja,
   useSalvarOportunidade,
 } from '../../../features/oportunidades/api';
+import { FormularioCarregando } from '../../../features/oportunidades/components/formularioCarregando';
 import { FormularioDaVaga } from '../../../features/oportunidades/components/formularioDaVaga';
 import { DadosDaOportunidade } from '../../../features/oportunidades/types';
 
@@ -29,31 +33,6 @@ function EditarOportunidade() {
   const imagemApi = useImagemDaOportunidade();
   const existente = useMemo(() => vagas?.find((v) => v.id === id), [vagas, id]);
   const pendente = existente?.status === 'PENDING';
-
-  if (id && isLoading) {
-    return (
-      <PageStyle>
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
-      </PageStyle>
-    );
-  }
-  if (id && !existente) {
-    return (
-      <PageStyle>
-        <Header
-          title="Editar oportunidade"
-          modulo="oportunidades"
-          pageBack="/admin/oportunidades"
-          buttonBack
-        />
-        <Alert severity="info">
-          Oportunidade não encontrada na igreja escolhida.
-        </Alert>
-      </PageStyle>
-    );
-  }
 
   const enviar = (
     dados: DadosDaOportunidade,
@@ -94,22 +73,36 @@ function EditarOportunidade() {
     <PageStyle>
       <Header
         title={
-          id
-            ? pendente
+          !id
+            ? 'Cadastrar oportunidade'
+            : pendente
               ? 'Revisar proposta'
               : 'Editar oportunidade'
-            : 'Cadastrar oportunidade'
         }
         modulo="oportunidades"
-        description={existente?.title}
-        pageBack="/admin/oportunidades"
-        buttonBack
+        description={
+          existente && [existente.title, existente.company].join(' · ')
+        }
+        resumo={id && isLoading && <Buscando>Buscando a oportunidade</Buscando>}
+        lugarDaMarcaDagua={{ left: 460 }}
+        acimaDoTitulo={
+          <Voltar semHistorico="/admin/oportunidades">Oportunidades</Voltar>
+        }
       />
 
       {!churchId ? (
-        <Alert severity="info">
+        <EstadoVazio modulo="oportunidades" titulo="Escolha a igreja">
           Escolha no topo da página de qual igreja é a vaga.
-        </Alert>
+        </EstadoVazio>
+      ) : id && isLoading ? (
+        <FormularioCarregando />
+      ) : id && !existente ? (
+        <EstadoVazio
+          modulo="oportunidades"
+          titulo="Oportunidade não encontrada"
+        >
+          Ela não está na igreja escolhida: foi excluída ou é de outra.
+        </EstadoVazio>
       ) : (
         <>
           {pendente && (

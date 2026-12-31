@@ -660,6 +660,7 @@ function ReceptionStation({
 
       <Paper sx={cardTabelaSx}>
         <DataGrid
+          ignoreDiacritics
           rows={lista}
           columns={columns}
           getRowId={(row) => row.userId}

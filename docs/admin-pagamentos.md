@@ -1,6 +1,6 @@
-# Admin: pagamentos e pedidos de produtos (aba Tesouraria / Pedidos de Produtos)
+# Admin: pagamentos e pedidos de produtos (abas Tesouraria e Pedidos)
 
-As abas "Tesouraria" e "Pedidos de Produtos" do painel de detalhes do evento
+As abas "Tesouraria" e "Pedidos" do painel de detalhes do evento
 (`/admin/eventos/:id/detalhes/pagamentos` e `/produtos`). Cobrem cada cobrança
 gerada — inscrição ou compra avulsa na loja — e a entrega dos produtos
 comprados. As regras de servidor (adapters de gateway, credenciais, webhooks,
@@ -21,17 +21,12 @@ Eventos › o evento, `ModalTesoureiros`); ver `docs/tesouraria.md`, seção
 
 ## Aba Tesouraria
 
-- **Cards de resumo** (`CardsPayments`): montante total, receita realizada
-  (soma de pagamentos `PAID`) e receita pendente (soma do resto), vindos da
-  mesma consulta da tabela.
-  - **Esconder valores:** botão com olho na linha das abas, ao lado do "Abrir
-    check-in", só na aba Tesouraria (`BotaoEsconderValores`). Troca os três
-    valores por "R$ ••••••", como no app do banco, para a tela aberta em
-    reunião ou projetor. Só os cards: a tabela continua com os valores. O
-    estado fica na página (`useValoresEscondidos`) e desce para os cards; é
-    lembrado entre visitas, por usuário
-    (`useFiltroSalvo('tesouraria:esconderValores')`).
-- **Abas:** "Todos", os grupos de inscrição e "Produtos Avulsos".
+- **O dinheiro** (`DinheiroDoEvento`), numa faixa: recebido (soma dos `PAID`), a
+  receber (o resto) e total, com a barra, da mesma consulta da tabela. O **olho**
+  esconde os três valores ("R$ ••••••"), para a tela aberta em reunião; a tabela
+  segue com os valores. É lembrado por usuário
+  (`useFiltroSalvo('tesouraria:esconderValores')`).
+- **Régua:** "Todos", os grupos de inscrição e "Produtos Avulsos".
   - **Todos** vem primeiro e é a aba inicial, com **uma linha por pessoa**: a
     inscrição e as compras avulsas dela juntas (`porPessoa`).
     - **Valor:** somado.
@@ -48,12 +43,8 @@ Eventos › o evento, `ModalTesoureiros`); ver `docs/tesouraria.md`, seção
 
     As outras abas continuam com uma linha por pagamento.
 
-  - **Grupos de inscrição:** uma aba por grupo, como na aba Inscritos.
+  - **Grupos de inscrição:** um item por grupo, como na aba Inscritos.
   - **Produtos Avulsos:** compra de produto sem grupo.
-
-  "Todos" e "Produtos Avulsos" são botões em superfície própria, no mesmo
-  desenho, um de cada lado da régua de grupos, porque não são grupos. Até
-  09/10/2026 a tela abria no primeiro grupo e não havia como ver todos juntos.
 
 - **Busca:** nome, CPF ou id exato (bipagem do crachá lê o id do usuário, não
   o do pagamento).
@@ -88,17 +79,13 @@ Eventos › o evento, `ModalTesoureiros`); ver `docs/tesouraria.md`, seção
   do gateway se perdeu. Fica fora do alcance de quem administra porque cada
   clique gera uma chamada ao gateway por cobrança pendente — num evento
   grande isso vira uma rajada de chamadas na conta da igreja.
-- **Gerar voucher** (quem vê a aba: admin, tesouraria e tesoureiro(a) do
-  evento): abre o modal **Vouchers de desconto** (`modalVouchers.tsx`), com
-  80% da largura e da altura da página no computador (`maxWidth={false}` e o
-  papel do `Dialog` em 80vw × 80vh; a lista rola dentro); no celular, a folha
-  de baixo na altura máxima. Os cupons dividem a linha em grade (mínimo de
-  380px cada: 2 a 3 por linha no computador, 1 no celular).
-  - **Novo voucher**, numa superfície no tom dos cards: o tipo (**%** ou
+- **Vouchers** (quem vê a aba: admin, tesouraria e tesoureiro(a) do evento):
+  abre a janela **Vouchers de desconto** (`modalVouchers.tsx`).
+  - **Novo voucher:** o tipo (**%** ou
     **R$**, botões alternados), o desconto (vermelho acima de 100%; vírgula é o decimal, e o ponto não
     entra — "1.500" seria R$ 1,50), a quantidade (1 a 100) e "Gerar" (Enter
     no campo também gera).
-  - **Abas de status** (`NavTabs`, só ícone e contagem no celular): Todos,
+  - **Filtro com a contagem:** Todos,
     Disponíveis, Usados, Cancelados. Ao lado, **Copiar disponíveis** copia
     todos os códigos livres, um por linha, para distribuir.
   - **Cada voucher é um cupom** no desenho de ingresso (`useEstiloDeIngresso`,
@@ -112,17 +99,17 @@ Eventos › o evento, `ModalTesoureiros`); ver `docs/tesouraria.md`, seção
   - Sem vouchers, um estado vazio com ícone e explicação.
   Regras no backend, em `docs/pagamentos.md` › Voucher de desconto.
 - **Ações por linha** (menu de três pontos):
-  - **Editar:** abre o modal de detalhes/edição do pagamento.
-  - **Extornar:** presente no menu mas **desativado** (sem ação) — não
+  - **Editar pagamento:** abre a janela do pagamento.
+  - **Estornar:** presente no menu mas **desativado** (sem ação) — não
     implementado ainda.
   - **Ver histórico:** linha do tempo da cobrança.
 
-Arquivos: `src/features/admin/events/components/listPayments.tsx`, `cardsPayments.tsx`, `src/features/admin/events/api/postReconcilePayments.tsx`, `api/vouchers.ts`, `components/modalVouchers.tsx`.
+Arquivos: `src/features/admin/events/components/painel/abaTesouraria.tsx`, `dinheiroDoEvento.tsx`, `src/features/admin/events/api/postReconcilePayments.tsx`, `api/vouchers.ts`, `components/modalVouchers.tsx`.
 
 ## Editar pagamento (`ModalPayment`)
 
 - **Pagamento vindo do checkout (`receivedFrom === 'SYSTEM'`): não edita à
-  mão.** Status e método ficam bloqueados, com aviso — que nomeia o gateway,
+  mão.** Status e método (em botões, todos à vista) ficam bloqueados, com aviso — que nomeia o gateway,
   "Pagamento recebido pelo checkout do PayPal" — de que os dados vêm do
   gateway e são reconferidos a cada retorno — mudar aqui criaria uma verdade
   paralela que a próxima notificação do gateway desfaria sem avisar. Só o
@@ -163,20 +150,21 @@ Arquivos: `src/features/admin/events/components/modalPayments.tsx`, `modalReceip
   mudou (de → para, só os campos relevantes à tesouraria: valor, método,
   status, desconto, comprovante — nunca a linha inteira) e a origem: pelo
   painel, retorno do gateway, conferência automática ou pelo sistema.
-- Existe ao lado de Editar e Extornar como a terceira pergunta antes de mexer
+- Existe ao lado de Editar e Estornar como a terceira pergunta antes de mexer
   no dinheiro: quem já baixou isso, quando, e se foi gente ou a conferência
   automática.
 
 Arquivo: `src/features/admin/events/components/modalPaymentHistory.tsx`, `src/features/admin/events/api/getPaymentLogs.tsx`.
 
-## Aba Pedidos de Produtos
+## Aba Pedidos (`AbaPedidos`)
 
-- **Cards de resumo** (`CardsProductOrders`): compras, peças vendidas,
-  aguardando pagamento e a entregar (com o total já entregue). Some por
-  completo quando o evento não tem venda nenhuma. A lista de produtos do
-  evento, com foto, é clicável — filtra a tabela abaixo por aquele produto
-  clicando de novo no mesmo item para voltar a "todos".
-- **Filtros:** busca (nome, CPF ou produto), produto e status do pagamento.
+- **Régua de produtos:** Todos e cada produto do evento, com foto e quanto já foi
+  entregue ("22 de 93 entregues", em peças). Escolher um filtra a tabela, e o
+  título mostra quantas peças saíram de cada variação.
+- **Totais do evento**, ao lado do título: peças, compras a entregar e compras a
+  pagar. Não mudam com a busca nem com o filtro.
+- **Filtros:** busca (nome, CPF ou produto) e o status do pagamento em botões, só
+  com os status que existem nas compras do evento.
 - **Exportar** (menu na barra, **PDF**), sempre com o que os filtros deixam
   na tela — a mesma regra da tabela (`filtrarPedidos`). Filtrando por "Pago",
   por exemplo, o pedido ao fornecedor conta só o que foi pago. Com um produto
@@ -184,23 +172,21 @@ Arquivo: `src/features/admin/events/components/modalPaymentHistory.tsx`, `src/fe
   inteira).
   - **A cara do evento** (`PdfDoEvento`, `src/features/admin/events/pdfDoEvento.tsx`,
     com `@react-pdf/renderer`, o mesmo dos outros PDFs do sistema):
-    - **Faixa de abertura:** a **capa** do evento de ponta a ponta, com um véu
-      escuro para o texto ler em qualquer foto; por cima, a **logo** num quadro
-      branco e, em branco, o nome do evento, a igreja e o período. Capa e logo
-      vêm da consulta com imagens, a mesma dos crachás. Sem capa, a faixa é da
-      cor principal do evento.
-    - **Cores do evento** (`data.colors.primary`): tingem o título do
-      relatório, o cabeçalho da tabela (fundo clareado da mesma cor) e os
-      subtotais e o total. Sem paleta, ou com uma cor inválida, fica o índigo
-      do sistema.
+    - **Faixa do alto, em toda página:** um pedaço da **capa** do evento com um
+      véu escuro para o texto ler em qualquer foto; por cima, a **logo**, o nome
+      do evento, a igreja e o período. Capa e logo vêm da consulta com imagens,
+      a mesma dos crachás. Sem capa, entra a padrão do sistema.
+    - **Cores do evento** (`data.colors.primary`): tingem o cabeçalho da tabela,
+      os subtotais e o total. Sem paleta, ficam as do Purim.
     - Embaixo da faixa: o que é o relatório, os filtros que valeram
       ("Filtros: nenhum" quando não há) e "Exportado em … por …". Quem abre o
       arquivo depois sabe que ele é o recorte da tela, e não "tudo".
   - **Tabela:** cabeçalho das colunas repetido em toda página, linhas finas
     entre os itens, quantidades alinhadas à direita, subtotal e total em
-    negrito, e rodapé com o nome do evento, a contagem e "Página X de Y". O
-    negrito é pela família (`Helvetica-Bold`): com a fonte embutida do
-    react-pdf o `fontWeight` sozinho não muda nada.
+    negrito, e pé com a marca Purim e "Página X de Y". A letra é a Outfit
+    (`src/assets/pdf`), em dois pesos. As peças comuns aos relatórios feitos no
+    navegador (equipes, quartos, usuários, candidaturas, pedidos) ficam em
+    `src/components/pdfPurim`.
   - **Com comprador** (`relatorioComComprador`, página deitada — são nove
     colunas): uma linha por item — comprador, CPF, e-mail, produto, variação,
     quantidade, compra (avulsa ou com a inscrição), pagamento e quando foi
@@ -217,16 +203,16 @@ Arquivo: `src/features/admin/events/components/modalPaymentHistory.tsx`, `src/fe
 - **Uma linha por compra**, com todos os itens dentro — quem leva duas
   camisas paga uma vez só.
 - **Coluna Compra:** "Avulsa" (comprada solta na loja) ou "Com a inscrição".
-- **Coluna Status do pagamento:** clicar leva para a aba Tesouraria já com a
+- **Coluna Pagamento:** clicar no selo leva para a aba Tesouraria já com a
   pessoa na busca (por CPF, ou nome se não tiver CPF).
 - **Entrega:**
-  - Botão "Registrar entrega" só libera com o pagamento `PAID` — o servidor
+  - Botão **Entregar** só aparece com o pagamento `PAID` (antes, "Falta pagar") — o servidor
     recusa do mesmo jeito; o controle existe para impedir entregar antes de
     receber.
-  - Já entregue, a coluna mostra a data/hora com um botão para **desfazer o
+  - Já entregue, a coluna mostra "Entregue" e a data/hora, com um botão para **desfazer o
     registro**, ao lado do que ele desfaz.
 
-Arquivos: `src/features/admin/events/components/listProductOrders.tsx`, `cardsProductOrders.tsx`, `src/features/admin/events/api/patchProductsDelivery.tsx`.
+Arquivos: `src/features/admin/events/components/painel/abaPedidos.tsx`, `reguaDeGrupos.tsx`, `src/features/admin/events/api/patchProductsDelivery.tsx`.
 
 ## Origem "Retorno do gateway" no histórico
 

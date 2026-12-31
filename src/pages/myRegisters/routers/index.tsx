@@ -1,6 +1,8 @@
 import { Route } from 'react-router-dom';
-import { MyRegisters } from '..';
 import { TemaDoModulo } from '../../../components/temaDoModulo';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const MyRegisters = sobDemanda(() => import('..'), 'MyRegisters');
 
 function RoutesMyRegisters() {
   return (

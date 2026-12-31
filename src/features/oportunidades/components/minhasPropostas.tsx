@@ -1,87 +1,44 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Alert, Box, Button, Typography, useTheme } from '@mui/material';
 import {
   Add,
   ChevronRight,
   DeleteOutline,
   EditOutlined,
   PeopleOutline,
-  Badge,
 } from '@mui/icons-material';
 import { ConfirmModal } from '../../../components/ConfirmModal';
-import { corDoModulo } from '../../../constants/identidadeDosModulos';
 import { useMinhasPropostas, useRetirarProposta } from '../api';
+import { gradeDeVagasSx } from '../gradeDeVagas';
 import { OportunidadeDaIgreja } from '../types';
-import { CardDaVaga, EtiquetaDaVaga } from './cardDaVaga';
+import { CardDaVaga, ContratoCarregando } from './cardDaVaga';
+import { EtiquetaDaVaga } from './etiquetaDaVaga';
+import { SemVagas } from './semVagas';
 
 /**
- * As vagas que a pessoa propôs à igreja, nos mesmos cards da vitrine (a
- * página da carteira), com o pé trocado pela situação e as opções de cada
- * uma: a pendente ela edita e retira; a aprovada mostra os candidatos (quem
- * propôs os vê, como o admin); a recusada traz o motivo.
+ * As vagas que a pessoa propôs à igreja, nos mesmos contratos da vitrine, com
+ * o pé trocado pela situação e as opções de cada uma: a pendente ela edita e
+ * retira; a aprovada mostra os candidatos (quem propôs os vê, como o admin);
+ * a recusada traz o motivo.
  */
 export function MinhasPropostas() {
-  const theme = useTheme();
+  const { palette } = useTheme();
   const navigate = useNavigate();
-  const { data, isFetching } = useMinhasPropostas(true);
+  const { data, isLoading, isError, refetch } = useMinhasPropostas(true);
   const retirar = useRetirarProposta();
   const [retirando, setRetirando] = useState<OportunidadeDaIgreja | null>(null);
 
-  const cor = corDoModulo(theme, 'oportunidades');
-
-  // o pé do card: a situação da proposta e o que dá para fazer com ela
   const rodape = (o: OportunidadeDaIgreja) => {
-    if (o.status === 'PENDING') {
-      return (
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          flexWrap="wrap"
-          gap={1}
-        >
-          <EtiquetaDaVaga
-            rotulo="Aguardando aprovação"
-            cor={theme.palette.warning.main}
-          />
-          <Stack direction="row" gap={0.5}>
-            <Button
-              size="small"
-              startIcon={<EditOutlined />}
-              onClick={() => navigate(`/oportunidades/propostas/${o.id}`)}
-              sx={{ textTransform: 'none' }}
-            >
-              Editar
-            </Button>
-            <Button
-              size="small"
-              color="error"
-              startIcon={<DeleteOutline />}
-              onClick={() => setRetirando(o)}
-              sx={{ textTransform: 'none' }}
-            >
-              Retirar
-            </Button>
-          </Stack>
-        </Stack>
-      );
-    }
     if (o.status === 'REJECTED') {
       return (
-        <Stack gap={0.75}>
-          <EtiquetaDaVaga rotulo="Recusada" cor={theme.palette.error.main} />
+        <>
+          <EtiquetaDaVaga rotulo="Recusada" cor={palette.error.main} />
           <Typography
             sx={{
-              fontSize: 12.5,
+              mt: 0.5,
+              fontSize: 13,
+              lineHeight: 1.4,
               color: 'error.main',
               overflowWrap: 'anywhere',
             }}
@@ -90,58 +47,103 @@ export function MinhasPropostas() {
               ? `Motivo: ${o.rejectionReason}`
               : 'Recusada sem motivo informado'}
           </Typography>
-        </Stack>
+        </>
       );
     }
     const quantas = o.interests.length;
     return (
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        flexWrap="wrap"
-        gap={1}
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+        }}
       >
-        <EtiquetaDaVaga
-          {...(o.encerrada
-            ? { rotulo: 'Encerrada', cor: theme.palette.text.secondary }
-            : {
-                rotulo: 'Aprovada',
-                cor: theme.palette.success.main,
-                check: true,
-              })}
-        />
-        <Button
-          size="small"
-          startIcon={<PeopleOutline />}
-          endIcon={<ChevronRight />}
-          onClick={() =>
-            navigate(`/oportunidades/propostas/${o.id}/candidaturas`)
-          }
-          sx={{ textTransform: 'none', fontWeight: 700, color: cor }}
+        {o.status === 'PENDING' ? (
+          <EtiquetaDaVaga
+            rotulo="Aguardando aprovação"
+            cor={palette.warning.main}
+          />
+        ) : o.encerrada ? (
+          <EtiquetaDaVaga rotulo="Encerrada" cor={palette.text.secondary} />
+        ) : (
+          <EtiquetaDaVaga rotulo="Aprovada" cor={palette.success.main} check />
+        )}
+        <Box
+          sx={{
+            display: 'flex',
+            gap: 0.5,
+            my: -0.5,
+            mr: -1,
+            ml: 'auto',
+            '& .MuiButton-root': { px: 1, fontSize: 13 },
+          }}
         >
-          {quantas === 1 ? '1 candidatura' : `${quantas} candidaturas`}
-        </Button>
-      </Stack>
+          {o.status === 'PENDING' ? (
+            <>
+              <Button
+                size="small"
+                startIcon={<EditOutlined />}
+                aria-label={`Editar a proposta ${o.title}`}
+                onClick={() => navigate(`/oportunidades/propostas/${o.id}`)}
+              >
+                Editar
+              </Button>
+              <Button
+                size="small"
+                color="error"
+                startIcon={<DeleteOutline />}
+                aria-label={`Retirar a proposta ${o.title}`}
+                onClick={() => setRetirando(o)}
+              >
+                Retirar
+              </Button>
+            </>
+          ) : (
+            <Button
+              size="small"
+              startIcon={<PeopleOutline />}
+              endIcon={<ChevronRight />}
+              onClick={() =>
+                navigate(`/oportunidades/propostas/${o.id}/candidaturas`)
+              }
+            >
+              {quantas === 1 ? '1 candidatura' : `${quantas} candidaturas`}
+            </Button>
+          )}
+        </Box>
+      </Box>
     );
   };
 
+  if (isError && !data) {
+    return (
+      <SemVagas
+        titulo="Não deu para buscar as suas propostas"
+        acao={
+          <Button variant="outlined" onClick={() => refetch()}>
+            Tentar de novo
+          </Button>
+        }
+      />
+    );
+  }
   if (data && !data.length) {
     return (
-      <Stack alignItems="center" spacing={1.5} sx={{ py: 6 }}>
-        <Badge sx={{ fontSize: 40, color: 'text.disabled' }} />
-        <Typography color="text.secondary" textAlign="center">
-          Você ainda não propôs nenhuma vaga.
-        </Typography>
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          onClick={() => navigate('/oportunidades/propor')}
-          sx={{ textTransform: 'none' }}
-        >
-          Propor uma vaga
-        </Button>
-      </Stack>
+      <SemVagas
+        titulo="Você ainda não propôs nenhuma vaga"
+        acao={
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => navigate('/oportunidades/propor')}
+          >
+            Propor uma vaga
+          </Button>
+        }
+      />
     );
   }
 
@@ -152,39 +154,24 @@ export function MinhasPropostas() {
         estiver pendente, você pode editar ou retirar. Aprovada, você passa a
         ver os candidatos dela.
       </Alert>
-      {isFetching && !data ? (
-        <Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        // a mesma grade da vitrine
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: '1fr',
-              sm: 'repeat(2, minmax(0, 1fr))',
-              md: 'repeat(3, minmax(0, 1fr))',
-            },
-            gap: 2,
-          }}
-        >
-          {(data ?? []).map((o) => (
-            <CardDaVaga key={o.id} vaga={o} rodape={rodape(o)} />
-          ))}
-        </Box>
-      )}
+      <Box sx={gradeDeVagasSx} aria-busy={isLoading}>
+        {isLoading
+          ? [0, 1, 2].map((i) => <ContratoCarregando key={i} />)
+          : data?.map((o, i) => (
+              <CardDaVaga key={o.id} vaga={o} ordem={i} rodape={rodape(o)} />
+            ))}
+      </Box>
       <ConfirmModal
         open={!!retirando}
         onClose={() => setRetirando(null)}
+        perigo
         title="Retirar a proposta?"
         message={`“${retirando?.title ?? ''}” sai da fila do admin e não vai ao ar.`}
         confirmLabel="Retirar"
         onConfirm={() =>
           retirando &&
           retirar.mutate(retirando.id, {
-            onSuccess: () => setRetirando(null),
-            onError: () => setRetirando(null),
+            onSettled: () => setRetirando(null),
           })
         }
       />

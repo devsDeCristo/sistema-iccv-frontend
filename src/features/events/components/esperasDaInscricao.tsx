@@ -52,7 +52,7 @@ function AbrindoAInscricao() {
 /** Por cima de tudo, enquanto o checkout não responde */
 function AbrindoOPagamento({ open }: { open: boolean }) {
   return (
-    <Backdrop open={open} sx={{ zIndex: 'modal' }}>
+    <Backdrop open={open} unmountOnExit sx={{ zIndex: 'modal' }}>
       <Box
         role="status"
         sx={{

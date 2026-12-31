@@ -4,7 +4,6 @@ import {
   Badge,
   Box,
   Button,
-  CircularProgress,
   Divider,
   IconButton,
   Menu,
@@ -14,8 +13,9 @@ import {
 } from '@mui/material';
 import { NotificationsNone } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import {
   Notificacao,
   TipoDeNotificacao,
@@ -23,6 +23,7 @@ import {
   useNaoLidas,
   useNotificacoes,
 } from '../../features/notificacoes/api';
+import { SimboloCarregando } from '../loading';
 import { ACAO } from '../../themes/cores';
 import { useIgrejaEscolhida } from '../../hooks/useIgrejaEscolhida';
 import {
@@ -30,6 +31,8 @@ import {
   CORES_DO_MODULO,
   ICONE_DO_MODULO,
 } from '../../constants/identidadeDosModulos';
+
+dayjs.extend(relativeTime);
 
 /**
  * De qual módulo é cada aviso (o ícone e a cor vêm dele), para onde leva, e
@@ -213,7 +216,7 @@ export function Sininho() {
         <Divider />
         {isLoading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-            <CircularProgress size={24} />
+            <SimboloCarregando />
           </Box>
         )}
         {!isLoading && !itens?.length && (
@@ -264,10 +267,7 @@ export function Sininho() {
                   title={new Date(n.data).toLocaleString('pt-BR')}
                   sx={{ fontSize: 12, color: 'text.secondary' }}
                 >
-                  {formatDistanceToNow(new Date(n.data), {
-                    addSuffix: true,
-                    locale: ptBR,
-                  })}
+                  {dayjs(n.data).locale('pt-br').fromNow()}
                 </Typography>
               </Box>
               {!n.lida && (

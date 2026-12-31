@@ -27,7 +27,10 @@ import { Link } from 'react-router-dom';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
 import { EstadoVazio } from '../../../../components/estadoVazio';
-import { dataGridSx } from '../../../../components/listPageStyles';
+import {
+  alturaAutomatica,
+  dataGridSx,
+} from '../../../../components/listPageStyles';
 import { Buscando } from '../../../../components/loading';
 import { useFiltroSalvo } from '../../../../hooks/useFiltroSalvo';
 import { useRole } from '../../../../hooks/useRole';
@@ -479,12 +482,13 @@ export function List({ churchId }: { churchId: string }) {
         onVisao={setVisao}
       />
       <DataGrid
+        ignoreDiacritics
         apiRef={apiRef}
         rows={visiveis}
         columns={columns}
         loading={isLoading}
         autoHeight
-        getRowHeight={() => 'auto'}
+        getRowHeight={alturaAutomatica}
         columnHeaderHeight={48}
         disableVirtualization={emCards}
         // marcar é pela caixa: o clique na linha não marca ninguém

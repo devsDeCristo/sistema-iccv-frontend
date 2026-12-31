@@ -9,7 +9,7 @@ import {
   comARolagem,
   LETRA_DE_CARTAZ,
   naRegua,
-  rasgado,
+  rasgoQueCorre,
 } from './estilos';
 
 /** O carvão da capa com a transparência pedida (0 a 100) */
@@ -132,10 +132,7 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
       left: 0,
       right: 0,
       height: 16,
-      backgroundColor: 'var(--primaria)',
-      ...rasgado(600, 20, -2),
-      '@keyframes correrORasgo': { to: { maskPosition: '600px -2px' } },
-      ...anima('correrORasgo 30s linear infinite'),
+      ...rasgoQueCorre(20, -2),
     },
     acoes: {
       position: 'absolute',

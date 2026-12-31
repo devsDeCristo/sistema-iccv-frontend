@@ -3,10 +3,8 @@ import {
   Autocomplete,
   Box,
   Button,
-  CircularProgress,
   Divider,
   IconButton,
-  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -14,6 +12,8 @@ import {
 } from '@mui/material';
 import { DeleteOutline } from '@mui/icons-material';
 
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
+import { SimboloCarregando } from '../../../../components/loading/simbolo';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { buscaValida, useBuscarPessoas } from '../../membros/api';
@@ -24,6 +24,7 @@ import {
   useRemoverTesoureiro,
   useSalvarTesoureiro,
 } from '../api/tesoureiros';
+import { Pessoa } from './painel/pecasDoPainel';
 
 const TIPOS: { valor: TipoDeTesoureiro; rotulo: string; ajuda: string }[] = [
   {
@@ -41,23 +42,19 @@ const TIPOS: { valor: TipoDeTesoureiro; rotulo: string; ajuda: string }[] = [
 const seletorDoTipo = (
   valor: TipoDeTesoureiro,
   aoMudar: (tipo: TipoDeTesoureiro) => void,
-  desligado = false
+  desabilitada = false
 ) => (
-  <TextField
-    select
-    size="small"
-    label="Tipo"
-    value={valor}
-    disabled={desligado}
-    onChange={(e) => aoMudar(e.target.value as TipoDeTesoureiro)}
-    sx={{ width: 140, flexShrink: 0 }}
-  >
-    {TIPOS.map((t) => (
-      <MenuItem key={t.valor} value={t.valor}>
-        {t.rotulo}
-      </MenuItem>
-    ))}
-  </TextField>
+  <FiltroEmBotoes
+    rotulo="Tipo de acesso"
+    valor={valor}
+    onChange={aoMudar}
+    opcoes={TIPOS.map((tipo) => ({ ...tipo, desabilitada }))}
+    sx={{
+      flex: { xs: 'none' },
+      width: { xs: 'auto' },
+      '& > button': { flex: { xs: 'none' } },
+    }}
+  />
 );
 
 interface Props {
@@ -141,7 +138,7 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
 
         {isLoading ? (
           <Box sx={{ display: 'grid', placeItems: 'center', py: 2 }}>
-            <CircularProgress size={24} />
+            <SimboloCarregando tamanho={24} />
           </Box>
         ) : !tesoureiros.length ? (
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
@@ -153,26 +150,16 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
               <Stack
                 key={t.id}
                 direction="row"
-                spacing={1.25}
+                flexWrap="wrap"
                 alignItems="center"
+                gap={1}
               >
-                <UserAvatar
-                  name={t.fullName}
-                  photoUrl={t.profilePhotoUrl}
-                  disablePreview
-                  sx={{ width: 32, height: 32, fontSize: 13 }}
-                />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography fontSize={14} fontWeight={600} noWrap>
-                    {t.fullName}
-                  </Typography>
-                  <Typography
-                    sx={{ fontSize: 13, color: 'text.secondary' }}
-                    noWrap
-                    component="div"
-                  >
-                    {t.email}
-                  </Typography>
+                <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
+                  <Pessoa
+                    nome={t.fullName}
+                    foto={t.profilePhotoUrl}
+                    apoio={t.email}
+                  />
                 </Box>
                 {seletorDoTipo(
                   t.kind,
@@ -182,13 +169,12 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
                 <Tooltip title="Tirar de tesoureiro(a)">
                   <span>
                     <IconButton
-                      size="small"
                       color="error"
                       aria-label={`Tirar ${t.fullName} de tesoureiro(a)`}
                       disabled={ocupado}
                       onClick={() => remover.mutate(t.id)}
                     >
-                      <DeleteOutline fontSize="small" />
+                      <DeleteOutline sx={{ fontSize: 20 }} />
                     </IconButton>
                   </span>
                 </Tooltip>
@@ -202,14 +188,9 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
         <Typography fontWeight={600} fontSize={14}>
           Adicionar
         </Typography>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1}
-          alignItems={{ sm: 'flex-start' }}
-        >
+        <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
           <Autocomplete
-            size="small"
-            sx={{ flex: 1 }}
+            sx={{ flex: '1 1 220px' }}
             options={encontradas}
             value={pessoa}
             onChange={(_, valor) => setPessoa(valor)}
@@ -258,10 +239,11 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
           />
           {seletorDoTipo(tipo, setTipo, ocupado)}
           <Button
+            size="large"
             variant="contained"
             onClick={adicionar}
             disabled={!pessoa || ocupado}
-            sx={{ flexShrink: 0, height: 40 }}
+            sx={{ flexShrink: 0 }}
           >
             Adicionar
           </Button>

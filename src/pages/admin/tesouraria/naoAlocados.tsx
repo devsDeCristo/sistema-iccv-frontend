@@ -1,10 +1,8 @@
-import { Alert, Button } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
-import { Link } from 'react-router-dom';
+import { Alert } from '@mui/material';
 
 import { PageStyle } from '../../../components/pageStyle';
-import { Header } from '../../../components/header';
-import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
+import { ErroAoBuscar } from '../../../features/admin/tesouraria/components/erroAoBuscar';
+import { FaixaDaTesouraria } from '../../../features/admin/tesouraria/components/faixaDaTesouraria';
 import { formatCurrency } from '../../../utils';
 import {
   nomeDosBancos,
@@ -41,57 +39,63 @@ const DA_CONTA: Record<
 function NaoAlocados({ tipo }: { tipo: TipoDaTesouraria }) {
   const { escopo, churchId } = useIgrejaDaTesouraria();
   const d = DA_CONTA[tipo];
-  const { data, isLoading } = useNaoAlocados(churchId, tipo);
+  const { data, isLoading, isError, refetch } = useNaoAlocados(churchId, tipo);
   const livres = data?.movimentos ?? [];
 
   return (
     <PageStyle>
-      <Button
-        component={Link}
-        to={d.voltar}
-        size="small"
-        startIcon={<ArrowBack />}
-        sx={{ textTransform: 'none', mb: 1, alignSelf: 'flex-start' }}
-      >
-        {d.rotulo}
-      </Button>
-      <Header
-        title="Lançamentos não alocados"
-        description={`Em ${nomeDosBancos(data?.bancos ?? [])}, ainda em ${d.nenhuma}`}
-        acaoAoLado
-      >
-        <ChurchScopeBar escopo={escopo} oQueMuda="a tesouraria" />
-      </Header>
-
-      <Alert severity="info" sx={{ mb: 2 }}>
-        {isLoading
-          ? 'Carregando…'
-          : livres.length
-            ? `${livres.length} na conta, ${formatCurrency(
-                saldoDe(
-                  livres.map(({ movimento, restante }) => ({
-                    tipo: movimento.tipo,
-                    valor: restante,
-                  }))
-                )
-              )} (entradas menos saídas). Para alocar, abra a Conciliação da tesouraria a que cada um pertence.`
-            : 'Tudo o que está na conta já foi alocado.'}
-      </Alert>
-
-      <TabelaDaTesouraria
-        lancamentos={livres.map(({ movimento: m, restante }) => ({
-          id: m.id,
-          tesourariaId: '',
-          tipo: m.tipo,
-          categoria: 'Não alocado',
-          descricao: m.pagador ? `${m.descricao} — ${m.pagador}` : m.descricao,
-          valor: restante,
-          data: m.data,
-          origem: 'BANCO',
-          banco: m.banco,
-          situacao: null,
-        }))}
+      <FaixaDaTesouraria
+        titulo="Lançamentos não alocados"
+        descricao={`Em ${nomeDosBancos(data?.bancos ?? [])}, ainda em ${d.nenhuma}`}
+        buscando={isLoading}
+        voltar={{ link: d.voltar, children: d.rotulo }}
+        escopo={escopo}
       />
+
+      {!churchId && !escopo.carregando ? (
+        <Alert severity="info">
+          {escopo.semIgreja
+            ? 'Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por igreja.'
+            : 'Escolha no topo da página de qual igreja é a tesouraria: cada igreja tem a sua.'}
+        </Alert>
+      ) : isError && !data ? (
+        <ErroAoBuscar oQue="os lançamentos" onTentar={() => refetch()} />
+      ) : (
+        <>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {isLoading
+              ? 'Carregando…'
+              : livres.length
+                ? `${livres.length} na conta, ${formatCurrency(
+                    saldoDe(
+                      livres.map(({ movimento, restante }) => ({
+                        tipo: movimento.tipo,
+                        valor: restante,
+                      }))
+                    )
+                  )} (entradas menos saídas). Para alocar, abra a Conciliação da tesouraria a que cada um pertence.`
+                : 'Tudo o que está na conta já foi alocado.'}
+          </Alert>
+
+          <TabelaDaTesouraria
+            carregando={isLoading}
+            lancamentos={livres.map(({ movimento: m, restante }) => ({
+              id: m.id,
+              tesourariaId: '',
+              tipo: m.tipo,
+              categoria: 'Não alocado',
+              descricao: m.pagador
+                ? `${m.descricao} — ${m.pagador}`
+                : m.descricao,
+              valor: restante,
+              data: m.data,
+              origem: 'BANCO',
+              banco: m.banco,
+              situacao: null,
+            }))}
+          />
+        </>
+      )}
     </PageStyle>
   );
 }

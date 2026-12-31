@@ -6,14 +6,12 @@ import {
   MenuItem,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  useTheme,
 } from '@mui/material';
 import { format } from 'date-fns';
 
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { InputDatePicker } from '../../../../components/inputDatePicker';
+import { EntradaOuSaida } from './entradaOuSaida';
 import { formatCurrency } from '../../../../utils';
 import { useSalvarLancamento } from '../api';
 import {
@@ -57,7 +55,6 @@ function ModalLancamento({
   dizimistas,
   onClose,
 }: Props) {
-  const theme = useTheme();
   const salvar = useSalvarLancamento();
 
   const [tipo, setTipo] = useState<TipoDeLancamento>('INCOME');
@@ -134,11 +131,17 @@ function ModalLancamento({
       title={lancamento ? 'Editar lançamento' : 'Novo lançamento'}
       actions={
         <>
-          <Button onClick={onClose} disabled={salvar.isLoading} color="inherit">
+          <Button
+            size="large"
+            onClick={onClose}
+            disabled={salvar.isLoading}
+            color="inherit"
+          >
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={enviar}
             disabled={salvar.isLoading || !pronto}
           >
@@ -157,33 +160,11 @@ function ModalLancamento({
           </Alert>
         )}
 
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          size="small"
-          value={tipo}
-          disabled={importado}
-          onChange={(_, novo) => novo && trocarTipo(novo)}
-        >
-          <ToggleButton
-            value="INCOME"
-            sx={{
-              textTransform: 'none',
-              '&.Mui-selected': { color: theme.palette.chips.success },
-            }}
-          >
-            Entrada
-          </ToggleButton>
-          <ToggleButton
-            value="EXPENSE"
-            sx={{
-              textTransform: 'none',
-              '&.Mui-selected': { color: theme.palette.chips.canceled },
-            }}
-          >
-            Saída
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <EntradaOuSaida
+          valor={tipo}
+          onChange={trocarTipo}
+          travado={importado}
+        />
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField
@@ -233,6 +214,7 @@ function ModalLancamento({
             fullWidth
             disabled={importado}
             value={forma}
+            SelectProps={{ displayEmpty: true }}
             onChange={(evento) =>
               setForma(evento.target.value as FormaDePagamento | '')
             }

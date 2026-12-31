@@ -1,237 +1,223 @@
+import { memo, useState } from 'react';
 import {
+  alpha,
   Box,
+  Button,
   Card,
   IconButton,
   Stack,
   Tooltip,
   Typography,
+  useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { DataGrid, GridColDef, GridToolbar, ptBR } from '@mui/x-data-grid';
+import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
 import {
-  Delete,
+  Add,
+  ArticleOutlined,
+  DeleteOutline,
   EditOutlined,
-  WhatsApp,
   ImageNotSupportedOutlined,
+  Refresh,
+  WhatsApp,
 } from '@mui/icons-material';
-import Swal from 'sweetalert2';
+import dayjs from 'dayjs';
+import { toast } from 'react-toastify';
+import { BarraDaTabela } from '../../../components/barraDaTabela';
+import { ConfirmModal } from '../../../components/ConfirmModal';
 import CustomChip from '../../../components/customChip';
-import { cardTabelaSx, dataGridSx } from '../../../components/listPageStyles';
-import { useGetNewsAdmin } from '../api/getNewsAdmin';
+import { EsqueletoDaTabela } from '../../../components/esqueletoDaTabela';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import {
+  cardTabelaSx,
+  dataGridSx,
+  linhasEmCartaoNoCelularSx,
+  semCabecalhoNoCelularSx,
+} from '../../../components/listPageStyles';
+import { semAcento } from '../../../utils';
+import { useWhatsappConectado } from '../../settings/whatsapp/useWhatsappConectado';
 import { useDeleteNews } from '../api/deleteNews';
 import { useResendNews } from '../api/resendNews';
-import { useWhatsappConectado } from '../../settings/whatsapp/useWhatsappConectado';
 import { News } from '../types';
-import { dataDaNoticia, destinosDaNoticia } from '../utils';
-import { semAcento } from '../../../utils';
+import {
+  dataDaNoticia,
+  destinosDaNoticia,
+  proximoDisparo,
+  quantos,
+  situacaoDaNoticia,
+} from '../utils';
 
-function NewsAdminList({
-  search,
-  onEdit,
-  churchId,
-}: {
-  search: string;
+const Esqueleto = () => (
+  <EsqueletoDaTabela
+    colunas={[
+      { figura: [52, 34], texto: 2 },
+      { largura: 132, selos: 1 },
+      { largura: 232, selos: 2 },
+      { largura: 120, botoes: 3 },
+    ]}
+  />
+);
+
+interface NewsAdminListProps {
+  noticias?: News[];
+  carregando: boolean;
+  erro: boolean;
+  onTentar: () => void;
   onEdit: (news: News) => void;
-  /** a igreja do seletor da tela: a lista é dela */
-  churchId: string;
-}) {
+  onNova: () => void;
+  /** As que têm disparo no dia escolhido do calendário: ficam acesas */
+  acesas: Set<string>;
+  /** A que está embaixo do mouse, para o calendário acender os dias dela */
+  onFoco: (id: string | null) => void;
+}
+
+/** `memo`: passar o mouse nas linhas redesenha o calendário, e não a tabela */
+const NewsAdminList = memo(function NewsAdminList({
+  noticias,
+  carregando,
+  erro,
+  onTentar,
+  onEdit,
+  onNova,
+  acesas,
+  onFoco,
+}: NewsAdminListProps) {
   const theme = useTheme();
-  const { data, isLoading } = useGetNewsAdmin(churchId);
+  const { chips } = theme.palette;
+  // o dedo pede botões maiores, e a coluna deles cresce junto
+  const grande = useMediaQuery(theme.breakpoints.up('lg'));
+  const [search, setSearch] = useState('');
+  const [confirmando, setConfirmando] = useState<{
+    acao: 'reenviar' | 'excluir';
+    news: News;
+  } | null>(null);
   const { semNumero } = useWhatsappConectado();
   const { mutate: reenviar, isLoading: reenviando } = useResendNews();
-
   const { mutate: excluir } = useDeleteNews({
-    onSuccess: () =>
-      Swal.fire({
-        title: 'Excluída!',
-        text: 'A notícia foi removida.',
-        icon: 'success',
-      }),
+    onSuccess: () => {
+      toast.success('Excluída! A notícia foi removida.');
+    },
   });
 
   // sem número conectado o disparo só gravaria falha em cada destino; o botão
   // fica de fora, e o porquê vai no tooltip para não virar botão morto
   const motivoDoReenvio = (news: News) => {
     if (!destinosDaNoticia(news).length) return 'Sem grupo marcado para envio';
-
     if (semNumero) {
-      return 'WhatsApp desconectado — conecte um número em Configurações → Disparadores';
+      return 'WhatsApp desconectado. Conecte um número em Configurações, Disparadores';
     }
-
     return 'Reenviar no WhatsApp';
   };
 
-  // o reenvio vai para todos os grupos marcados, inclusive os que já
-  // receberam: quem já viu a notícia vai vê-la de novo, e mensagem em grupo não
-  // se desfaz — por isso a confirmação
-  const confirmarReenvio = (news: News) => {
-    const total = destinosDaNoticia(news).length;
-
-    Swal.fire({
-      title: 'Reenviar no WhatsApp?',
-      text:
-        `"${news.title}" será enviada de novo para ${total} grupo(s), ` +
-        'com o texto e a imagem atuais. Quem já recebeu vai receber outra vez.',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sim, reenviar',
-      cancelButtonText: 'Cancelar',
-      didOpen: () => {
-        const container = Swal.getContainer();
-        if (container) container.style.zIndex = '2000';
-      },
-    }).then((resultado) => {
-      if (resultado.isConfirmed) reenviar(news.id);
-    });
-  };
-
-  const confirmarExclusao = (news: News) => {
-    Swal.fire({
-      title: 'Excluir notícia?',
-      text: `"${news.title}" sai do feed e não pode ser recuperada.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sim, excluir',
-      cancelButtonText: 'Cancelar',
-      didOpen: () => {
-        const container = Swal.getContainer();
-        if (container) container.style.zIndex = '2000';
-      },
-    }).then((resultado) => {
-      if (resultado.isConfirmed) excluir(news.id);
-    });
-  };
-
-  const columns: GridColDef[] = [
+  const columns: GridColDef<News>[] = [
     {
       field: 'title',
       headerName: 'Notícia',
-      flex: 2,
-      minWidth: 220,
-      cellClassName: 'celula-destaque',
-      // a capa e o público entram aqui, e não em colunas próprias: a tabela
-      // fica só com o que se olha para decidir — situação, data e WhatsApp
-      renderCell: (params) => {
-        const news = params.row as News;
-
-        return (
-          <Stack
-            direction="row"
-            alignItems="center"
-            gap={1.5}
-            sx={{ minWidth: 0 }}
+      flex: 1,
+      minWidth: grande ? 220 : 180,
+      hideable: false,
+      renderCell: ({ row }) => (
+        <Stack direction="row" alignItems="center" gap={1.5} minWidth={0}>
+          <Box
+            className="capa"
+            sx={{
+              flexShrink: 0,
+              display: 'grid',
+              placeItems: 'center',
+              width: 52,
+              height: 34,
+              overflow: 'hidden',
+              borderRadius: 2,
+              color: 'text.secondary',
+              backgroundColor: alpha(theme.palette.text.secondary, 0.11),
+              '& img': { width: '100%', height: '100%', objectFit: 'cover' },
+            }}
           >
-            {news.imageUrl ? (
-              <Box
-                component="img"
-                src={news.imageUrl}
-                alt=""
-                sx={{
-                  flexShrink: 0,
-                  width: 52,
-                  height: 34,
-                  objectFit: 'cover',
-                  borderRadius: 1,
-                }}
-              />
+            {row.imageUrl ? (
+              <img src={row.imageUrl} alt="" loading="lazy" />
             ) : (
-              <Box
-                sx={{
-                  flexShrink: 0,
-                  width: 52,
-                  height: 34,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <ImageNotSupportedOutlined
-                  sx={{ fontSize: 20, color: 'text.disabled' }}
-                />
-              </Box>
+              <ImageNotSupportedOutlined sx={{ fontSize: 20 }} />
             )}
-            <Stack sx={{ py: 0.5, minWidth: 0 }}>
-              <Typography
-                sx={{ fontSize: '0.9375rem', fontWeight: 500 }}
-                noWrap
-              >
-                {params.value}
-              </Typography>
-              <Typography
-                noWrap
-                sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
-              >
-                {/* sem a igreja: a lista é sempre de uma, a do seletor */}
-                {news.event ? `Só: ${news.event.name}` : 'Todos os usuários'}
-              </Typography>
-            </Stack>
-          </Stack>
-        );
-      },
+          </Box>
+          <Box className="textos" sx={{ minWidth: 0 }}>
+            <Typography
+              title={row.title}
+              sx={{
+                display: '-webkit-box',
+                overflow: 'hidden',
+                WebkitBoxOrient: 'vertical',
+                WebkitLineClamp: { xs: '1', sm: '2', lg: '1' },
+                fontSize: 14,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                whiteSpace: 'normal',
+              }}
+            >
+              {row.title}
+            </Typography>
+            <Typography
+              noWrap
+              sx={{ fontSize: 13, lineHeight: 1.35, color: 'text.secondary' }}
+            >
+              {row.event ? `Só: ${row.event.name}` : 'Todos os usuários'}
+            </Typography>
+          </Box>
+        </Stack>
+      ),
     },
     {
       field: 'isPublished',
       headerName: 'Situação',
-      width: 120,
-      // a palavra do chip: com o booleano no valor, o filtro não tinha o que
-      // comparar com "Rascunho"
-      valueGetter: (params) =>
-        params.row.isPublished
-          ? (params.row as News).publishedAt
-            ? 'Publicada'
-            : 'Agendada'
-          : 'Rascunho',
-      renderCell: (params) => {
-        // publicada sem data = agendada: entra no mural no primeiro horário
-        const agendada = params.value === 'Agendada';
-
+      width: grande ? 132 : 120,
+      // a palavra do selo, e não o booleano: é com ela que o filtro compara
+      valueGetter: ({ row }) => situacaoDaNoticia(row),
+      renderCell: ({ row, value }) => {
+        const proximo = proximoDisparo(row);
         return (
-          <Stack alignItems="flex-start" gap={0.25}>
+          <Box className="situacao">
             <CustomChip
               size="small"
-              label={params.value}
+              label={value}
               customColor={
-                agendada
-                  ? theme.palette.chips.info
-                  : params.row.isPublished
-                    ? theme.palette.chips.success
-                    : theme.palette.chips.pending
+                {
+                  Publicada: chips.success,
+                  Agendada: chips.info,
+                  Rascunho: theme.palette.text.secondary,
+                }[value as ReturnType<typeof situacaoDaNoticia>]
               }
             />
-            {/* a data de publicação vem junto da situação, e não numa coluna
-                própria: as duas respondem "está no ar desde quando?" */}
-            {(params.row as News).publishedAt && (
-              <Typography
-                sx={{
-                  fontSize: '0.75rem',
-                  color: 'text.secondary',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {dataDaNoticia(params.row as News)}
-              </Typography>
-            )}
-          </Stack>
+            <Typography
+              noWrap
+              sx={{
+                mt: 0.25,
+                fontSize: 12,
+                color: 'text.secondary',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {value === 'Rascunho'
+                ? 'Só o admin vê'
+                : value === 'Publicada'
+                  ? dataDaNoticia(row)
+                  : proximo && dayjs(proximo).format('DD/MM [às] HH:mm')}
+            </Typography>
+          </Box>
         );
       },
     },
     {
-      // um chip por disparador — por onde a notícia sai —, cada um com a
-      // própria situação: o mural (sistema) e o WhatsApp
+      // um selo por disparador, por onde a notícia sai: o mural e o WhatsApp
       field: 'disparadores',
       headerName: 'Disparadores',
       sortable: false,
-      width: 200,
-      renderCell: (params) => {
-        const news = params.row as News;
-        const noAr = !!news.isPublished && !!news.publishedAt;
-        const destinos = destinosDaNoticia(news);
-
-        const enviados = destinos.filter((destino) => destino.sentAt).length;
+      width: 232,
+      renderCell: ({ row }) => {
+        const destinos = destinosDaNoticia(row);
+        const enviados = destinos.filter(({ sentAt }) => sentAt).length;
         const comErro = destinos.filter(
-          (destino) => !destino.sentAt && destino.error
+          ({ sentAt, error }) => !sentAt && error
         );
-        const tudoEnviado = enviados === destinos.length;
+        const noAr = situacaoDaNoticia(row) === 'Publicada';
 
         return (
           <Stack direction="row" gap={0.75}>
@@ -239,49 +225,42 @@ function NewsAdminList({
               title={
                 noAr
                   ? `No mural: ${
-                      news.event
-                        ? `só quem está em ${news.event.name}`
+                      row.event
+                        ? `só quem está em ${row.event.name}`
                         : 'todos os usuários'
                     }`
                   : 'Ainda não está no mural'
               }
             >
-              <span>
-                <CustomChip
-                  size="small"
-                  label="Mural"
-                  customColor={
-                    noAr
-                      ? theme.palette.chips.success
-                      : theme.palette.text.disabled
-                  }
-                />
-              </span>
+              <CustomChip
+                size="small"
+                icon={<ArticleOutlined />}
+                label="Mural"
+                customColor={
+                  noAr ? chips.success : theme.palette.text.secondary
+                }
+              />
             </Tooltip>
-
             {destinos.length > 0 && (
               <Tooltip
                 title={
                   comErro.length
-                    ? comErro
-                        .map((destino) => `${destino.nome}: ${destino.error}`)
-                        .join(' | ')
-                    : destinos.map((destino) => destino.nome).join(', ')
+                    ? comErro.map((d) => `${d.nome}: ${d.error}`).join(' | ')
+                    : destinos.map((d) => d.nome).join(', ')
                 }
               >
-                <span>
-                  <CustomChip
-                    size="small"
-                    label={`WhatsApp ${enviados}/${destinos.length}`}
-                    customColor={
-                      tudoEnviado
-                        ? theme.palette.chips.success
-                        : comErro.length
-                          ? theme.palette.chips.canceled
-                          : theme.palette.chips.pending
-                    }
-                  />
-                </span>
+                <CustomChip
+                  size="small"
+                  icon={<WhatsApp />}
+                  label={`WhatsApp ${enviados}/${destinos.length}`}
+                  customColor={
+                    enviados === destinos.length
+                      ? chips.success
+                      : comErro.length
+                        ? chips.canceled
+                        : chips.alert
+                  }
+                />
               </Tooltip>
             )}
           </Stack>
@@ -290,42 +269,58 @@ function NewsAdminList({
     },
     {
       field: 'acoes',
-      headerName: '',
+      headerName: 'Ações',
+      headerAlign: 'right',
+      align: 'right',
       sortable: false,
-      width: 124,
-      renderCell: (params) => (
-        <Stack direction="row" gap={0.5}>
+      filterable: false,
+      disableExport: true,
+      disableColumnMenu: true,
+      width: grande ? 124 : 156,
+      renderCell: ({ row }) => (
+        <Stack
+          direction="row"
+          gap="2px"
+          sx={{
+            '& .MuiIconButton-root': {
+              width: { xs: 44, lg: 32 },
+              height: { xs: 44, lg: 32 },
+              color: 'text.secondary',
+              '&:hover, &:focus-visible': { color: 'var(--cor)' },
+            },
+            '& .MuiSvgIcon-root': { fontSize: 20 },
+          }}
+        >
           <Tooltip title="Editar">
             <IconButton
-              size="small"
-              color="primary"
-              onClick={() => onEdit(params.row as News)}
+              aria-label={`Editar ${row.title}`}
+              onClick={() => onEdit(row)}
+              style={{ '--cor': chips.info } as React.CSSProperties}
             >
-              <EditOutlined fontSize="small" />
+              <EditOutlined />
             </IconButton>
           </Tooltip>
-          <Tooltip title={motivoDoReenvio(params.row as News)}>
+          <Tooltip title={motivoDoReenvio(row)}>
             <span>
               <IconButton
-                size="small"
+                aria-label={`Reenviar ${row.title} no WhatsApp`}
                 disabled={
-                  reenviando ||
-                  semNumero ||
-                  !destinosDaNoticia(params.row as News).length
+                  reenviando || semNumero || !destinosDaNoticia(row).length
                 }
-                onClick={() => confirmarReenvio(params.row as News)}
+                onClick={() => setConfirmando({ acao: 'reenviar', news: row })}
+                style={{ '--cor': chips.success } as React.CSSProperties}
               >
-                <WhatsApp fontSize="small" />
+                <Refresh />
               </IconButton>
             </span>
           </Tooltip>
           <Tooltip title="Excluir">
             <IconButton
-              size="small"
-              color="error"
-              onClick={() => confirmarExclusao(params.row as News)}
+              aria-label={`Excluir ${row.title}`}
+              onClick={() => setConfirmando({ acao: 'excluir', news: row })}
+              style={{ '--cor': chips.canceled } as React.CSSProperties}
             >
-              <Delete fontSize="small" />
+              <DeleteOutline />
             </IconButton>
           </Tooltip>
         </Stack>
@@ -334,30 +329,188 @@ function NewsAdminList({
   ];
 
   const busca = semAcento(search.trim());
-  const linhas = (Array.isArray(data) ? data : []).filter(
+  const linhas = (Array.isArray(noticias) ? noticias : []).filter(
     (news) =>
       !busca ||
       semAcento(news.title).includes(busca) ||
       semAcento(news.summary).includes(busca)
   );
 
+  const vazio = () =>
+    erro ? (
+      <EstadoVazio
+        solto
+        modulo="noticias"
+        titulo="Não deu para buscar as notícias"
+        acao={
+          <Button variant="outlined" onClick={onTentar}>
+            Tentar de novo
+          </Button>
+        }
+      >
+        Confira a conexão e tente outra vez.
+      </EstadoVazio>
+    ) : noticias?.length ? (
+      <EstadoVazio
+        solto
+        modulo="noticias"
+        titulo="Nenhuma notícia combina com essa pesquisa."
+      />
+    ) : (
+      <EstadoVazio
+        solto
+        modulo="noticias"
+        titulo="Nenhuma notícia ainda"
+        acao={
+          <Button variant="outlined" startIcon={<Add />} onClick={onNova}>
+            Escrever a primeira
+          </Button>
+        }
+      >
+        O que você publicar aparece no mural dos inscritos.
+      </EstadoVazio>
+    );
+
+  const alvo = confirmando?.news;
+
   return (
-    <Card elevation={0} sx={cardTabelaSx}>
+    <Card sx={cardTabelaSx}>
       <DataGrid
+        ignoreDiacritics
         rows={linhas}
         columns={columns}
-        loading={isLoading}
+        loading={carregando}
         autoHeight
+        // os cartões do celular precisam de todas as colunas montadas
+        disableVirtualization
+        disableRowSelectionOnClick
         rowHeight={56}
-        columnHeaderHeight={44}
-        slots={{ toolbar: GridToolbar }}
+        columnHeaderHeight={40}
+        slots={{
+          toolbar: BarraDaTabela,
+          loadingOverlay: Esqueleto,
+          noRowsOverlay: vazio,
+          noResultsOverlay: vazio,
+        }}
+        slotProps={{
+          toolbar: {
+            busca: search,
+            onBusca: setSearch,
+            exemplo: 'Pesquisar por título ou chamada',
+          },
+          row: {
+            onMouseEnter: ({ currentTarget }: React.MouseEvent<HTMLElement>) =>
+              onFoco(currentTarget.dataset.id ?? null),
+            onMouseLeave: () => onFoco(null),
+          },
+        }}
+        getRowClassName={({ id }) => (acesas.has(String(id)) ? 'acesa' : '')}
         pageSizeOptions={[10, 25, 50]}
         initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-        sx={dataGridSx(theme)}
         localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
+        sx={[
+          dataGridSx(theme),
+          semCabecalhoNoCelularSx,
+          linhas.length > 0 && linhasEmCartaoNoCelularSx,
+          {
+            '--DataGrid-overlayHeight': carregando ? '560px' : '260px',
+            '& .MuiDataGrid-row': {
+              position: 'relative',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                zIndex: 1,
+                left: 0,
+                top: 8,
+                bottom: 8,
+                width: 4,
+                borderRadius: '0 4px 4px 0',
+                backgroundColor: 'secondary.main',
+                transform: 'scaleY(0)',
+                transition: 'transform .25s cubic-bezier(.3, 1.3, .5, 1)',
+                '@media (prefers-reduced-motion: reduce)': {
+                  transition: 'none',
+                },
+              },
+              '&:hover::before, &.acesa::before': { transform: 'none' },
+              '&:hover, &.acesa': {
+                backgroundColor: alpha(theme.palette.secondary.main, 0.08),
+              },
+            },
+            // na linha baixa, o apoio vai para o lado
+            '&.MuiDataGrid-root--densityCompact': {
+              '& .capa': { height: 28 },
+              '& .textos, & .situacao': {
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+              },
+            },
+            '@media (max-width: 599.95px)': {
+              '& .MuiDataGrid-row': {
+                gridTemplateColumns: 'minmax(0, 1fr) auto',
+                gridTemplateAreas:
+                  '"title title" "situacao acoes" "disparadores disparadores"',
+                rowGap: 0.5,
+                py: 1.5,
+                pl: 2,
+                pr: 0.5,
+              },
+              '& [data-field=title]': { gridArea: 'title' },
+              '& .MuiDataGrid-row > [data-field=isPublished]': {
+                gridArea: 'situacao',
+              },
+              '& .MuiDataGrid-row > [data-field=disparadores]': {
+                gridArea: 'disparadores',
+              },
+              '& .MuiDataGrid-row > [data-field=acoes]': { gridArea: 'acoes' },
+              '& .situacao': { display: 'flex', alignItems: 'center', gap: 1 },
+            },
+          },
+        ]}
+      />
+
+      <ConfirmModal
+        open={confirmando?.acao === 'reenviar'}
+        onClose={() => setConfirmando(null)}
+        title="Reenviar no WhatsApp?"
+        message={
+          alvo && (
+            <>
+              <strong>&quot;{alvo.title}&quot;</strong> será enviada de novo
+              para {quantos(destinosDaNoticia(alvo).length, 'grupo', 'grupos')},
+              com o texto e a imagem atuais. Quem já recebeu vai receber outra
+              vez.
+            </>
+          )
+        }
+        confirmLabel="Sim, reenviar"
+        onConfirm={() => {
+          if (alvo) reenviar(alvo.id);
+          setConfirmando(null);
+        }}
+      />
+      <ConfirmModal
+        open={confirmando?.acao === 'excluir'}
+        onClose={() => setConfirmando(null)}
+        perigo
+        title="Excluir notícia?"
+        message={
+          alvo && (
+            <>
+              <strong>&quot;{alvo.title}&quot;</strong> sai do feed e não pode
+              ser recuperada.
+            </>
+          )
+        }
+        confirmLabel="Sim, excluir"
+        onConfirm={() => {
+          if (alvo) excluir(alvo.id);
+          setConfirmando(null);
+        }}
       />
     </Card>
   );
-}
+});
 
 export { NewsAdminList };

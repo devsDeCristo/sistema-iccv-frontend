@@ -33,5 +33,5 @@ Regras de servidor: `docs/membros.md` no `ic-backend`.
 ## Código
 
 - Tela: `src/pages/admin/membros`, rota em `src/pages/admin/membros/routes`.
-- `src/features/admin/membros/familias.ts`: as cores das famílias (`comCores`) e o que a tabela de Dizimistas usa para juntá-las em linhas (`emBlocos`, classe e `sx` do fundo, com `components/faixaDaFamilia.tsx`).
+- `src/features/admin/membros/familias.ts`: as cores das famílias (`comCores`) e o que a tabela de Dizimistas usa para juntá-las em linhas (`emBlocos`).
 - `src/features/admin/membros`: `api.ts` (hooks; mexer em membro recarrega também os dizimistas, e a tesouraria recarrega os membros), `types.ts` e `components/` (`listaDeMembros`, `linhaDoMembro`, `blocoDaFamilia`, `resumoDosMembros`, `esqueletoDosMembros`, `listaDePedidos`, `modalAdicionarMembro`, `modalFamilia`).

@@ -1,5 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Devices, GppMaybe, History, Login } from '@mui/icons-material';
+import {
+  DevicesOutlined,
+  GppMaybeOutlined,
+  History,
+  Login,
+} from '@mui/icons-material';
 import { NavTabs } from '../../../../components/navTabs';
 import { useRole } from '../../../../hooks/useRole';
 
@@ -28,21 +33,21 @@ function AbasDoControle({
       value={aba}
       onChange={(nova) => navigate(`/admin/acesso/${nova}`)}
       options={[
-        { value: 'sessoes', label: 'Sessões', icon: <Devices fontSize="small" /> },
+        { value: 'sessoes', label: 'Sessões', icon: <DevicesOutlined /> },
         {
           value: 'alertas',
           label: 'Alertas',
-          icon: <GppMaybe fontSize="small" />,
+          icon: <GppMaybeOutlined />,
           contagem: alertas,
         },
-        { value: 'logins', label: 'Logins', icon: <Login fontSize="small" /> },
+        { value: 'logins', label: 'Logins', icon: <Login /> },
         {
           value: 'atividades',
           label: 'Atividades',
-          icon: <History fontSize="small" />,
+          icon: <History />,
         },
       ]}
-      sx={{ mb: 2.5 }}
+      sx={{ mb: 2 }}
     />
   );
 }

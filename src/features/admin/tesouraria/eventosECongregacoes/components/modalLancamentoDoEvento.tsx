@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react';
-import {
-  Button,
-  MenuItem,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  useTheme,
-} from '@mui/material';
+import { Button, MenuItem, Stack, TextField } from '@mui/material';
 import { format } from 'date-fns';
 
 import { ResponsiveModal } from '../../../../../components/responsiveModal';
 import { InputDatePicker } from '../../../../../components/inputDatePicker';
 import { formatCurrency } from '../../../../../utils';
+import { EntradaOuSaida } from '../../components/entradaOuSaida';
 import { ROTULO_DA_FORMA } from '../../constants';
 import { CATEGORIAS, TipoDoLancamento } from '../modelo';
 import { useNovoLancamentoDaTesouraria } from '../api';
@@ -39,7 +32,6 @@ function ModalLancamentoDoEvento({
   onClose,
   onSalvo,
 }: Props) {
-  const theme = useTheme();
   const lancar = useNovoLancamentoDaTesouraria();
   const [tipo, setTipo] = useState<TipoDoLancamento>('INCOME');
   const [categoria, setCategoria] = useState(CATEGORIAS.EVENT.INCOME[0]);
@@ -91,11 +83,12 @@ function ModalLancamentoDoEvento({
       title="Novo lançamento"
       actions={
         <>
-          <Button onClick={onClose} color="inherit">
+          <Button size="large" onClick={onClose} color="inherit">
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={salvar}
             disabled={!pronto || lancar.isLoading}
           >
@@ -105,32 +98,7 @@ function ModalLancamentoDoEvento({
       }
     >
       <Stack spacing={2}>
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          size="small"
-          value={tipo}
-          onChange={(_, novo) => novo && trocarTipo(novo)}
-        >
-          <ToggleButton
-            value="INCOME"
-            sx={{
-              textTransform: 'none',
-              '&.Mui-selected': { color: theme.palette.chips.success },
-            }}
-          >
-            Entrada
-          </ToggleButton>
-          <ToggleButton
-            value="EXPENSE"
-            sx={{
-              textTransform: 'none',
-              '&.Mui-selected': { color: theme.palette.chips.canceled },
-            }}
-          >
-            Saída
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <EntradaOuSaida valor={tipo} onChange={trocarTipo} />
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField
@@ -175,6 +143,7 @@ function ModalLancamentoDoEvento({
             size="small"
             fullWidth
             value={forma}
+            SelectProps={{ displayEmpty: true }}
             onChange={(evento) => setForma(evento.target.value)}
           >
             <MenuItem value="">Não informada</MenuItem>

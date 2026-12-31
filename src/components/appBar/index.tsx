@@ -1,4 +1,5 @@
 import * as React from 'react';
+
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -29,7 +30,7 @@ import {
 import { useUser } from '../../contexts/userContext';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { rememberRoute, takeRememberedRoute } from '../../auth/session';
-import { ModalDeEntrar } from '../../features/login/components/modalDeEntrar';
+import { sobDemanda } from '../../utils/sobDemanda';
 import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
@@ -45,6 +46,11 @@ import {
   FioDePisca,
   LacosDeNatal,
 } from '../natal';
+
+const ModalDeEntrar = sobDemanda(
+  () => import('../../features/login/components/modalDeEntrar'),
+  'ModalDeEntrar'
+);
 
 export default function MenuAppBar({
   setOpenDrawer,
@@ -464,17 +470,21 @@ export default function MenuAppBar({
               >
                 Entrar
               </Button>
-              <ModalDeEntrar
-                open={entrando}
-                // desistiu: a página não fica guardada para um login de outra hora
-                onClose={() => {
-                  takeRememberedRoute();
-                  setEntrando(false);
-                }}
-                event={evento}
-                titulo="Entre na sua conta"
-                subtitulo="Entre com sua conta ou crie seu cadastro. Em seguida você volta para este evento."
-              />
+              {entrando && (
+                <React.Suspense>
+                  <ModalDeEntrar
+                    open
+                    // desistiu: a página não fica guardada para um login de outra hora
+                    onClose={() => {
+                      takeRememberedRoute();
+                      setEntrando(false);
+                    }}
+                    event={evento}
+                    titulo="Entre na sua conta"
+                    subtitulo="Entre com sua conta ou crie seu cadastro. Em seguida você volta para este evento."
+                  />
+                </React.Suspense>
+              )}
             </>
           )}
         </Box>

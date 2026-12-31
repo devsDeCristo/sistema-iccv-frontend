@@ -1,6 +1,4 @@
 import { Navigate, Route } from 'react-router-dom';
-import { DispatcherWhatsapp } from '../dispatchers';
-import { PaymentsSettings } from '../payments';
 import { TemaDoModulo } from '../../../components/temaDoModulo';
 import { RequireRole } from '../../../components/requireRole';
 import {
@@ -10,8 +8,21 @@ import {
 } from '../../../constants/roles';
 import { useRole } from '../../../hooks/useRole';
 import { useModulos } from '../../../hooks/useModulos';
-import { TermsSettings } from '../terms';
-import { IntegrationsSettings } from '../integrations';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const DispatcherWhatsapp = sobDemanda(
+  () => import('../dispatchers'),
+  'DispatcherWhatsapp'
+);
+const PaymentsSettings = sobDemanda(
+  () => import('../payments'),
+  'PaymentsSettings'
+);
+const TermsSettings = sobDemanda(() => import('../terms'), 'TermsSettings');
+const IntegrationsSettings = sobDemanda(
+  () => import('../integrations'),
+  'IntegrationsSettings'
+);
 
 /**
  * A primeira tela que a pessoa alcança: a tesouraria não entra em Pagamentos,

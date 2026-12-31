@@ -1,10 +1,13 @@
+import { ReactNode, useState } from 'react';
 import {
   alpha,
   Box,
   Button,
   Card,
   IconButton,
+  MenuItem,
   Stack,
+  TextField,
   Tooltip,
   Typography,
   useTheme,
@@ -15,34 +18,67 @@ import {
   PaymentsOutlined,
   PeopleOutline,
   PlaceOutlined,
-  Badge,
+  ViewColumnOutlined,
 } from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
+import {
+  DataGrid,
+  GridColDef,
+  GridPreferencePanelsValue,
+  GridSortModel,
+  ptBR,
+  useGridApiRef,
+} from '@mui/x-data-grid';
 
 import CustomChip from '../../../components/customChip';
-import { cardTabelaSx, dataGridSx } from '../../../components/listPageStyles';
-import { formatarData, formatarSalario, prazo } from '../formulario';
-import { Info, LogoDaVaga } from './cardDaVaga';
+import { EsqueletoDaTabela } from '../../../components/esqueletoDaTabela';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import {
+  alturaAutomatica,
+  cardTabelaSx,
+  dataGridSx,
+  linhasEmCartaoNoCelularSx,
+} from '../../../components/listPageStyles';
+import {
+  formatarData,
+  formatarSalario,
+  prazo,
+  prazoPerto,
+} from '../formulario';
+import { LogoDaVaga } from './logoDaVaga';
 import { OportunidadeDaIgreja } from '../types';
 
-/** Uma ação da linha: ícone com dica; sem `cor`, a primária */
+/** Uma ação da linha: ícone com dica, que acende na `cor` dela */
 export interface AcaoDaLinha {
   titulo: string;
-  icone: React.ReactNode;
+  icone: ReactNode;
   onClick: () => void;
   cor?: string;
 }
 
-interface Props {
+interface ListaDaIgrejaProps {
+  /** As abas das situações, na barra da tabela */
+  abas: ReactNode;
   oportunidades: OportunidadeDaIgreja[];
   carregando: boolean;
-  onInteressados: (oportunidade: OportunidadeDaIgreja) => void;
-  /**
-   * As ações de cada linha, conforme a situação. Vêm de fora: o admin
-   * aprova, encerra e exclui.
-   */
+  erro: boolean;
+  onTentar: () => void;
+  onCandidaturas: (oportunidade: OportunidadeDaIgreja) => void;
+  /** Vêm de fora: a página é que aprova, encerra e exclui */
   acoesDaLinha: (oportunidade: OportunidadeDaIgreja) => AcaoDaLinha[];
 }
+
+/** Aqui as linhas viram cartões já abaixo do `lg`: são colunas demais */
+const [EM_CARTOES] = Object.values(linhasEmCartaoNoCelularSx);
+
+/** Sem o cabeçalho da tabela, a ordem muda por este campo */
+const ORDENS: [string, string][] = [
+  ['createdAt.desc', 'Mais recentes'],
+  ['createdAt.asc', 'Mais antigas'],
+  ['title.asc', 'Vaga, de A a Z'],
+  ['interests.desc', 'Mais candidaturas'],
+  ['closesAt.asc', 'Encerra primeiro'],
+  ['isOpen.asc', 'Situação'],
+];
 
 const situacao = (o: OportunidadeDaIgreja) =>
   o.status === 'PENDING'
@@ -55,94 +91,142 @@ const situacao = (o: OportunidadeDaIgreja) =>
           ? 'Vencida'
           : 'Encerrada';
 
-/**
- * As vagas da igreja, no painel; as ações de cada uma ficam na própria
- * linha. As propostas do membro são cards (`MinhasPropostas`)
- */
+const Esqueleto = () => (
+  <EsqueletoDaTabela
+    colunas={[
+      { figura: [40, 40], texto: 2 },
+      { largura: 200, texto: 1 },
+      { largura: 132, texto: 2 },
+      { largura: 132, texto: 2 },
+      { largura: 112, selos: 1 },
+      { largura: 132, botoes: 3 },
+    ]}
+  />
+);
+
+const Traco = () => <Typography color="text.secondary">—</Typography>;
+
+/** A data e, embaixo (ou ao lado, no cartão), o que ela quer dizer */
+function DataComApoio({
+  data,
+  apoio,
+  atencao,
+}: {
+  data: string;
+  apoio?: string | null;
+  atencao?: boolean;
+}) {
+  return (
+    <Box
+      sx={{
+        display: { xs: 'flex', lg: 'block' },
+        gap: 0.5,
+        minWidth: 0,
+        fontSize: { xs: 13, lg: 14 },
+        lineHeight: 1.35,
+        fontVariantNumeric: 'tabular-nums',
+        color: { xs: 'text.secondary', lg: 'text.primary' },
+      }}
+    >
+      {data}
+      <Box
+        component="small"
+        sx={{
+          display: 'block',
+          fontSize: { xs: 13, lg: 12 },
+          whiteSpace: 'nowrap',
+          color: atencao ? 'warning.main' : 'text.secondary',
+          fontWeight: atencao ? 700 : 400,
+        }}
+      >
+        {apoio}
+      </Box>
+    </Box>
+  );
+}
+
+/** As vagas da igreja, no painel; as ações de cada uma ficam na própria linha */
 function ListaDaIgreja({
+  abas,
   oportunidades,
   carregando,
-  onInteressados,
+  erro,
+  onTentar,
+  onCandidaturas,
   acoesDaLinha,
-}: Props) {
+}: ListaDaIgrejaProps) {
   const theme = useTheme();
+  const { palette } = theme;
+  const grade = useGridApiRef();
+  const [ordem, setOrdem] = useState<GridSortModel>([]);
+  const ordemAtual = ordem[0]
+    ? `${ordem[0].field}.${ordem[0].sort}`
+    : 'createdAt.desc';
 
   const corDaSituacao = (o: OportunidadeDaIgreja) =>
     o.status === 'PENDING'
-      ? theme.palette.warning.main
+      ? palette.chips.alert
       : o.status === 'REJECTED'
-        ? theme.palette.error.main
+        ? palette.chips.canceled
         : o.encerrada
-          ? theme.palette.text.secondary
-          : theme.palette.success.main;
-
-  const acao = ({
-    titulo,
-    icone,
-    onClick,
-    cor = theme.palette.primary.main,
-  }: AcaoDaLinha) => (
-    <Tooltip key={titulo} title={titulo} arrow>
-      <IconButton
-        size="small"
-        aria-label={titulo}
-        onClick={onClick}
-        sx={{
-          color: cor,
-          bgcolor: alpha(cor, 0.08),
-          '&:hover': { bgcolor: alpha(cor, 0.18) },
-        }}
-      >
-        {icone}
-      </IconButton>
-    </Tooltip>
-  );
+          ? palette.text.secondary
+          : palette.chips.success;
 
   const columns: GridColDef<OportunidadeDaIgreja>[] = [
     {
       field: 'title',
       headerName: 'Vaga',
-      flex: 2,
+      flex: 1,
       minWidth: 280,
-      // a logo e as informações com ícone, como no card da vitrine
       renderCell: ({ row }) => (
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1.5}
-          sx={{ minWidth: 0, py: 1.25 }}
-        >
-          <LogoDaVaga vaga={row} tamanho={44} />
-          <Box sx={{ minWidth: 0 }}>
-            <Typography fontSize={14} fontWeight={700} noWrap>
+        <Stack direction="row" alignItems="center" gap={1.5} minWidth={0}>
+          <LogoDaVaga vaga={row} tamanho={40} />
+          <Box minWidth={0}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>
               {row.title}
             </Typography>
-            <Stack
-              direction="row"
-              columnGap={1.5}
-              rowGap={0.25}
-              flexWrap="wrap"
+            <Box
               sx={{
-                mt: 0.25,
-                '& p': { fontWeight: 500, color: 'text.secondary' },
+                display: 'flex',
+                flexWrap: 'wrap',
+                columnGap: 1.5,
+                fontSize: 13,
+                lineHeight: 1.4,
+                color: 'text.secondary',
+                '& > span': {
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  minWidth: 0,
+                },
+                '& svg': { flex: 'none', fontSize: 14 },
               }}
             >
-              <Info icone={<BusinessOutlined />}>{row.company}</Info>
+              <span>
+                <BusinessOutlined />
+                {row.company}
+              </span>
               {row.location && (
-                <Info icone={<PlaceOutlined />}>{row.location}</Info>
+                <span>
+                  <PlaceOutlined />
+                  {row.location}
+                </span>
               )}
               {row.salario && (
-                <Info icone={<PaymentsOutlined />}>
+                <span>
+                  <PaymentsOutlined />
                   {formatarSalario(row.salario)}
-                </Info>
+                </span>
               )}
-            </Stack>
+            </Box>
             {row.status === 'REJECTED' && (
               <Typography
-                variant="caption"
-                color="error.main"
-                component="div"
-                sx={{ overflowWrap: 'anywhere' }}
+                sx={{
+                  fontSize: 12,
+                  lineHeight: 1.4,
+                  color: 'error.main',
+                  overflowWrap: 'anywhere',
+                }}
               >
                 {row.rejectionReason
                   ? `Motivo: ${row.rejectionReason}`
@@ -156,26 +240,36 @@ function ListaDaIgreja({
     {
       field: 'interests',
       headerName: 'Candidaturas',
-      width: 230,
+      width: 188,
       valueGetter: ({ row }) => row.interests.length,
       // candidatura só existe na vaga aprovada
       renderCell: ({ row }) =>
         row.status !== 'APPROVED' ? (
-          <Typography color="text.disabled">—</Typography>
+          <Traco />
         ) : (
           <Button
-            size="small"
             startIcon={<PeopleOutline />}
             endIcon={<ChevronRight />}
-            onClick={() => onInteressados(row)}
+            onClick={() => onCandidaturas(row)}
             aria-label={`Ver as candidaturas em ${row.title}`}
-            sx={{ textTransform: 'none', fontWeight: 600 }}
+            sx={{
+              minHeight: { xs: 44, lg: 32 },
+              ml: { lg: -1 },
+              px: 1,
+              color: 'primary.main',
+              whiteSpace: 'nowrap',
+              '& .MuiButton-endIcon': {
+                ml: 0.25,
+                transition: 'transform .2s',
+                '& > svg': { fontSize: 14 },
+              },
+              '&:hover .MuiButton-endIcon': { transform: 'translateX(2px)' },
+            }}
           >
             {row.interests.length}
-            {/* deixa claro que a contagem abre a página dos candidatos */}
             <Box
               component="span"
-              sx={{ ml: 0.75,mt:0.2, fontWeight: 500, fontSize: 12, opacity: 0.8 }}
+              sx={{ ml: 0.5, fontSize: 12, fontWeight: 500 }}
             >
               · Clique para ver
             </Box>
@@ -185,63 +279,48 @@ function ListaDaIgreja({
     {
       field: 'createdAt',
       headerName: 'Publicada',
-      width: 140,
-      renderCell: ({ row }) => (
-        <Box sx={{ py: 1, minWidth: 0 }}>
-          <Typography fontSize={13}>{formatarData(row.createdAt)}</Typography>
-          {(row.proposedBy ?? row.createdBy) && (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              noWrap
-              component="div"
-            >
-              {row.proposedBy ? 'proposta por' : 'por'}{' '}
-              {(row.proposedBy ?? row.createdBy)!.fullName.split(' ')[0]}
-            </Typography>
-          )}
-        </Box>
-      ),
+      width: 132,
+      sortingOrder: ['desc', 'asc'],
+      renderCell: ({ row }) => {
+        const quem = row.proposedBy ?? row.createdBy;
+        return (
+          <DataComApoio
+            data={formatarData(row.createdAt)}
+            apoio={
+              quem &&
+              `${row.proposedBy ? 'proposta por' : 'por'} ${quem.fullName.split(' ')[0]}`
+            }
+          />
+        );
+      },
     },
     {
       field: 'closesAt',
       headerName: 'Até',
-      width: 140,
+      width: 132,
+      // "encerra primeiro": a sem prazo vai para o fim
+      sortComparator: (a, b) => (a ?? '9').localeCompare(b ?? '9'),
       valueFormatter: ({ value }) =>
         value ? formatarData(value as string) : '—',
-      // embaixo da data, quanto falta; perto do fim, na cor de atenção
       renderCell: ({ row }) => {
-        if (!row.closesAt)
-          return <Typography color="text.disabled">—</Typography>;
+        if (!row.closesAt) return <Traco />;
         const ate =
           row.status === 'APPROVED' && !row.encerrada
             ? prazo(row.closesAt)
             : null;
-        const perto = !!ate && /hoje|amanhã|Faltam/.test(ate);
         return (
-          <Box sx={{ py: 1, minWidth: 0 }}>
-            <Typography fontSize={13}>{formatarData(row.closesAt)}</Typography>
-            {ate && (
-              <Typography
-                variant="caption"
-                component="div"
-                noWrap
-                sx={{
-                  color: perto ? 'warning.main' : 'text.secondary',
-                  fontWeight: perto ? 700 : 400,
-                }}
-              >
-                {ate}
-              </Typography>
-            )}
-          </Box>
+          <DataComApoio
+            data={formatarData(row.closesAt)}
+            apoio={ate}
+            atencao={prazoPerto(ate)}
+          />
         );
       },
     },
     {
       field: 'isOpen',
       headerName: 'Situação',
-      width: 120,
+      width: 136,
       valueGetter: ({ row }) => situacao(row),
       renderCell: ({ row }) => (
         <CustomChip
@@ -253,54 +332,213 @@ function ListaDaIgreja({
     },
     {
       field: 'acoes',
-      headerName: '',
-      width: 170,
+      headerName: 'Ações',
+      renderHeader: () => null,
+      width: 132,
       sortable: false,
       filterable: false,
-      disableExport: true,
+      hideable: false,
+      disableColumnMenu: true,
+      align: 'right',
       renderCell: ({ row }) => (
-        <Stack direction="row" spacing={0.75}>
-          {acoesDaLinha(row).map(acao)}
+        <Stack direction="row">
+          {acoesDaLinha(row).map(({ titulo, icone, onClick, cor }) => (
+            <Tooltip key={titulo} title={titulo}>
+              <IconButton
+                aria-label={`${titulo}: ${row.title}`}
+                onClick={onClick}
+                sx={{
+                  width: { xs: 44, lg: 32 },
+                  height: { xs: 44, lg: 32 },
+                  color: 'text.secondary',
+                  '& svg': { fontSize: 20 },
+                  '&:hover, &:focus-visible': {
+                    color: cor ?? 'primary.main',
+                    backgroundColor: alpha(cor ?? palette.primary.main, 0.11),
+                  },
+                }}
+              >
+                {icone}
+              </IconButton>
+            </Tooltip>
+          ))}
         </Stack>
       ),
     },
   ];
 
+  const vazio = () =>
+    erro ? (
+      <EstadoVazio
+        solto
+        modulo="oportunidades"
+        titulo="Não deu para buscar as oportunidades"
+        acao={
+          <Button variant="outlined" onClick={onTentar}>
+            Tentar de novo
+          </Button>
+        }
+      >
+        Confira a conexão e tente outra vez.
+      </EstadoVazio>
+    ) : (
+      <EstadoVazio
+        solto
+        modulo="oportunidades"
+        titulo="Nenhuma oportunidade aqui"
+      />
+    );
+
   return (
-    <Card elevation={0} sx={cardTabelaSx}>
+    <Card sx={cardTabelaSx}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        gap={1}
+        sx={{ flexWrap: { xs: 'wrap', md: 'nowrap' }, px: 1.5, py: 1.5 }}
+      >
+        <Box sx={{ flex: { xs: '1 0 100%', md: '0 1 auto' }, minWidth: 0 }}>
+          {abas}
+        </Box>
+        <TextField
+          select
+          value={
+            ORDENS.some(([valor]) => valor === ordemAtual)
+              ? ordemAtual
+              : 'createdAt.desc'
+          }
+          onChange={({ target }) => {
+            const [field, sort] = target.value.split('.');
+            setOrdem([{ field, sort: sort as 'asc' | 'desc' }]);
+          }}
+          inputProps={{ 'aria-label': 'Ordenar' }}
+          sx={{
+            display: { lg: 'none' },
+            flex: { xs: 1, sm: 'none' },
+            width: { sm: 200 },
+            ml: { sm: 'auto' },
+          }}
+        >
+          {ORDENS.map(([valor, rotulo]) => (
+            <MenuItem key={valor} value={valor}>
+              {rotulo}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Tooltip title="Colunas">
+          <IconButton
+            aria-label="Escolher as colunas"
+            onClick={() =>
+              grade.current.showPreferences(GridPreferencePanelsValue.columns)
+            }
+            sx={{
+              flex: 'none',
+              width: { xs: 44, lg: 36 },
+              height: { xs: 44, lg: 36 },
+              ml: { lg: 'auto' },
+            }}
+          >
+            <ViewColumnOutlined sx={{ fontSize: 20 }} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+
       <DataGrid
+        ignoreDiacritics
+        apiRef={grade}
         rows={oportunidades}
         columns={columns}
         loading={carregando}
-        getRowHeight={() => 'auto'}
+        getRowHeight={alturaAutomatica}
+        columnHeaderHeight={40}
         autoHeight
+        // os cartões precisam de todas as colunas montadas
+        disableVirtualization
         disableRowSelectionOnClick
         pageSizeOptions={[25, 50]}
         initialState={{ pagination: { paginationModel: { pageSize: 25 } } }}
-        columnHeaderHeight={44}
-        sx={{
-          ...dataGridSx(theme),
-          '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
-            minHeight: 56,
-          },
-        }}
+        sortModel={ordem}
+        onSortModelChange={setOrdem}
+        slots={{ loadingOverlay: Esqueleto, noRowsOverlay: vazio }}
         localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-        slots={{
-          noRowsOverlay: () => (
-            <Stack
-              height="100%"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1}
-              py={5}
-            >
-              <Badge sx={{ fontSize: 34, color: 'text.disabled' }} />
-              <Typography color="text.secondary">
-                Nenhuma oportunidade aqui
-              </Typography>
-            </Stack>
-          ),
-        }}
+        sx={[
+          dataGridSx(theme),
+          {
+            '--DataGrid-overlayHeight': carregando ? '504px' : '240px',
+            '& .MuiDataGrid-row > .MuiDataGrid-cell': {
+              minHeight: '56px !important',
+              py: 1,
+            },
+            '& .MuiDataGrid-row .logo-da-vaga': {
+              transition: 'transform .3s cubic-bezier(.3, 1.5, .5, 1)',
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'none',
+              },
+            },
+            '& .MuiDataGrid-row:hover .logo-da-vaga': {
+              transform: 'rotate(-4deg) scale(1.06)',
+            },
+            [theme.breakpoints.down('lg')]: {
+              '& .MuiDataGrid-columnHeaders': {
+                minHeight: '1px !important',
+                height: 1,
+                '& > *': { display: 'none' },
+              },
+              ...(oportunidades.length > 0 && {
+                ...EM_CARTOES,
+                '& .MuiDataGrid-row': {
+                  ...EM_CARTOES['& .MuiDataGrid-row'],
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr) auto',
+                    sm: 'auto auto minmax(0, 1fr) auto',
+                  },
+                  gridTemplateAreas: {
+                    xs: '"title title" "interests isOpen" "createdAt acoes" "closesAt acoes"',
+                    sm: '"title title title isOpen" "interests createdAt closesAt acoes"',
+                  },
+                  alignItems: 'center',
+                  columnGap: 1.5,
+                  rowGap: 0.5,
+                  pt: 1.5,
+                  pb: 0.5,
+                  pl: 2,
+                  pr: 1,
+                  '& > [data-field=title]': { gridArea: 'title' },
+                  '& > [data-field=isOpen]': {
+                    gridArea: 'isOpen',
+                    justifySelf: 'end',
+                    pr: '8px !important',
+                  },
+                  '& > [data-field=interests]': {
+                    gridArea: 'interests',
+                    // na linha larga, embaixo do nome, e não da logo
+                    pl: { sm: '44px !important' },
+                    ml: { xs: -1, sm: 0 },
+                  },
+                  '& > [data-field=createdAt]': { gridArea: 'createdAt' },
+                  '& > [data-field=closesAt]': {
+                    gridArea: 'closesAt',
+                    '&::before': {
+                      content: '"Até"',
+                      mr: 0.5,
+                      fontSize: 13,
+                      color: 'text.secondary',
+                    },
+                  },
+                  '& > [data-field=acoes]': {
+                    gridArea: 'acoes',
+                    alignSelf: 'end',
+                    justifySelf: 'end',
+                  },
+                  // sem prazo ou sem candidaturas, o traço não diz nada solto
+                  '& > [data-field=closesAt]:not(:has(small)), & > [data-field=interests]:not(:has(button))':
+                    { visibility: 'hidden' },
+                },
+              }),
+            },
+          },
+        ]}
       />
     </Card>
   );

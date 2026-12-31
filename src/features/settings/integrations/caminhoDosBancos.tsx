@@ -9,6 +9,7 @@ import {
 } from '@mui/icons-material';
 import { ContaDoBanco, PluggyIntegration, PluggyTeste } from './api';
 import { PluggyLogo } from './pluggyLogo';
+import { APARELHO_FRACO } from '../../../utils/movimento';
 
 /** As cores de cada tesouraria; divididos, o banco usa a da tesouraria dele */
 export const TESOURARIAS: { conta: ContaDoBanco; nome: string; cor: string }[] =
@@ -171,7 +172,9 @@ function Fios({
           stroke: cor,
           strokeWidth: 3,
           strokeDasharray: '10 38',
-          animation: `${corrente} 1.8s linear infinite`,
+          animation: APARELHO_FRACO
+            ? 'none'
+            : `${corrente} 1.8s linear infinite`,
           '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         },
       }}

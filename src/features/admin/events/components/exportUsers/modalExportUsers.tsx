@@ -1,20 +1,14 @@
 import {
+  Alert,
   Box,
   Button,
-  Checkbox,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  FormLabel,
-  Grid,
-  Radio,
-  RadioGroup,
   Stack,
+  Switch,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { pdf } from '@react-pdf/renderer';
+import { CheckBoxOutlineBlank } from '@mui/icons-material';
 import FileSaver from 'file-saver';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
@@ -32,9 +26,13 @@ import {
 } from './constants';
 import { buildFileName, exportCsv, exportXlsx } from './exportFile';
 import { ResponsiveModal } from '../../../../../components/responsiveModal';
+import { CartaoDeEscolha } from '../../../../../components/cartaoDeEscolha';
+import { FiltroEmBotoes } from '../../../../../components/filtroEmBotoes';
 import { SelectField } from '../../../../../components/selectField';
 import { useFiltroSalvo } from '../../../../../hooks/useFiltroSalvo';
-import { PdfUsersExport } from './pdfUsersExport';
+import { ChipsDeMarcar } from '../painel/chipsDeMarcar';
+import { ladoALado } from '../painel/estilos';
+import { Parte } from '../painel/pecasDoPainel';
 import {
   ExportFormat,
   ExportGrouping,
@@ -55,7 +53,6 @@ import {
 
 interface ModalExportUsersProps {
   open: boolean;
-  format: ExportFormat | null;
   onClose: () => void;
   event?: EventDetails;
   /**
@@ -94,15 +91,14 @@ type SavedExportConfigs = Partial<
 const isObject = (value: unknown): value is SavedExportConfigs =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const FORMAT_LABEL: Record<ExportFormat, string> = {
-  csv: '.csv',
-  xlsx: '.xlsx',
-  pdf: '.pdf',
-};
+const FORMATOS: { valor: ExportFormat; rotulo: string }[] = [
+  { valor: 'xlsx', rotulo: 'Excel' },
+  { valor: 'csv', rotulo: 'CSV' },
+  { valor: 'pdf', rotulo: 'PDF' },
+];
 
 function ModalExportUsers({
   open,
-  format,
   onClose,
   event,
   loadEventImages,
@@ -115,6 +111,7 @@ function ModalExportUsers({
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'), {
     noSsr: true,
   });
+  const [format, setFormat] = useState<ExportFormat>('xlsx');
   const isPdf = format === 'pdf';
 
   const [scope, setScope] = useState<ExportScope>('filtered');
@@ -188,7 +185,7 @@ function ModalExportUsers({
 
   // cada abertura parte da última configuração usada neste formato
   useEffect(() => {
-    if (!open || !format) return;
+    if (!open) return;
     applyConfig(savedConfigs[format] ?? {});
   }, [open, format]);
 
@@ -238,31 +235,25 @@ function ModalExportUsers({
     selectedUsers,
   ]);
 
-  function toggleField(field: string) {
-    setFields((current) =>
-      current.includes(field)
-        ? current.filter((item) => item !== field)
-        : [...current, field]
-    );
+  /** Fechar, exportar ou trocar de formato guarda a configuração deste */
+  function salvarConfiguracao() {
+    setSavedConfigs((current) => ({
+      ...current,
+      [format]: {
+        scope,
+        templateId,
+        grouping,
+        registrationGroup,
+        sort,
+        orientation,
+        showLeader,
+        fields,
+      },
+    }));
   }
 
-  /** Toda saída do modal guarda a configuração: exportando ou não */
   function closeAndSave() {
-    if (format) {
-      setSavedConfigs((current) => ({
-        ...current,
-        [format]: {
-          scope,
-          templateId,
-          grouping,
-          registrationGroup,
-          sort,
-          orientation,
-          showLeader,
-          fields,
-        },
-      }));
-    }
+    salvarConfiguracao();
     onClose();
   }
 
@@ -308,6 +299,10 @@ function ModalExportUsers({
           .filter(Boolean)
           .join(', ');
 
+        const [{ pdf }, { PdfUsersExport }] = await Promise.all([
+          import('@react-pdf/renderer'),
+          import('./pdfUsersExport'),
+        ]);
         const blob = await pdf(
           <PdfUsersExport
             event={eventoComImagens}
@@ -324,9 +319,9 @@ function ModalExportUsers({
         const data = buildSheetData(resolvedUsers, columns);
 
         if (format === 'xlsx') {
-          exportXlsx(data, buildFileName(eventName, 'xlsx'));
+          await exportXlsx(data, buildFileName(eventName, 'xlsx'));
         } else {
-          exportCsv(data, buildFileName(eventName, 'csv'));
+          await exportCsv(data, buildFileName(eventName, 'csv'));
         }
       }
 
@@ -338,235 +333,203 @@ function ModalExportUsers({
     }
   }
 
+  const quantasColunas = fields.length;
+
   return (
     <ResponsiveModal
       open={open}
       onClose={closeAndSave}
       disableClose={isExporting}
-      title={`Exportar ${format ? FORMAT_LABEL[format] : ''}`}
+      title="Exportar a lista"
       actions={
         <>
-          <Button
-            onClick={closeAndSave}
-            disabled={isExporting}
-            fullWidth={isMobile}
+          <Typography
+            sx={{
+              display: { xs: 'none', sm: 'block' },
+              flex: 1,
+              alignSelf: 'center',
+              fontSize: 14,
+              color: 'text.secondary',
+            }}
           >
+            {resolvedUsers.length}{' '}
+            {resolvedUsers.length === 1 ? 'pessoa' : 'pessoas'},{' '}
+            {quantasColunas} {quantasColunas === 1 ? 'coluna' : 'colunas'}
+          </Typography>
+          <Button size="large" onClick={closeAndSave} disabled={isExporting}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={onExport}
             disabled={isExporting}
-            fullWidth={isMobile}
           >
-            {isExporting ? 'Gerando...' : 'Exportar'}
+            {isExporting ? 'Gerando…' : 'Exportar'}
           </Button>
         </>
       }
     >
-      <Stack gap={3}>
-        {format && savedConfigs[format] && (
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            gap={1}
+      <Stack gap={2}>
+        <Parte titulo="Formato">
+          <FiltroEmBotoes
+            rotulo="Formato"
+            valor={format}
+            onChange={(novo) => {
+              salvarConfiguracao();
+              setFormat(novo);
+            }}
+            opcoes={FORMATOS}
+          />
+        </Parte>
+
+        {savedConfigs[format] && (
+          <Alert
+            severity="info"
+            action={
+              <Button
+                size="small"
+                color="inherit"
+                onClick={() => applyConfig({})}
+                disabled={isExporting}
+              >
+                Restaurar padrão
+              </Button>
+            }
           >
-            <Typography variant="caption" color="text.secondary">
-              Usando a última configuração usada em {FORMAT_LABEL[format]}.
-            </Typography>
-            <Button
-              size="small"
-              onClick={() => applyConfig({})}
-              disabled={isExporting}
-            >
-              Restaurar padrão
-            </Button>
-          </Stack>
+            Como na última vez que você exportou neste formato.
+          </Alert>
         )}
 
         {isPdf && (
-          <FormControl>
-            <FormLabel>Modelo</FormLabel>
-            <RadioGroup
-              value={templateId}
-              onChange={(e) => onChangeTemplate(e.target.value)}
-            >
-              {PDF_TEMPLATES.map((item) => (
-                <FormControlLabel
-                  key={item.id}
-                  value={item.id}
-                  control={<Radio size="small" />}
-                  label={
-                    <Box>
-                      <Typography variant="body2">{item.label}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {item.description}
-                      </Typography>
-                    </Box>
-                  }
+          <Parte titulo="Modelo">
+            <Box role="radiogroup" aria-label="Modelo" sx={ladoALado}>
+              {[
+                ...PDF_TEMPLATES,
+                {
+                  id: CUSTOM_TEMPLATE_ID,
+                  label: 'Personalizado',
+                  description: 'Monte o agrupamento e as colunas do zero.',
+                },
+              ].map(({ id, label, description }) => (
+                <CartaoDeEscolha
+                  key={id}
+                  marcado={templateId === id}
+                  onEscolher={() => onChangeTemplate(id)}
+                  titulo={label}
+                  apoio={description}
                 />
               ))}
-              <FormControlLabel
-                value={CUSTOM_TEMPLATE_ID}
-                control={<Radio size="small" />}
-                label={
-                  <Box>
-                    <Typography variant="body2">Personalizado</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Monte o agrupamento e as colunas do zero.
-                    </Typography>
-                  </Box>
+            </Box>
+          </Parte>
+        )}
+
+        <Parte titulo="Quem entra">
+          <Box role="radiogroup" aria-label="Quem entra" sx={ladoALado}>
+            {(
+              [
+                ['selected', 'Só os selecionados', selectedUsers],
+                ['filtered', 'Os que estão na tela', filteredUsers],
+                ['all', 'O evento inteiro', allUsers],
+              ] as const
+            ).map(([valor, titulo, gente]) => (
+              <CartaoDeEscolha
+                key={valor}
+                marcado={scope === valor}
+                onEscolher={() => setScope(valor)}
+                titulo={titulo}
+                apoio={`${gente.length} ${gente.length === 1 ? 'pessoa' : 'pessoas'}${valor === 'all' ? ', sem os filtros' : ''}`}
+                impedido={
+                  valor === 'selected' &&
+                  !gente.length && <CheckBoxOutlineBlank />
                 }
               />
-            </RadioGroup>
-          </FormControl>
-        )}
-
-        {isPdf && <Divider />}
-
-        <FormControl>
-          <FormLabel>Registros a exportar</FormLabel>
-          <RadioGroup
-            value={scope}
-            onChange={(e) => setScope(e.target.value as ExportScope)}
-          >
-            <FormControlLabel
-              value="selected"
-              disabled={selectedUsers.length === 0}
-              control={<Radio size="small" />}
-              label={`Somente selecionados (${selectedUsers.length})`}
-            />
-            <FormControlLabel
-              value="filtered"
-              control={<Radio size="small" />}
-              label={`Apenas os mostrados na tela/filtrados (${filteredUsers.length})`}
-            />
-            <FormControlLabel
-              value="all"
-              control={<Radio size="small" />}
-              label={`Todos os usuários do evento (${allUsers.length}) — ignora os filtros`}
-            />
-          </RadioGroup>
-        </FormControl>
+            ))}
+          </Box>
+        </Parte>
 
         {isPdf && (
-          <>
-            <Divider />
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Agrupamento"
-                  native={isMobile}
-                  value={grouping}
-                  onChange={(value) => setGrouping(value as ExportGrouping)}
-                  options={GROUPING_OPTIONS}
+          <Parte titulo="Como organizar">
+            <Box sx={{ ...ladoALado, gap: 1.5, pt: 1 }}>
+              <SelectField
+                label="Agrupamento"
+                native={isMobile}
+                value={grouping}
+                onChange={(value) => setGrouping(value as ExportGrouping)}
+                options={GROUPING_OPTIONS}
+              />
+              <SelectField
+                label="Grupo de inscrição"
+                native={isMobile}
+                value={registrationGroup}
+                onChange={setRegistrationGroup}
+                options={[
+                  { value: ALL_GROUPS, label: 'Todos' },
+                  ...groupNames.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+              <SelectField
+                label="Ordenação"
+                native={isMobile}
+                value={sort}
+                onChange={(value) => setSort(value as ExportSort)}
+                options={SORT_OPTIONS}
+              />
+              <SelectField
+                label="Orientação"
+                native={isMobile}
+                value={orientation}
+                onChange={(value) => setOrientation(value as ExportOrientation)}
+                options={ORIENTATION_OPTIONS}
+              />
+            </Box>
+            {grouping === 'team' && (
+              <Stack
+                component="label"
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                gap={2}
+                sx={{ mt: 1, minHeight: 44, fontSize: 14, cursor: 'pointer' }}
+              >
+                Mostrar o líder ao lado do nome da equipe
+                <Switch
+                  checked={showLeader}
+                  onChange={(e) => setShowLeader(e.target.checked)}
                 />
-              </Grid>
-
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Grupo de inscrição"
-                  native={isMobile}
-                  value={registrationGroup}
-                  onChange={setRegistrationGroup}
-                  options={[
-                    { value: ALL_GROUPS, label: 'Todos' },
-                    ...groupNames.map((name) => ({
-                      value: name,
-                      label: name,
-                    })),
-                  ]}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Ordenação"
-                  native={isMobile}
-                  value={sort}
-                  onChange={(value) => setSort(value as ExportSort)}
-                  options={SORT_OPTIONS}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={4}>
-                <SelectField
-                  label="Orientação"
-                  native={isMobile}
-                  value={orientation}
-                  onChange={(value) =>
-                    setOrientation(value as ExportOrientation)
-                  }
-                  options={ORIENTATION_OPTIONS}
-                />
-              </Grid>
-
-              {grouping === 'team' && (
-                <Grid item xs={12}>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={showLeader}
-                        onChange={(e) => setShowLeader(e.target.checked)}
-                      />
-                    }
-                    label={
-                      <Typography variant="body2">
-                        Mostrar líder ao lado do nome da equipe
-                      </Typography>
-                    }
-                  />
-                </Grid>
-              )}
-            </Grid>
-          </>
+              </Stack>
+            )}
+          </Parte>
         )}
 
-        <Divider />
-
-        <FormControl>
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-          >
-            <FormLabel>{`Colunas (${fields.length})`}</FormLabel>
+        <Parte
+          titulo={`Colunas (${quantasColunas})`}
+          acao={
             <Button
-              size="small"
               onClick={() =>
                 setFields(
-                  fields.length === EXPORT_COLUMNS.length
+                  quantasColunas === EXPORT_COLUMNS.length
                     ? []
                     : EXPORT_COLUMNS.map((column) => column.field)
                 )
               }
             >
-              {fields.length === EXPORT_COLUMNS.length
+              {quantasColunas === EXPORT_COLUMNS.length
                 ? 'Limpar todas'
                 : 'Selecionar todas'}
             </Button>
-          </Stack>
-          <Grid container>
-            {EXPORT_COLUMNS.map((column) => (
-              <Grid item xs={12} sm={6} md={4} key={column.field}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={fields.includes(column.field)}
-                      onChange={() => toggleField(column.field)}
-                    />
-                  }
-                  label={
-                    <Typography variant="body2">{column.label}</Typography>
-                  }
-                />
-              </Grid>
-            ))}
-          </Grid>
-        </FormControl>
+          }
+        >
+          <ChipsDeMarcar
+            rotulo="Colunas"
+            opcoes={EXPORT_COLUMNS.map(({ field, label }) => ({
+              valor: field,
+              rotulo: label,
+            }))}
+            marcados={fields}
+            onChange={setFields}
+          />
+        </Parte>
       </Stack>
     </ResponsiveModal>
   );

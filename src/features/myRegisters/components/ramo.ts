@@ -1,4 +1,5 @@
 import { areaQueRola } from '../../../utils/rolagem';
+import { APARELHO_FRACO } from '../../../utils/movimento';
 
 /**
  * O ramo das inscrições: a linha que serpenteia entre os ingressos e cresce com
@@ -221,7 +222,7 @@ export class Ramo {
   private quadro = (ms: number) => {
     this.pedido = 0;
     if (!this.visivel) return;
-    const calmo = this.menosMovimento.matches;
+    const calmo = APARELHO_FRACO || this.menosMovimento.matches;
     const desenho = this.desenho ?? (this.desenho = this.desenha());
     const { fim, nos } = desenho;
 

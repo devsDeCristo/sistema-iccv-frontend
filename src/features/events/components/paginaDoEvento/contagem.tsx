@@ -2,7 +2,8 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Box } from '@mui/material';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
-import { anima, LETRA_DE_CARTAZ } from './estilos';
+import { PontoAoVivo } from '../../../../components/pontoAoVivo';
+import { LETRA_DE_CARTAZ } from './estilos';
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
 
@@ -65,17 +66,6 @@ function Placar({
       backgroundColor: { md: 'rgba(10, 6, 16, .62)' },
       fontSize: 14,
       fontWeight: 600,
-      '& i': {
-        width: 10,
-        height: 10,
-        borderRadius: '50%',
-        backgroundColor: '#3DDC84',
-        ...anima('pulsar 1.8s ease-out infinite'),
-      },
-      '@keyframes pulsar': {
-        from: { boxShadow: '0 0 0 0 rgba(61, 220, 132, .75)' },
-        '80%, to': { boxShadow: '0 0 0 12px rgba(61, 220, 132, 0)' },
-      },
     },
     quadros: {
       display: 'flex',
@@ -120,7 +110,11 @@ function Placar({
   return (
     <Box sx={styles.placar}>
       <Box sx={styles.rotulo}>
-        {aoVivo && <i />}
+        {aoVivo && (
+          <PontoAoVivo
+            sx={{ width: 10, height: 10, backgroundColor: '#3DDC84' }}
+          />
+        )}
         {rotulo}
       </Box>
       <Box sx={styles.quadros}>

@@ -1,31 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  alpha,
   Box,
   Button,
-  Chip,
-  Divider,
   FormControlLabel,
   IconButton,
   ListSubheader,
   Menu,
   MenuItem,
-  Paper,
-  Stack,
   Switch,
   TextField,
+  Theme,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import {
   Add,
   ArrowDownward,
+  ArrowDropDownCircleOutlined,
   ArrowUpward,
   CheckBoxOutlineBlank,
+  CheckBoxOutlined,
   Close,
   DeleteOutline,
+  DescriptionOutlined,
+  LinkOutlined,
+  NotesOutlined,
+  PaymentsOutlined,
+  RadioButtonChecked,
   RadioButtonUnchecked,
-  VisibilityOutlined,
+  ShortTextOutlined,
 } from '@mui/icons-material';
 import {
   DE_ESCOLHA,
@@ -35,7 +39,103 @@ import {
   padraoQueFaltam,
 } from '../formulario';
 import { Campo, TipoDeCampo } from '../types';
-import { CampoDoFormulario } from './campoDoFormulario';
+
+const ICONE_DO_TIPO: Record<TipoDeCampo, typeof Add> = {
+  CURRICULO: DescriptionOutlined,
+  PRETENSAO_SALARIAL: PaymentsOutlined,
+  MENSAGEM: ShortTextOutlined,
+  REDE_SOCIAL: LinkOutlined,
+  TEXTO: NotesOutlined,
+  SELECAO: ArrowDropDownCircleOutlined,
+  CAIXAS: CheckBoxOutlined,
+  OPCAO_UNICA: RadioButtonChecked,
+};
+
+/** O cartão de um campo: a faixa do módulo marca o que está sendo editado */
+const cartaoSx = ({ palette }: Theme) => ({
+  position: 'relative',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  gridTemplateAreas: '"nome mover" "meio meio" "chave chave"',
+  alignItems: 'start',
+  gap: 1.5,
+  py: 1.5,
+  pl: 2,
+  pr: 1.5,
+  border: `1px solid ${palette.divider}`,
+  borderRadius: 3,
+  transition: 'box-shadow .2s',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    left: '-1px',
+    top: 12,
+    bottom: 12,
+    width: 4,
+    borderRadius: '0 4px 4px 0',
+    backgroundColor: palette.secondary.main,
+    transform: 'scaleY(0)',
+    transition: 'transform .25s cubic-bezier(.3, 1.3, .5, 1)',
+  },
+  '&:focus-within': {
+    boxShadow: `0 4px 14px ${alpha(palette.secondary.main, 0.14)}`,
+    '&::before': { transform: 'none' },
+  },
+  '@media (prefers-reduced-motion: reduce)': {
+    '&, &::before': { transition: 'none' },
+  },
+});
+
+/** O campo pronto só tem a chave: na tela larga, uma linha basta */
+const prontoSx = {
+  gridTemplateAreas: {
+    xs: '"nome mover" "chave chave"',
+    sm: '"nome chave mover"',
+  },
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) auto',
+    sm: 'minmax(0, 1fr) auto auto',
+  },
+  alignItems: 'center',
+  py: { sm: 1 },
+};
+
+function BotaoDoCampo({
+  titulo,
+  nome,
+  perigo,
+  disabled,
+  onClick,
+  children,
+}: {
+  titulo: string;
+  nome: string;
+  perigo?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip title={titulo}>
+      <span>
+        <IconButton
+          disabled={disabled}
+          onClick={onClick}
+          aria-label={`${titulo} ${nome}`}
+          sx={{
+            width: { xs: 44, lg: 32 },
+            height: { xs: 44, lg: 32 },
+            color: 'text.secondary',
+            '& svg': { fontSize: 18 },
+            ...(perigo && { '&:hover': { color: 'error.main' } }),
+          }}
+        >
+          {children}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
 
 const novoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -75,30 +175,27 @@ function EditorDeOpcoes({
 
   const marcador = (i: number) =>
     tipo === 'OPCAO_UNICA' ? (
-      <RadioButtonUnchecked fontSize="small" />
+      <RadioButtonUnchecked sx={{ fontSize: 20 }} />
     ) : tipo === 'CAIXAS' ? (
-      <CheckBoxOutlineBlank fontSize="small" />
+      <CheckBoxOutlineBlank sx={{ fontSize: 20 }} />
     ) : (
-      <Typography
-        sx={{ fontSize: 13, fontWeight: 700, minWidth: 20, textAlign: 'right' }}
-      >
-        {i + 1}.
-      </Typography>
+      <Typography sx={{ fontSize: 13 }}>{i + 1}.</Typography>
     );
+  const linhaSx = {
+    display: 'grid',
+    gridTemplateColumns: { xs: '24px 1fr 44px', lg: '24px 1fr 36px' },
+    alignItems: 'center',
+    gap: 1,
+    color: 'text.secondary',
+    '& > :first-of-type': { justifySelf: 'center' },
+  };
 
   return (
-    <Stack spacing={1}>
+    <Box sx={{ display: 'grid', gap: 1 }}>
       {opcoes.map((opcao, i) => (
-        <Stack
-          key={i}
-          direction="row"
-          alignItems="center"
-          gap={1}
-          sx={{ color: 'text.secondary' }}
-        >
-          {marcador(i)}
+        <Box key={i} sx={linhaSx}>
+          <Box display="grid">{marcador(i)}</Box>
           <TextField
-            size="small"
             fullWidth
             placeholder={`Opção ${i + 1}`}
             value={opcao}
@@ -116,33 +213,23 @@ function EditorDeOpcoes({
           />
           <Tooltip title="Remover opção">
             <IconButton
-              size="small"
               onClick={() => onChange(opcoes.filter((_, j) => j !== i))}
               aria-label={`Remover opção ${i + 1}`}
             >
-              <Close fontSize="small" />
+              <Close sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
-        </Stack>
+        </Box>
       ))}
       {!cheio && (
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          sx={{ color: 'text.disabled' }}
-        >
-          {marcador(opcoes.length)}
-          <Button
-            size="small"
-            onClick={adicionar}
-            sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
-          >
+        <Box sx={linhaSx}>
+          <Box display="grid">{marcador(opcoes.length)}</Box>
+          <Button onClick={adicionar} sx={{ justifySelf: 'start', px: 1 }}>
             Adicionar opção
           </Button>
-        </Stack>
+        </Box>
       )}
-    </Stack>
+    </Box>
   );
 }
 
@@ -159,7 +246,6 @@ export function EditorDoFormulario({
   campos: Campo[];
   onChange: (campos: Campo[]) => void;
 }) {
-  const theme = useTheme();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const faltam = padraoQueFaltam(campos);
   const cheio = campos.length >= LIMITES.campos;
@@ -177,9 +263,9 @@ export function EditorDoFormulario({
   };
 
   return (
-    <Stack spacing={1.5}>
+    <Box sx={{ display: 'grid', gap: 1.5 }}>
       {campos.length === 0 && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           Sem campos: a candidatura é só um clique, com nome, celular e e-mail
           do perfil.
         </Typography>
@@ -187,86 +273,64 @@ export function EditorDoFormulario({
 
       {campos.map((campo, i) => {
         const proprio = TIPOS_PROPRIOS.includes(campo.tipo);
+        const nome = campo.rotulo || `pergunta ${i + 1}`;
         return (
-          <Paper
+          <Box
+            component="section"
+            aria-label={nome}
             key={campo.id}
-            elevation={0}
-            sx={{
-              p: 1.5,
-              pl: 2,
-              borderRadius: 2,
-              // um tom abaixo do Paper da seção, e a faixa da cor do módulo
-              // no campo em edição, como o Google Forms marca a pergunta ativa
-              backgroundColor: 'background.default',
-              border: `1px solid ${theme.palette.divider}`,
-              boxShadow: 'inset 4px 0 0 transparent',
-              transition: theme.transitions.create('box-shadow'),
-              '&:focus-within': {
-                boxShadow: `inset 4px 0 0 ${theme.palette.primary.main}`,
-              },
-            }}
+            sx={proprio ? cartaoSx : [cartaoSx, prontoSx]}
           >
-            <Stack spacing={1.25}>
-              <Stack direction="row" alignItems="center" gap={1}>
-                {proprio ? (
-                  <TextField
-                    size="small"
-                    label={`Pergunta ${i + 1}`}
-                    value={campo.rotulo}
-                    onChange={(e) => mudar(i, { rotulo: e.target.value })}
-                    inputProps={{ maxLength: LIMITES.rotulo }}
-                    sx={{ flex: 1 }}
-                  />
-                ) : (
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontWeight={700} noWrap>
-                      {campo.rotulo}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {NOME_DO_TIPO[campo.tipo]}
-                    </Typography>
-                  </Box>
-                )}
-                <Tooltip title="Subir">
-                  <span>
-                    <IconButton
-                      size="small"
-                      disabled={i === 0}
-                      onClick={() => mover(i, i - 1)}
-                      aria-label={`Subir ${campo.rotulo}`}
-                    >
-                      <ArrowUpward fontSize="small" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-                <Tooltip title="Descer">
-                  <span>
-                    <IconButton
-                      size="small"
-                      disabled={i === campos.length - 1}
-                      onClick={() => mover(i, i + 1)}
-                      aria-label={`Descer ${campo.rotulo}`}
-                    >
-                      <ArrowDownward fontSize="small" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-                <Tooltip title="Remover">
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => onChange(campos.filter((_, j) => j !== i))}
-                    aria-label={`Remover ${campo.rotulo || 'pergunta'}`}
-                  >
-                    <DeleteOutline fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
+            {proprio ? (
+              <TextField
+                label={`Pergunta ${i + 1}`}
+                value={campo.rotulo}
+                onChange={(e) => mudar(i, { rotulo: e.target.value })}
+                inputProps={{ maxLength: LIMITES.rotulo }}
+                sx={{ gridArea: 'nome' }}
+              />
+            ) : (
+              <Box sx={{ gridArea: 'nome', minWidth: 0 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>
+                  {campo.rotulo}
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {NOME_DO_TIPO[campo.tipo]}
+                </Typography>
+              </Box>
+            )}
 
-              {proprio && (
+            <Box sx={{ gridArea: 'mover', display: 'flex', mr: -0.5 }}>
+              <BotaoDoCampo
+                titulo="Subir"
+                nome={nome}
+                disabled={i === 0}
+                onClick={() => mover(i, i - 1)}
+              >
+                <ArrowUpward />
+              </BotaoDoCampo>
+              <BotaoDoCampo
+                titulo="Descer"
+                nome={nome}
+                disabled={i === campos.length - 1}
+                onClick={() => mover(i, i + 1)}
+              >
+                <ArrowDownward />
+              </BotaoDoCampo>
+              <BotaoDoCampo
+                titulo="Remover"
+                nome={nome}
+                perigo
+                onClick={() => onChange(campos.filter((_, j) => j !== i))}
+              >
+                <DeleteOutline />
+              </BotaoDoCampo>
+            </Box>
+
+            {proprio && (
+              <Box sx={{ gridArea: 'meio', display: 'grid', gap: 1.5 }}>
                 <TextField
                   select
-                  size="small"
                   label="Tipo de resposta"
                   value={campo.tipo}
                   onChange={(e) => {
@@ -278,7 +342,6 @@ export function EditorDoFormulario({
                         !campo.opcoes?.length && { opcoes: [''] }),
                     });
                   }}
-                  sx={{ maxWidth: 260 }}
                 >
                   {TIPOS_PROPRIOS.map((t) => (
                     <MenuItem key={t} value={t}>
@@ -286,156 +349,121 @@ export function EditorDoFormulario({
                     </MenuItem>
                   ))}
                 </TextField>
-              )}
-
-              {DE_ESCOLHA.includes(campo.tipo) && (
-                <EditorDeOpcoes
-                  tipo={campo.tipo}
-                  opcoes={campo.opcoes ?? []}
-                  onChange={(opcoes) => mudar(i, { opcoes })}
-                />
-              )}
-
-              <Divider />
-              <FormControlLabel
-                sx={{ alignSelf: 'flex-end', mr: 0 }}
-                labelPlacement="start"
-                control={
-                  <Switch
-                    size="small"
-                    checked={campo.obrigatorio}
-                    onChange={(e) =>
-                      mudar(i, { obrigatorio: e.target.checked })
-                    }
+                {DE_ESCOLHA.includes(campo.tipo) && (
+                  <EditorDeOpcoes
+                    tipo={campo.tipo}
+                    opcoes={campo.opcoes ?? []}
+                    onChange={(opcoes) => mudar(i, { opcoes })}
                   />
-                }
-                label={
-                  <Typography variant="body2" sx={{ mr: 1 }}>
-                    Obrigatório
-                  </Typography>
-                }
-              />
-            </Stack>
-          </Paper>
+                )}
+              </Box>
+            )}
+
+            <FormControlLabel
+              sx={{
+                gridArea: 'chave',
+                justifySelf: 'end',
+                gap: 1,
+                m: 0,
+                '& .MuiFormControlLabel-label': {
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: 'text.secondary',
+                },
+              }}
+              labelPlacement="start"
+              label="Obrigatório"
+              control={
+                <Switch
+                  inputProps={{ 'aria-label': `Obrigatório: ${nome}` }}
+                  checked={campo.obrigatorio}
+                  onChange={(e) => mudar(i, { obrigatorio: e.target.checked })}
+                />
+              }
+            />
+          </Box>
         );
       })}
 
-      <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Button
+          variant="outlined"
           startIcon={<Add />}
           disabled={cheio}
           onClick={(e) => setMenu(e.currentTarget)}
-          sx={{ textTransform: 'none' }}
         >
           Adicionar campo
         </Button>
         {cheio && (
-          <Chip
-            size="small"
-            label={`Até ${LIMITES.campos} campos`}
-            sx={{ ml: 1 }}
-          />
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            Até {LIMITES.campos} campos
+          </Typography>
         )}
-        <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+        <Menu
+          anchorEl={menu}
+          open={!!menu}
+          onClose={() => setMenu(null)}
+          slotProps={{
+            paper: {
+              sx: {
+                width: 260,
+                maxHeight: 360,
+                '& .MuiListSubheader-root': {
+                  fontSize: 12,
+                  fontWeight: 600,
+                  lineHeight: '28px',
+                  color: 'text.secondary',
+                  backgroundColor: 'transparent',
+                },
+                '& .MuiMenuItem-root': {
+                  gap: 1.5,
+                  minHeight: { xs: 44, lg: 36 },
+                  fontSize: 14,
+                  fontWeight: 500,
+                  '& svg': {
+                    fontSize: 18,
+                    color: 'primary.main',
+                    transition: 'transform .2s',
+                  },
+                  '&:hover svg': { transform: 'scale(1.14)' },
+                },
+              },
+            },
+          }}
+        >
           <ListSubheader>Pergunta própria</ListSubheader>
-          {TIPOS_PROPRIOS.map((tipo) => (
-            <MenuItem
-              key={tipo}
-              onClick={() =>
-                adicionar({
-                  id: novoId(),
-                  tipo,
-                  rotulo: '',
-                  obrigatorio: false,
-                  ...(DE_ESCOLHA.includes(tipo) && { opcoes: [''] }),
-                })
-              }
-            >
-              {NOME_DO_TIPO[tipo]}
-            </MenuItem>
-          ))}
-          {faltam.length > 0 && <Divider />}
+          {TIPOS_PROPRIOS.map((tipo) => {
+            const Icone = ICONE_DO_TIPO[tipo];
+            return (
+              <MenuItem
+                key={tipo}
+                onClick={() =>
+                  adicionar({
+                    id: novoId(),
+                    tipo,
+                    rotulo: '',
+                    obrigatorio: false,
+                    ...(DE_ESCOLHA.includes(tipo) && { opcoes: [''] }),
+                  })
+                }
+              >
+                <Icone />
+                {NOME_DO_TIPO[tipo]}
+              </MenuItem>
+            );
+          })}
           {faltam.length > 0 && <ListSubheader>Campos prontos</ListSubheader>}
-          {faltam.map((campo) => (
-            <MenuItem key={campo.id} onClick={() => adicionar(campo)}>
-              {campo.rotulo}
-            </MenuItem>
-          ))}
+          {faltam.map((campo) => {
+            const Icone = ICONE_DO_TIPO[campo.tipo];
+            return (
+              <MenuItem key={campo.id} onClick={() => adicionar(campo)}>
+                <Icone />
+                {campo.rotulo}
+              </MenuItem>
+            );
+          })}
         </Menu>
       </Box>
-    </Stack>
-  );
-}
-
-/**
- * O formulário como o candidato vai ver, ao vivo enquanto o admin edita, num
- * Paper só dele. É só para olhar: os campos não respondem a clique, teclado
- * nem leitor de tela (`inert`), para quem monta o formulário não confundir a
- * prévia com o editor.
- */
-export function PreviaDoFormulario({ campos }: { campos: Campo[] }) {
-  return (
-    /**
-     * A moldura um tom abaixo e tracejada, e o formulário num Paper dentro dela,
-     * como uma telinha: dentro do Paper do cadastro, a prévia num Paper igual
-     * ficava da mesma cor e não parecia amostra.
-     */
-    <Box
-      sx={{
-        borderRadius: 3,
-        border: '1px dashed',
-        borderColor: 'divider',
-        bgcolor: 'background.default',
-        p: { xs: 1.5, sm: 2 },
-      }}
-    >
-      <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 0.5 }}>
-        <VisibilityOutlined sx={{ fontSize: 20, color: 'text.secondary' }} />
-        <Typography fontWeight={800}>Prévia</Typography>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Como o candidato vê o formulário. Só para conferir: edite ao lado.
-      </Typography>
-
-      <Paper
-        // `inert` tira cliques, foco e leitor de tela de tudo aqui dentro
-        {...{ inert: '' }}
-        aria-hidden
-        sx={{
-          borderRadius: 2,
-          p: { xs: 2, sm: 2.5 },
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-      >
-        <Stack spacing={2.5}>
-          <Box>
-            <Typography fontWeight={700} sx={{ mb: 0.5 }}>
-              Seus dados
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Nome, e-mail e celular vêm do perfil do candidato.
-            </Typography>
-          </Box>
-          {campos.map((campo) => (
-            <CampoDoFormulario
-              key={campo.id}
-              campo={{
-                ...campo,
-                rotulo: campo.rotulo.trim() || 'Pergunta sem título',
-                opcoes: campo.opcoes?.filter((o) => o.trim()),
-              }}
-              valor={undefined}
-              onChange={() => undefined}
-              curriculo={null}
-              onCurriculo={() => undefined}
-            />
-          ))}
-          <Button variant="contained" disabled sx={{ alignSelf: 'flex-end' }}>
-            Enviar candidatura
-          </Button>
-        </Stack>
-      </Paper>
     </Box>
   );
 }

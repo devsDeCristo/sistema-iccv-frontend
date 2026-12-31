@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert } from '@mui/material';
 import { AllInbox, HowToReg } from '@mui/icons-material';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { NavTabs } from '../../../components/navTabs';
 import { Header } from '../../../components/header';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { Buscando } from '../../../components/loading/buscando';
 import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
 import {
@@ -51,11 +52,17 @@ function SolicitacoesAdmin() {
   // outra igreja: volta para a primeira página
   useEffect(() => mudarFiltros({ page: 1 }), [churchId]);
 
-  const { data, isFetching } = useSolicitacoesDaIgreja(churchId, {
-    ...filtros,
-    ...(abaAtual !== 'todas' && { etapa: abaAtual }),
-  });
-  const contagens = data?.contagens ?? {};
+  const { data, isError, isFetching, refetch } = useSolicitacoesDaIgreja(
+    churchId,
+    {
+      ...filtros,
+      ...(abaAtual !== 'todas' && { etapa: abaAtual }),
+    }
+  );
+  const carregando = isFetching && !data;
+  // enquanto carrega, a aba fica sem número em vez de dizer zero
+  const contagem = (valor: string) =>
+    data ? (data.contagens[valor] ?? 0) : undefined;
   const aberta = data?.items.find((s) => s.id === abertaId) ?? null;
 
   return (
@@ -64,73 +71,89 @@ function SolicitacoesAdmin() {
         title="Solicitações"
         modulo="solicitacoes"
         description="O que os ministérios pedem à igreja"
-        acaoAoLado
+        lugarDaMarcaDagua={{ left: 460 }}
+        resumo={
+          churchId &&
+          carregando && <Buscando>Buscando as solicitações</Buscando>
+        }
       >
         <ChurchScopeBar escopo={escopo} oQueMuda="as solicitações" />
       </Header>
 
-      {escopo.precisaEscolher ? (
-        <Alert severity="info">
-          Escolha no topo da página de qual igreja são as solicitações: cada
-          igreja recebe as dos seus membros.
-        </Alert>
-      ) : escopo.semIgreja ? (
-        <Alert severity="info">
-          Você não é admin nem tesouraria de nenhuma igreja. As solicitações são
-          por igreja, e quem decide é o pastor e a tesouraria dela.
-        </Alert>
+      {!churchId ? (
+        <EstadoVazio
+          modulo="solicitacoes"
+          titulo={
+            escopo.semIgreja
+              ? 'Você não é admin nem tesouraria de nenhuma igreja'
+              : 'Escolha a igreja'
+          }
+        >
+          {escopo.semIgreja
+            ? 'As solicitações são por igreja, e quem decide é o pastor e a tesouraria dela.'
+            : 'Escolha no topo da página de qual igreja são as solicitações: cada igreja recebe as dos seus membros.'}
+        </EstadoVazio>
       ) : (
         <>
-          <NavTabs
-            fullWidth
-            value={abaAtual}
-            onChange={(valor) => {
-              setAba(valor);
-              mudarFiltros({ page: 1 });
-            }}
-            sx={{ mb: 2 }}
-            options={[
-              {
-                value: 'todas',
-                label: 'Todas',
-                icon: <AllInbox fontSize="small" />,
-                contagem: contagens.todas ?? 0,
-              },
-              // só para quem decide: o admin que acompanha não tem vez
-              ...(lado
-                ? [
-                    {
-                      value: 'sua-vez',
-                      label: 'Sua vez',
-                      icon: <HowToReg fontSize="small" />,
-                      contagem: contagens['sua-vez'] ?? 0,
-                    },
-                  ]
-                : []),
-              ...ETAPAS.map(({ valor, rotulo, Icone }) => ({
-                value: valor,
-                label: rotulo,
-                icon: <Icone fontSize="small" />,
-                contagem: contagens[valor] ?? 0,
-              })),
-            ]}
-          />
           <ListaDaIgreja
+            abas={
+              <NavTabs
+                value={abaAtual}
+                onChange={(valor) => {
+                  setAba(valor);
+                  mudarFiltros({ page: 1 });
+                }}
+                sx={{
+                  '& .MuiTab-root': { px: { xs: 1.5, lg: 1.25 }, gap: 0.75 },
+                  '& .MuiTab-iconWrapper': { m: 0, fontSize: 18 },
+                  // onde não cabe tudo, só o nome e o número
+                  '@media (max-width: 1535.95px)': {
+                    '& .MuiTab-iconWrapper': { display: 'none' },
+                  },
+                  '& .MuiTabs-scrollButtons.Mui-disabled': { display: 'none' },
+                }}
+                options={[
+                  {
+                    value: 'todas',
+                    label: 'Todas',
+                    icon: <AllInbox />,
+                    contagem: contagem('todas'),
+                  },
+                  // só para quem decide: o admin que acompanha não tem vez
+                  ...(lado
+                    ? [
+                        {
+                          value: 'sua-vez',
+                          label: 'Sua vez',
+                          icon: <HowToReg />,
+                          contagem: contagem('sua-vez'),
+                        },
+                      ]
+                    : []),
+                  ...ETAPAS.map(({ valor, rotulo, Icone }) => ({
+                    value: valor,
+                    label: rotulo,
+                    icon: <Icone />,
+                    contagem: contagem(valor),
+                  })),
+                ]}
+              />
+            }
             solicitacoes={data?.items ?? []}
             total={data?.total ?? 0}
-            carregando={isFetching && !data}
+            carregando={carregando}
+            erro={isError}
+            onTentar={refetch}
             filtros={filtros}
             onFiltros={mudarFiltros}
             onAbrir={(s) => setAbertaId(s.id)}
           />
-          {churchId && (
-            <ModalDaSolicitacao
-              churchId={churchId}
-              solicitacao={aberta}
-              papel={papel}
-              onClose={() => setAbertaId(null)}
-            />
-          )}
+          <ModalDaSolicitacao
+            churchId={churchId}
+            solicitacao={aberta}
+            papel={papel}
+            onClose={() => setAbertaId(null)}
+          />
         </>
       )}
     </PageStyle>

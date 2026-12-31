@@ -1,16 +1,14 @@
 import {
   alpha,
-  Backdrop,
   Box,
-  Fade,
-  IconButton,
-  Modal,
   Skeleton,
   Stack,
   Typography,
   useTheme,
 } from '@mui/material';
-import { Close, HistoryToggleOff } from '@mui/icons-material';
+import { HistoryToggleOff } from '@mui/icons-material';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 import {
   formatCurrency,
   formatDateTime,
@@ -133,7 +131,7 @@ function tituloDoPasso(passo: PaymentLog): string {
 
   if (passo.action.startsWith('create')) {
     return mudouDeStatus
-      ? `Cobrança criada · ${PAYMENT_STATUS(virou as PaymentStatus)}`
+      ? `Cobrança criada: ${PAYMENT_STATUS(virou as PaymentStatus)}`
       : 'Cobrança criada';
   }
 
@@ -142,7 +140,6 @@ function tituloDoPasso(passo: PaymentLog): string {
     : 'Cobrança atualizada';
 }
 
-/** Um passo da linha do tempo: bolinha, fio, e o que aconteceu */
 /**
  * O gateway de cada passo, em ordem cronológica.
  *
@@ -173,6 +170,7 @@ function gatewayDeCadaPasso(
   return porPasso;
 }
 
+/** Um passo da linha do tempo: bolinha, fio, e o que aconteceu */
 function Passo({
   passo,
   ultimo,
@@ -197,9 +195,9 @@ function Passo({
   const respostaDoGateway =
     passo.source === 'WEBHOOK' || passo.source === 'CRON';
   const origem = veioDeAlguem
-    ? `${ORIGEM[passo.source]} · ${passo.actorName}`
+    ? `${ORIGEM[passo.source]}, ${passo.actorName}`
     : respostaDoGateway && gateway
-      ? `${ORIGEM[passo.source]} · ${PROVIDER_LABEL[gateway] ?? gateway}`
+      ? `${ORIGEM[passo.source]}, ${PROVIDER_LABEL[gateway] ?? gateway}`
       : ORIGEM[passo.source];
 
   const detalhes = Object.entries(passo.changes ?? {})
@@ -247,16 +245,16 @@ function Passo({
           gap={1}
           flexWrap="wrap"
         >
-          <Typography sx={{ fontSize: 14.5, fontWeight: 600 }}>
+          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
             {tituloDoPasso(passo)}
           </Typography>
-          <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
-            {formatDateTime(passo.createdAt)} · {tempoRelativo(passo.createdAt)}
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            {formatDateTime(passo.createdAt)}, {tempoRelativo(passo.createdAt)}
           </Typography>
         </Stack>
 
         {/* de onde veio é a primeira pergunta do caixa: gente ou máquina? */}
-        <Typography sx={{ mt: 0.15, fontSize: 12.5, color: 'text.secondary' }}>
+        <Typography sx={{ mt: 0.15, fontSize: 13, color: 'text.secondary' }}>
           {origem}
         </Typography>
 
@@ -264,12 +262,12 @@ function Passo({
           <Typography
             sx={{
               mt: 0.5,
-              fontSize: 12.5,
+              fontSize: 13,
               color: 'text.primary',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {detalhes.join(' · ')}
+            {detalhes.join('; ')}
           </Typography>
         )}
       </Box>
@@ -293,8 +291,6 @@ export function ModalPaymentHistory({
   pagamentos,
   onTrocarPagamento,
 }: ModalPaymentHistoryProps) {
-  const theme = useTheme();
-
   const { data, isLoading } = useGetPaymentLogs(
     { eventId, paymentId: payment?.id, limit: 100 },
     { enabled: open && !!eventId && !!payment?.id }
@@ -304,95 +300,54 @@ export function ModalPaymentHistory({
   const gateways = gatewayDeCadaPasso(passos, payment?.provider);
 
   return (
-    <Modal
+    <ResponsiveModal
       open={open}
       onClose={handleClose}
-      closeAfterTransition
-      slots={{ backdrop: Backdrop }}
+      maxWidth="sm"
+      title="Histórico da cobrança"
+      subtitulo={[
+        payment?.fullName,
+        payment?.amount !== undefined && formatCurrency(payment.amount),
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
-      <Fade in={open}>
-        <Box
-          sx={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: { xs: '95%', sm: 560 },
-            bgcolor: theme.palette.background.paper,
-            borderRadius: 2,
-            p: 3,
-            boxShadow: 10,
-          }}
+      <AbasDosPagamentos
+        pagamentos={pagamentos}
+        atual={payment}
+        onTrocar={onTrocarPagamento}
+      />
+      {isLoading ? (
+        <Stack gap={2}>
+          {[0, 1, 2].map((linha) => (
+            <Skeleton key={linha} variant="rounded" height={58} />
+          ))}
+        </Stack>
+      ) : passos.length === 0 ? (
+        // a cobrança mexida antes de a trilha existir abre vazia: sem o aviso
+        // isso pareceria defeito
+        <EstadoVazio
+          solto
+          desenho={
+            <HistoryToggleOff
+              sx={{ '&&': { fontSize: 40 }, color: 'text.secondary' }}
+            />
+          }
+          titulo="Nenhum movimento registrado nesta cobrança"
         >
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="flex-start"
-            gap={1}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography fontSize={20} fontWeight={600}>
-                Histórico da cobrança
-              </Typography>
-              <Typography fontSize={13} color="text.secondary" noWrap>
-                {payment?.fullName}
-                {payment?.amount !== undefined &&
-                  ` · ${formatCurrency(payment.amount)}`}
-              </Typography>
-            </Box>
-            <IconButton onClick={handleClose} size="small">
-              <Close />
-            </IconButton>
-          </Stack>
-
-          <AbasDosPagamentos
-            pagamentos={pagamentos}
-            atual={payment}
-            onTrocar={onTrocarPagamento}
+          O histórico passa a contar a partir da primeira alteração feita depois
+          que ele entrou no ar.
+        </EstadoVazio>
+      ) : (
+        passos.map((passo, indice) => (
+          <Passo
+            key={passo.id}
+            passo={passo}
+            ultimo={indice === passos.length - 1}
+            gateway={gateways.get(passo.id)}
           />
-
-          <Box sx={{ mt: 2.5, maxHeight: '65vh', overflowY: 'auto', pr: 1 }}>
-            {isLoading ? (
-              <Stack gap={2}>
-                {[0, 1, 2].map((linha) => (
-                  <Skeleton key={linha} variant="rounded" height={58} />
-                ))}
-              </Stack>
-            ) : passos.length === 0 ? (
-              <Stack alignItems="center" gap={1} sx={{ py: 4, px: 2 }}>
-                <HistoryToggleOff
-                  sx={{ fontSize: 34, color: 'text.disabled' }}
-                />
-                <Typography fontSize={14} color="text.secondary">
-                  Nenhum movimento registrado nesta cobrança.
-                </Typography>
-                {/* honestidade sobre o começo da trilha: cobrança mexida antes
-                    de ela existir abre vazia, e sem esta linha isso pareceria
-                    defeito */}
-                <Typography
-                  fontSize={12}
-                  color="text.disabled"
-                  textAlign="center"
-                >
-                  O histórico passa a contar a partir da primeira alteração
-                  feita depois que ele entrou no ar.
-                </Typography>
-              </Stack>
-            ) : (
-              <Stack>
-                {passos.map((passo, indice) => (
-                  <Passo
-                    key={passo.id}
-                    passo={passo}
-                    ultimo={indice === passos.length - 1}
-                    gateway={gateways.get(passo.id)}
-                  />
-                ))}
-              </Stack>
-            )}
-          </Box>
-        </Box>
-      </Fade>
-    </Modal>
+        ))
+      )}
+    </ResponsiveModal>
   );
 }

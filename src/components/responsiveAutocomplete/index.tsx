@@ -236,6 +236,7 @@ function ResponsiveAutocomplete<
 
         <Box sx={{ height: GRID_HEIGHT, width: '100%' }}>
           <DataGrid
+            ignoreDiacritics
             rows={rows}
             columns={columns}
             loading={props.loading}

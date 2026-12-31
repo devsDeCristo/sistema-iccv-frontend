@@ -1,4 +1,5 @@
 import { alpha, Box, keyframes, useTheme } from '@mui/material';
+import { APARELHO_FRACO } from '../../../../utils/movimento';
 
 /** Onde fica cada grupo e o caminho do celular até ele */
 const GRUPOS = [
@@ -58,7 +59,7 @@ function RedeDeGrupos({
           strokeDasharray: '2 7',
           strokeLinecap: 'round',
           animation:
-            situacao === 'esperando'
+            situacao === 'esperando' && !APARELHO_FRACO
               ? `${espera} 1.2s linear infinite`
               : undefined,
         },

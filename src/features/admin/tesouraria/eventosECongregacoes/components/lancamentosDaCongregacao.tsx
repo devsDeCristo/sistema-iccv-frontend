@@ -1,13 +1,9 @@
 import { useState } from 'react';
-import { MenuItem, Paper, TextField } from '@mui/material';
+import { MenuItem, TextField } from '@mui/material';
 
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../../components/listPageStyles';
+import { ErroAoBuscar } from '../../components/erroAoBuscar';
 import { useLancamentosDaTesouraria } from '../api';
 import { LancamentosDaTesouraria } from './lancamentosDaTesouraria';
-import { propsDeSelectDeFiltro } from '../../../../../components/filtroDeLista';
 
 const ANO = 'ANO';
 
@@ -33,10 +29,11 @@ function LancamentosDaCongregacao({
 }) {
   const ano = String(new Date().getFullYear());
   const [periodo, setPeriodo] = useState(ANO);
-  const { data: lancamentos } = useLancamentosDaTesouraria(
-    churchId,
-    tesourariaId
-  );
+  const {
+    data: lancamentos,
+    isError,
+    refetch,
+  } = useLancamentosDaTesouraria(churchId, tesourariaId);
 
   const doAno = (lancamentos ?? []).filter((l) => l.data.startsWith(ano));
   const meses = [...new Set(doAno.map((l) => l.data.slice(0, 7)))]
@@ -45,31 +42,30 @@ function LancamentosDaCongregacao({
   const visiveis =
     periodo === ANO ? doAno : doAno.filter((l) => l.data.startsWith(periodo));
 
+  if (isError && !lancamentos) {
+    return <ErroAoBuscar oQue="os lançamentos" onTentar={() => refetch()} />;
+  }
+
   return (
     <>
-      <Paper
-        sx={{ ...superficieSx, ...barraLarguraCheiaNoCelularSx, p: 2, mb: 2 }}
+      <TextField
+        select
+        label="Período"
+        value={periodo}
+        onChange={(e) => setPeriodo(e.target.value)}
+        sx={{ width: { xs: '100%', sm: 220 }, mb: 2 }}
       >
-        <TextField
-          select
-          {...propsDeSelectDeFiltro}
-          size="small"
-          label="Período"
-          value={periodo}
-          onChange={(e) => setPeriodo(e.target.value)}
-          sx={{ width: { xs: '100%', sm: 220 } }}
-        >
-          <MenuItem value={ANO}>Ano de {ano}</MenuItem>
-          {meses.map((m) => (
-            <MenuItem key={m} value={m}>
-              {nomeDoMes(m)}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Paper>
+        <MenuItem value={ANO}>Ano de {ano}</MenuItem>
+        {meses.map((m) => (
+          <MenuItem key={m} value={m}>
+            {nomeDoMes(m)}
+          </MenuItem>
+        ))}
+      </TextField>
 
       <LancamentosDaTesouraria
         lancamentos={visiveis}
+        carregando={!lancamentos}
         periodo={
           periodo === ANO
             ? `Em ${ano}`

@@ -36,7 +36,7 @@ function AbasDosPagamentos({
         value: pagamento.id,
         label: descreverPagamento(pagamento),
       }))}
-      sx={{ mt: 2 }}
+      sx={{ mb: 2 }}
     />
   );
 }

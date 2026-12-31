@@ -7,10 +7,13 @@ equipes e transporte também (`docs/admin-quartos-equipes-transporte.md`).
 
 ## Abas do painel
 
-- **Inscritos** (`usuarios`), **Lista de Espera** (`lista-espera`),
-  **Tesouraria** (`pagamentos`), **Pedidos de Produtos** (`produtos`),
-  **Quartos**, **Equipes**, **Transporte**, **Presença e certificados**
-  (`certificados`).
+- **Inscritos** (`usuarios`), **Espera** (`lista-espera`), **Tesouraria**
+  (`pagamentos`), **Pedidos** (`produtos`), **Quartos**, **Equipes**,
+  **Transporte**, **Presença** (`certificados`). Os endereços não mudaram.
+- **Uma aba por arquivo**, em `components/painel/` (`abaInscritos`, `abaEspera`,
+  `abaTesouraria`, `abaPedidos`, `abaLugares`, `abaPresenca`). A página só tem a
+  rota, as permissões, as consultas e o que se guarda ao trocar de aba (busca e
+  filtros).
 - **Quem vê o quê:**
   - Quem administra a igreja do evento (`isAdminDoEvento`, via `useEventRole`)
     vê as oito. É o perfil **efetivo no evento**, não o perfil geral da pessoa —
@@ -23,47 +26,40 @@ equipes e transporte também (`docs/admin-quartos-equipes-transporte.md`).
     ver `docs/admin-eventos.md`, seção Módulos.
   - Link direto para uma aba bloqueada volta para a primeira aba liberada,
     assim que o perfil no evento é resolvido.
-- **Check-in:** botão "Abrir check-in" na linha das abas, à direita e alinhado
-  a elas (no celular, embaixo das abas), só para quem administra o evento —
-  abre a tela cheia de check-in (`docs/checkin.md`), fora das abas. Na aba
-  Tesouraria, o "Esconder valores" fica ao lado dele (`docs/admin-pagamentos.md`).
-  Os botões não encolhem: no aperto, quem cede são as abas, que rolam.
-- **Cabeçalho compacto:** nome do evento em 18px e, embaixo, o período com
-  ícone de calendário; menos respiro no topo da página. Ver
-  `docs/layout-e-navegacao.md` (`Header` `compacto`).
-- **Editar evento:** um lápis colado no fim do nome (`aoLadoDoTitulo` do
-  `Header`, na linha da última palavra), com a dica "Editar evento"; leva para
-  a edição. Só para quem pode editar — a mesma regra do "Editar" da
-  lista de eventos: admin da igreja, admin deste evento ou super admin
-  (`isAdminDoEvento`).
+- **Faixa do evento** (`TopoDoPainel`), escura nos dois temas, com a cena do tipo
+  do evento: voltar para Eventos, nome, período, local e quanto falta ("12 dias
+  para começar", "Acontecendo agora, dia 1 de 3" ou "Evento encerrado"). As abas
+  ficam no pé dela, com a quantidade em Inscritos, Espera, Quartos e Equipes (só
+  do que já foi buscado: as outras custariam uma consulta cada). No aperto, as
+  abas rolam.
+- **Só quem administra o evento** (`isAdminDoEvento`) tem na faixa o lápis
+  **Editar evento** e o **Abrir check-in** (`docs/checkin.md`).
+- **As tabelas** usam a mesma casca (`TabelaDoPainel`): título com a contagem,
+  Colunas (o número diz quantas estão escondidas), Filtros, Densidade e
+  Exportar, 25/50/100 por página. As colunas menos usadas começam escondidas; na
+  tela média e no celular saem mais algumas, e a pessoa religa em "Colunas".
+  O CSV leva todas, mesmo as escondidas; a impressão, só as da tela.
 
 Arquivo: `src/pages/admin/events/details/index.tsx`.
 
-## Aba Presença e certificados (`ListaDePresenca`)
+## Aba Presença (`AbaPresenca`)
 
 Só para quem administra o evento. Regras no backend, `docs/certificados.md`.
 Se o evento emite certificado, e quem assina, é do cadastro e da edição do
 evento, na etapa Módulos (`docs/admin-eventos.md`).
 
-- No formato das outras abas com lista: a **barra de busca** — busca por nome
-  e o filtro **Presença** (Todos os inscritos, Presentes, Ausentes) — e a
-  tabela.
-- A lista de presença na tela, sem PDF: todos os inscritos com a **foto**, **Nome/Crachá**
-  (o nome e, embaixo, o do crachá — o padrão da lista de inscritos),
-  **inscrição** (o tipo — "Lote 1" — e, embaixo, o grupo; quem tem mais de uma
-  mostra todas) e o chip "Presente · 05/02 às 08:12" ou "Ausente". A busca acha
-  pelo nome ou pelo nome no crachá. No celular a inscrição sai e o chip fica só
-  "Presente", para a linha caber.
-- Cada presente tem nos **três pontinhos** da linha "Baixar certificado".
-- As **caixas** marcam vários, como na lista de usuários, e a barra flutuante
-  (`BarraDeSelecao`) gera os marcados num PDF só. Ausente não tem caixa nem
-  menu.
-- **Situação do certificado** (`SituacaoDoCertificado`), na barra de busca,
-  à direita (embaixo do campo no celular): um selo discreto, não um alerta.
-  Ligado, "Certificado ligado · 20 horas" e onde baixar; desligado,
-  "Certificado desligado" com o botão **Ligar**, que leva para a edição do
-  evento. Desligado, as caixas seguem, mas a barra só conta e limpa, e o item
-  do menu fica apagado.
+- **Busca** por nome ou nome no crachá e **Todos / Chegaram / Faltam**.
+- **Situação do certificado**, na mesma linha: "Certificado ligado, 20 horas"
+  com **Mudar**, ou "Certificado desligado" com **Ligar**; os dois levam para a
+  edição do evento.
+- **Tabela:** o título diz "176 chegaram, faltam 58"; antes do evento, quantos
+  inscritos e quando o check-in começa. Colunas: a pessoa (nome e crachá), a
+  inscrição (tipo e grupo; sai no celular) e a presença ("Chegou" com a hora, ou
+  "Não chegou").
+- Quem chegou tem **⋮ › Baixar certificado** e a **caixa** para baixar vários
+  num PDF só, pela `BarraDeSelecao`. Quem não chegou não tem nem um nem outro.
+  Com o certificado desligado, a barra só conta e limpa, e o item do menu fica
+  apagado.
 - Os PDFs saem do servidor, na fila do quadrante e dos crachás
   (`baixarPdfNaFila`, em `src/utils/pdfNaFila.ts`, que manda por POST quando
   há corpo e lê a mensagem de recusa do servidor).
@@ -72,21 +68,16 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
 
 ## Aba Inscritos
 
-- **Cards de resumo** (`CardsRegistrations`), acima da lista:
-  - **Inscritos:** soma de `registered` de todas as regras — conta inscrição,
-    não pessoa (quem está em dois grupos entra duas vezes, porque ocupa duas
-    vagas).
-  - **Vagas restantes** e **Ocupação:** somam só grupos com `capacity`
-    preenchida; sem nenhum grupo com teto, os dois cards mostram "—" em vez de
-    fingir lotação zero.
-  - **Liberações pendentes:** menores de idade com `minorApprovalStatus ===
-    'PENDING'` — conta pessoa, não inscrição, porque a autorização vale para
-    todos os grupos em que ela estiver.
-- **Abas por grupo de inscrição:** dentro da lista, cada grupo do evento vira
-  uma aba; a grade filtra só os inscritos daquele grupo. Embaixo do nome, cada
-  aba mostra inscritos/vagas e a ocupação (ex.: "12/40 30%") num chip que enche até a ocupação (amarelo a partir de 80%, vermelho lotado), somando as regras do grupo; grupo
-  sem teto mostra só os inscritos. Lista de espera não entra na conta. Vem do
-  campo `apoio` do `NavTabs`.
+- **Régua de grupos** (`ReguaDeGrupos`): um grupo por vez, com inscritos/vagas,
+  a barrinha e "Lotado" ou quantas restam; grupo sem teto mostra só os
+  inscritos. A espera não entra na conta. Com mais de quatro grupos, **Todos os
+  grupos** abre uma janela com busca.
+- **Totais do evento**, ao lado do título da tabela: "No evento, 60 de 80 vagas
+  (75%), restam 20". Conta inscrição, não pessoa (quem está em dois grupos ocupa
+  duas vagas), e as vagas só dos grupos com teto.
+- **Menores aguardando liberação:** botão em amarelo com quantos são, só quando
+  há; clicar mostra só eles. Conta pessoa, porque a autorização vale para todos
+  os grupos.
 - **Busca:** por nome, CPF ou nome do crachá, mais busca exata por id — é o que
   a leitura do QR do crachá joga no campo, para achar a inscrição bipada.
 - **Filtros** (modal `FilterModal`, regras em
@@ -105,18 +96,18 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
     contam juntas. O bairro se limita à cidade escolhida, e trocar a cidade
     solta o bairro.
 
-  O modal abre com os filtros aplicados (cancelar não deixa rascunho). O selo
-  sobre o botão "Filtros" conta os de pé — idade e localidade contam um cada.
-- **Exportar:** CSV, XLSX ou PDF, com escopo (selecionados na grade / filtrados
+  O modal abre com os filtros aplicados (cancelar não deixa rascunho). O
+  botão diz quantos estão de pé ("Filtros (2)") — idade e localidade contam um cada.
+- **Baixar › Exportar a lista:** Excel, CSV ou PDF, escolhido na janela, com escopo (selecionados na grade / filtrados
   na tela / todos os inscritos do evento), agrupamento (nenhum, por equipe, por
   quarto, por grupo de inscrição), ordenação (alfabética ou ordem de
   inscrição), colunas escolhidas à mão ou por modelo pronto (ex.: "PDF por
   equipe", que já vem com líder em destaque, telefone, quarto e dados de
   saúde). Modelo só pré-preenche — tudo continua editável depois de escolhido.
   PDF de equipe filtra aniversariantes do mês do evento quando o modelo pedir.
-- **PDF Envelopes / PDF Crachás:** geram a partir da mesma fotografia da grade
+- **Baixar › PDF dos crachás / PDF dos envelopes:** geram a partir da mesma fotografia da grade
   (filtro e seleção aplicados) — documentado em `docs/admin-pdfs.md`.
-- **Nova Inscrição** (só quem administra o evento): inscreve uma ou mais
+- **Inscrever** (só quem administra o evento): inscreve uma ou mais
   pessoas já cadastradas no sistema, direto no grupo/regra da aba aberta —
   não cria cadastro novo, só a vincula ao evento. Envia uma inscrição de cada
   vez, em sequência.
@@ -133,9 +124,9 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   - **Homônimos:** a chave da opção é o id da pessoa, não o nome — com nomes
     repetidos o React reaproveitava itens errados.
 - **Ações por linha** (menu de três pontos):
-  - **Ver detalhes do usuário** (só quem administra): abre o cadastro da
+  - **Ver cadastro** (só quem administra): abre o cadastro da
     pessoa.
-  - **Baixar Crachá:** aberto a todo mundo que vê a aba.
+  - **Baixar crachá:** aberto a todo mundo que vê a aba.
   - **Alterar inscrição** (só quem administra, e só com abas de grupo): abre
     o modal `ModalAlterarInscricao` para trocar a regra da pessoa no grupo da
     aba aberta, ou levá-la para outro grupo, escolhendo a regra de lá. Grupo em
@@ -196,7 +187,7 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   nascimento vem como meia-noite UTC, e no horário de Brasília cairia no dia
   anterior, tirando um ano de quem faz aniversário no dia (`idadeNoEvento`, em
   `utils/filtroDeInscritos.ts`).
-- **Regra:** a descrição da regra em que a pessoa se inscreveu no grupo da aba aberta (sem abas, todas as dela, uma por linha). Só o nome, sem o valor, num chip azul (`CustomChip` com `chips.info`, a cor neutra: verde, laranja e vermelho já dizem estado na Liberação). Ordena e filtra por ela. Vem do `groupsRegistration[].roles` que o `GET /events/:idEvent/users` já devolvia. Serve para conferir quem ficou em qual valor, principalmente os inscritos pelo painel antes da escolha de regra, que entravam sempre na primeira regra do grupo.
+- **Regra:** a descrição da regra em que a pessoa se inscreveu no grupo aberto. Só o nome, sem o valor. Ordena e filtra por ela. Vem do `groupsRegistration[].roles` que o `GET /events/:idEvent/users` já devolvia. Serve para conferir quem ficou em qual valor, principalmente os inscritos pelo painel antes da escolha de regra, que entravam sempre na primeira regra do grupo.
 - **Data da inscrição:** a data e, embaixo, a hora (horário local). A
   ordenação segue pela data e hora; a exportação sai com as duas juntas.
 - **Liberação de menor** (coluna "Liberação"): selo colorido que responde
@@ -212,26 +203,26 @@ evento, na etapa Módulos (`docs/admin-eventos.md`).
   Clicável só quando há algo a decidir ou rever (não é `NOT_REQUIRED`) e só
   para quem administra — abre o modal de aprovação.
 
-Arquivos: `src/features/admin/events/components/listUsers.tsx`, `cardsRegistrations.tsx`, `filtersUserModal.tsx`, `modalAddUser.tsx`, `components/exportUsers/*`.
+Arquivos: `src/features/admin/events/components/painel/abaInscritos.tsx`, `reguaDeGrupos.tsx`, `../filtersUserModal.tsx`, `modalAddUser.tsx`, `components/exportUsers/*`.
 
 ## Adicionar inscritos pelo painel (`ModalAddUserOnEvent`)
 
-Na aba de um grupo, "Adicionar usuário(s)" abre o modal "Adicionar inscritos" (`ResponsiveModal`: no meio da tela no desktop, painel que sobe de baixo no celular), com o nome do grupo embaixo do título.
+Num grupo, **Inscrever** abre a janela "Inscrever em <grupo>". Com poucas vagas ou sem nenhuma, ela avisa que quem passar vai para a espera.
 
 - **Busca:** a mesma de Membros (CPF completo ou nome e sobrenome). Escolher alguém o coloca na lista e limpa a busca, pronta para a próxima pessoa. Quem já está inscrito no grupo ou já está na lista aparece desabilitado.
-- **Uma regra por pessoa:** cada linha da lista tem a pessoa (foto, nome, CPF), o seletor de regra (descrição e valor, por exemplo "Adulto · R$ 140,00") e o X para tirar da lista. É a regra que define quanto a pessoa paga: numa família, o pai entra na de adulto e o filho na de criança. A linha nova já vem com a última regra escolhida; com uma regra só no grupo, ela já vem marcada. No celular, a regra desce para baixo do nome.
+- **Uma regra por pessoa:** cada pessoa vira um cartão (foto, nome, CPF) com as regras em botões (descrição e valor) e o X para tirar da lista. É a regra que define quanto a pessoa paga: numa família, o pai entra na de adulto e o filho na de criança. A linha nova já vem com a última regra escolhida; com uma regra só no grupo, ela já vem marcada.
 - **Rodapé:** quantas pessoas e o total a pagar, "Cancelar" e "Inscrever N". O botão fica desabilitado sem ninguém na lista ou com alguma linha sem regra.
 - **Envio:** uma pessoa de cada vez (a vaga é disputada e o servidor serializa). Ao final, um aviso só com o resumo ("3 inscritos · 1 na lista de espera (grupo cheio)"). Quem entrou sai da lista; quem falhou fica, com o motivo do servidor embaixo do nome, para trocar a regra ou tirar da lista e tentar de novo. Com tudo certo, o modal fecha. Enquanto envia, o modal não fecha.
 - **Sem avisos por pessoa:** a chamada vai com `semAvisos` (`postRegisterUserInEvent`), para não sair um aviso por inscrito; a inscrição pelo site continua com os avisos de sempre.
 - **Antes:** o modal recebia só a primeira regra do grupo (`roles[0]`), sem escolha, e todo mundo inscrito pelo painel pagava o valor dela. As pessoas iam num campo só, sem regra individual, e um erro no meio parava o resto.
 - **Servidor:** recusa regra que não seja de um grupo deste evento (`group: { eventId }` em `_registerUserInEventTx`).
 
-Arquivos: `src/features/admin/events/components/modalAddUser.tsx`, `listUsers.tsx`, `api/postRegisterUserInEvent.tsx`.
+Arquivos: `src/features/admin/events/components/modalAddUser.tsx`, `api/postRegisterUserInEvent.tsx`.
 
 ## Aprovação de menor (`ModalGuardianApproval`)
 
 - Aparece para inscrito que precisa de autorização dos pais/responsáveis.
-- **Desenho:** `ResponsiveModal` (folha que sobe de baixo no celular). No topo,
+- **Desenho:** `ResponsiveModal`. No topo,
   foto, nome, idade na data do evento e a situação; abaixo, dois cartões de
   escolha, "Termo assinado" e "Pais no evento", e o que cada um pede.
 - **Termo assinado:** se já veio pelo sistema, um link para baixar. Se não
@@ -254,33 +245,17 @@ Arquivo: `src/features/admin/events/components/modalGuardianApproval.tsx`.
 
 ## Aba Lista de Espera
 
-- Mesma estrutura de abas por grupo e a mesma busca (nome, CPF, nome do
-  crachá) da aba Inscritos, sem os filtros avançados nem exportação.
+- A mesma régua de grupos e a mesma busca da aba Inscritos, na **ordem de
+  chegada** ("1º", "2º"), com quando cada um entrou.
 - **Ações por linha:**
-  - **Registrar no Evento:** abre um modal para escolher **qual inscrito
+  - **Registrar no evento:** abre uma janela para escolher **qual inscrito
     confirmado será substituído** pelo da lista de espera, dentro do mesmo
     grupo/regra. A troca é feita pelo servidor conforme as regras de vaga e
     **não pode ser desfeita** pela tela — o modal avisa antes de confirmar.
-  - **Remover da Lista de Espera:** tira a pessoa da espera, com confirmação;
+  - **Tirar da espera:** tira a pessoa da espera, com confirmação;
     permanente.
 
-Arquivos: `src/features/admin/events/components/listUsersWaitList.tsx`, `modalSendUserEvent.tsx`, `src/features/admin/events/api/putMoveUserFromEvent.tsx`, `deleteUserWaitList.tsx`.
-
-## Ponto encontrado, fora do escopo desta tarefa
-
-- Em `src/features/admin/events/components/listUsers.tsx` (linhas ~543-548)
-  há trecho de JSX comentado — funcionalidade desligada em silêncio (edição de
-  "trabalho"/cargo pela lista). O `ModalEditWork` que ele abriria manda
-  `{ worker }` para `PUT /events/:idEvent/users/:idUser`, que hoje só aceita
-  `roleRegistrationId`: o servidor recusa o pedido, então religar o item sem
-  refazer o modal não funciona. Vale conferir com quem mantém o código se ainda
-  é necessário. (O `<Select>` comentado do `modalAddUser.tsx`, um seletor
-  antigo substituído pelo `Autocomplete`, foi removido.)
-- O modal **Nova Inscrição** da página de detalhes (`pages/admin/events/details`)
-  e o da lista de inscritos são o mesmo componente. Na página de detalhes, o
-  botão que abre o modal está comentado (JSX desligado), e ela não passa as
-  regras: se o botão voltar, precisa passar `regras` (ou um grupo a escolher),
-  senão o seletor de regra vem vazio e nada se inscreve.
+Arquivos: `src/features/admin/events/components/painel/abaEspera.tsx`, `../modalSendUserEvent.tsx`, `src/features/admin/events/api/putMoveUserFromEvent.tsx`, `deleteUserWaitList.tsx`.
 
 ## Exportação CSV sem fórmula (30/11/2026)
 

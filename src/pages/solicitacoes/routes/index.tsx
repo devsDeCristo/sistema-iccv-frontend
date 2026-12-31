@@ -1,6 +1,8 @@
 import { Route } from 'react-router-dom';
-import { Solicitacoes } from '..';
 import { TemaDoModulo } from '../../../components/temaDoModulo';
+import { sobDemanda } from '../../../utils/sobDemanda';
+
+const Solicitacoes = sobDemanda(() => import('..'), 'Solicitacoes');
 
 /** A tela do membro, na área do participante */
 function RoutesSolicitacoes() {
