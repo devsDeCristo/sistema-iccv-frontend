@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactElement, useState } from 'react';
 import {
   Box,
   Button,
@@ -12,16 +12,20 @@ import {
   Typography,
 } from '@mui/material';
 import {
+  Badge,
+  BadgeOutlined,
   CalendarMonthOutlined,
   ChevronLeft,
   ExpandMore,
+  Payments,
+  PaymentsOutlined,
   PeopleOutlined,
+  PhotoCamera,
+  PhotoCameraOutlined,
   PlaceOutlined,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import cenaCursilho from '../../../../assets/eventos/cursilho.svg';
-import cenaOutro from '../../../../assets/eventos/outro.svg';
-import cenaRetiro from '../../../../assets/eventos/retiro.svg';
+import { FundoDaFaixa } from '../../events/components/fundoDaFaixa';
 import { EventDetails } from '../../events/types';
 import { Posto } from '../constants';
 import { CheckinParticipant } from '../types';
@@ -44,16 +48,7 @@ interface TopoDoCheckinProps {
   onPosto: (posto: Posto) => void;
 }
 
-const CENA = {
-  CURSILHO: cenaCursilho,
-  RETIRO: cenaRetiro,
-  OUTRO: cenaOutro,
-};
 const PILULA = 'rgba(22, 14, 38, .62)';
-const recorte = {
-  xs: 'linear-gradient(#000 45%, transparent)',
-  lg: 'linear-gradient(90deg, transparent, #000 30%, #000 72%, transparent)',
-};
 
 /** A faixa do evento, escura nos dois temas, com os três postos embaixo */
 function TopoDoCheckin({
@@ -72,28 +67,41 @@ function TopoDoCheckin({
   const todos = inscritos ?? [];
   const doGrupo = filtrarPorGrupo(todos, grupo);
   const { total, pending, done } = contarCheckin(doGrupo);
-  const postos: { valor: Posto; nome: string; curto: string; gente: number }[] =
-    [
-      {
-        valor: 'financeiro',
-        nome: 'Financeiro',
-        curto: 'Financeiro',
-        gente: doGrupo.filter(({ amountDue }) => amountDue > 0).length,
-      },
-      {
-        valor: 'recepcao',
-        nome: 'Recepção e crachá',
-        curto: 'Crachá',
-        gente: pending,
-      },
-      {
-        valor: 'foto',
-        nome: 'Foto e conferência',
-        curto: 'Foto',
-        // a fila da foto é uma só, sem o recorte de grupo
-        gente: contarCheckin(todos).queued,
-      },
-    ];
+  const postos: {
+    valor: Posto;
+    nome: string;
+    curto: string;
+    icone: ReactElement;
+    /** No posto aberto */
+    iconeCheio: ReactElement;
+    gente: number;
+  }[] = [
+    {
+      valor: 'financeiro',
+      nome: 'Financeiro',
+      curto: 'Financeiro',
+      icone: <PaymentsOutlined />,
+      iconeCheio: <Payments />,
+      gente: doGrupo.filter(({ amountDue }) => amountDue > 0).length,
+    },
+    {
+      valor: 'recepcao',
+      nome: 'Recepção e crachá',
+      curto: 'Crachá',
+      icone: <BadgeOutlined />,
+      iconeCheio: <Badge />,
+      gente: pending,
+    },
+    {
+      valor: 'foto',
+      nome: 'Foto e conferência',
+      curto: 'Foto',
+      icone: <PhotoCameraOutlined />,
+      iconeCheio: <PhotoCamera />,
+      // a fila da foto é uma só, sem o recorte de grupo
+      gente: contarCheckin(todos).queued,
+    },
+  ];
 
   return (
     <Box
@@ -109,22 +117,7 @@ function TopoDoCheckin({
         '& :focus-visible': { outline: '2px solid #f5c063' },
       }}
     >
-      {evento && (
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            zIndex: -1,
-            top: 0,
-            right: { xs: 0, lg: 300 },
-            bottom: 48,
-            width: { xs: 1, lg: 'min(460px, 45%)' },
-            opacity: { xs: 0.4, lg: 1 },
-            background: `url(${CENA[evento.type] ?? cenaOutro}) 50% 74% / cover`,
-            maskImage: recorte,
-          }}
-        />
-      )}
+      {evento && <FundoDaFaixa evento={evento} />}
       <Box
         sx={{
           display: 'flex',
@@ -376,14 +369,14 @@ function TopoDoCheckin({
           backgroundColor: PILULA,
         }}
       >
-        {postos.map(({ valor, nome, curto, gente }, i) => (
+        {postos.map(({ valor, nome, curto, icone, iconeCheio, gente }) => (
           <Tab
             key={valor}
             value={valor}
             aria-label={gente ? `${nome}, ${gente}` : nome}
             label={
               <>
-                <i>{i + 1}</i>
+                {valor === posto ? iconeCheio : icone}
                 <Box
                   component="span"
                   sx={{ display: { xs: 'none', md: 'inline' } }}
@@ -414,28 +407,13 @@ function TopoDoCheckin({
                 color: '#fff',
                 backgroundColor: 'rgba(255, 255, 255, .12)',
               },
-              '& i': {
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-                width: 24,
-                height: 24,
-                border: '1.5px solid currentColor',
-                borderRadius: '50%',
-                fontSize: 12,
-                fontStyle: 'normal',
-                fontWeight: 700,
-              },
+              '& svg': { flexShrink: 0, fontSize: 20 },
               '& b': { fontSize: 13, fontWeight: 500, opacity: 0.78 },
               '&.Mui-selected': {
                 fontWeight: 600,
                 color: 'text.primary',
                 backgroundColor: 'background.default',
-                '& i': {
-                  borderColor: 'primary.main',
-                  color: 'primary.contrastText',
-                  backgroundColor: 'primary.main',
-                },
+                '& svg': { color: 'primary.main' },
                 '& b': { fontWeight: 600, color: 'primary.main', opacity: 1 },
               },
             }}

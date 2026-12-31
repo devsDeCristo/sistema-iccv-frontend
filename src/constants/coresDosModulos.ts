@@ -21,7 +21,7 @@ export type ChaveDoModulo =
 /**
  * As três cores de cada módulo, no claro e no escuro. As telas do módulo
  * abrem com elas no tema (`TemaDoModulo`): primária no foco, nos links e nos
- * botões de contorno (o principal é sempre laranja, ver `ACAO`);
+ * botões, o principal e os de contorno;
  * secundária no ícone, no card da home e na descrição do cabeçalho; terciária
  * para pontos, selos e gráficos (nunca em texto).
  *

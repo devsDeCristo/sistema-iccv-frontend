@@ -19,17 +19,17 @@ import {
 } from '@mui/icons-material';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
-import cenaCursilho from '../../../../../assets/eventos/cursilho.svg';
-import cenaOutro from '../../../../../assets/eventos/outro.svg';
-import cenaRetiro from '../../../../../assets/eventos/retiro.svg';
 import { EventDetails } from '../../types';
 import { faseDoEvento } from '../../utils/eventStatus';
 import { periodoCurto } from '../../utils/naLista';
+import { FundoDaFaixa } from '../fundoDaFaixa';
 
 export interface AbaDoPainel {
   valor: string;
   nome: string;
   icone: ReactElement;
+  /** O mesmo ícone preenchido, para a aba aberta */
+  iconeCheio: ReactElement;
   /** Quantos há nela; ausente enquanto não se sabe */
   quantos?: number;
 }
@@ -43,11 +43,6 @@ interface TopoDoPainelProps {
   onAba: (aba: string) => void;
 }
 
-const CENA = {
-  CURSILHO: cenaCursilho,
-  RETIRO: cenaRetiro,
-  OUTRO: cenaOutro,
-};
 const PILULA = 'rgba(22, 14, 38, .62)';
 
 /** Quanto falta, em que dia o evento está, ou que já acabou */
@@ -116,25 +111,7 @@ function TopoDoPainel({ evento, admin, abas, aba, onAba }: TopoDoPainelProps) {
         '& :focus-visible': { outline: '2px solid #f5c063' },
       }}
     >
-      {evento && (
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            zIndex: -1,
-            top: 0,
-            right: { xs: 0, lg: 300 },
-            bottom: 48,
-            width: { xs: 1, lg: 'min(460px, 45%)' },
-            opacity: { xs: 0.4, lg: 1 },
-            background: `url(${CENA[evento.type] ?? cenaOutro}) 50% 74% / cover`,
-            maskImage: {
-              xs: 'linear-gradient(#000 45%, transparent)',
-              lg: 'linear-gradient(90deg, transparent, #000 30%, #000 72%, transparent)',
-            },
-          }}
-        />
-      )}
+      {evento && <FundoDaFaixa evento={evento} />}
       <Box
         sx={{
           display: 'flex',
@@ -277,13 +254,15 @@ function TopoDoPainel({ evento, admin, abas, aba, onAba }: TopoDoPainelProps) {
           px: { xs: 1, md: 2 },
           backgroundColor: PILULA,
           '& .MuiTabs-flexContainer': { alignItems: 'flex-end' },
+          // a altura da aba, para a seta ficar na linha do texto
+          '& .MuiTabScrollButton-root': { height: { xs: 44, lg: 40 } },
         }}
       >
-        {abas.map(({ valor, nome, icone, quantos }) => (
+        {abas.map(({ valor, nome, icone, iconeCheio, quantos }) => (
           <Tab
             key={valor}
             value={valor}
-            icon={icone}
+            icon={valor === aba ? iconeCheio : icone}
             iconPosition="start"
             label={
               <span>

@@ -1,11 +1,9 @@
 import { Box, Checkbox, Typography, useTheme } from '@mui/material';
 import { CalendarMonthOutlined, PlaceOutlined } from '@mui/icons-material';
 import {
-  gridColumnVisibilityModelSelector,
   GridRenderCellParams,
   GridRowProps,
   useGridApiContext,
-  useGridSelector,
 } from '@mui/x-data-grid';
 import { Link } from 'react-router-dom';
 import {
@@ -28,16 +26,14 @@ import {
 
 /**
  * A linha da tabela em forma de ingresso: capa, corpo, picote e canhoto.
- * Continua sendo uma linha do DataGrid (`slots.row`): busca, colunas, filtros,
+ * Continua sendo uma linha do DataGrid (`slots.row`): busca, filtros,
  * marcados e páginas são os mesmos nas duas visões.
  */
 export function CartaoDoEvento({ rowId, row, selected }: GridRowProps) {
   const theme = useTheme();
   const apiRef = useGridApiContext();
-  const visiveis = useGridSelector(apiRef, gridColumnVisibilityModelSelector);
   const event = row as Event;
   const { cor, texto } = useTonsNaLista(event);
-  const ve = (coluna: string) => visiveis[coluna] !== false;
 
   const tipo = event.type ?? 'CURSILHO';
   const Tipo = ICONE_DO_TIPO[tipo] ?? ICONE_DO_TIPO.CURSILHO;
@@ -121,29 +117,27 @@ export function CartaoDoEvento({ rowId, row, selected }: GridRowProps) {
               '& svg': { position: 'relative', color: '#6B3A8C' },
             }}
           />
-          {ve('type') && (
-            <Box
-              sx={{
-                position: 'absolute',
-                left: 8,
-                bottom: 8,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.75,
-                px: 1,
-                py: '3px',
-                borderRadius: '7px',
-                color: '#fff',
-                backgroundColor: veu(0.8),
-                fontSize: 13,
-                fontWeight: 600,
-                '& svg': { fontSize: 16 },
-              }}
-            >
-              <Tipo />
-              {EVENT_TYPE_LABELS[tipo]}
-            </Box>
-          )}
+          <Box
+            sx={{
+              position: 'absolute',
+              left: 8,
+              bottom: 8,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.75,
+              px: 1,
+              py: '3px',
+              borderRadius: '7px',
+              color: '#fff',
+              backgroundColor: veu(0.8),
+              fontSize: 13,
+              fontWeight: 600,
+              '& svg': { fontSize: 16 },
+            }}
+          >
+            <Tipo />
+            {EVENT_TYPE_LABELS[tipo]}
+          </Box>
         </Box>
 
         <Box sx={{ px: 2, pt: 1.5 }}>
@@ -173,15 +167,13 @@ export function CartaoDoEvento({ rowId, row, selected }: GridRowProps) {
               '& svg': { fontSize: 18, color: texto },
             }}
           >
-            {ve('startDate') && (
-              <span>
-                <CalendarMonthOutlined />
-                {formatarPeriodo(event.startDate, event.endDate, {
-                  comAno: true,
-                })}
-              </span>
-            )}
-            {ve('location') && event.data?.localName && (
+            <span>
+              <CalendarMonthOutlined />
+              {formatarPeriodo(event.startDate, event.endDate, {
+                comAno: true,
+              })}
+            </span>
+            {event.data?.localName && (
               <span>
                 <PlaceOutlined />
                 {event.data.localName}
@@ -191,30 +183,28 @@ export function CartaoDoEvento({ rowId, row, selected }: GridRowProps) {
         </Box>
 
         <Box sx={{ mt: 'auto', px: 2, pt: 1.5, pb: 2 }}>
-          {ve('users') && <InscritosDoEvento event={event} porExtenso />}
-          {ve('modulos') && (
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '2px 12px',
-                mt: 1,
-                fontSize: 13,
-                color: 'text.secondary',
-                '& > span': { display: 'flex', alignItems: 'center', gap: 0.5 },
-                '& svg': { fontSize: 18 },
-                '& b': { fontSize: 14, fontWeight: 600, color: 'text.primary' },
-              }}
-            >
-              {estrutura.map(({ chave, quantos, nome, Icone }) => (
-                <span key={chave}>
-                  <Icone />
-                  <b>{quantos}</b> {nome}
-                </span>
-              ))}
-              {!estrutura.length && 'Sem quartos, equipes ou transporte'}
-            </Box>
-          )}
+          <InscritosDoEvento event={event} porExtenso />
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '2px 12px',
+              mt: 1,
+              fontSize: 13,
+              color: 'text.secondary',
+              '& > span': { display: 'flex', alignItems: 'center', gap: 0.5 },
+              '& svg': { fontSize: 18 },
+              '& b': { fontSize: 14, fontWeight: 600, color: 'text.primary' },
+            }}
+          >
+            {estrutura.map(({ chave, quantos, nome, Icone }) => (
+              <span key={chave}>
+                <Icone />
+                <b>{quantos}</b> {nome}
+              </span>
+            ))}
+            {!estrutura.length && 'Sem quartos, equipes ou transporte'}
+          </Box>
         </Box>
       </Box>
 
@@ -231,7 +221,7 @@ export function CartaoDoEvento({ rowId, row, selected }: GridRowProps) {
           ...furos('cima'),
         }}
       >
-        {ve('status') && <SeloDoStatus status={event.status} />}
+        <SeloDoStatus status={event.status} />
         <Box sx={{ ml: 'auto' }}>
           {apiRef.current
             .getColumn('actions')

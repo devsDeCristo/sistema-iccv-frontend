@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
 import {
+  gridFilterActiveItemsSelector,
   gridFilteredSortedRowIdsSelector,
   GridToolbarColumnsButton,
   GridToolbarContainer,
@@ -22,7 +23,7 @@ declare module '@mui/x-data-grid' {
   interface ToolbarPropsOverrides extends BarraDaListaProps {}
 }
 
-/** Quantos eventos, em que ordem, e as ferramentas da tabela */
+/** Quantos eventos, em que ordem, e, na tabela, as ferramentas dela */
 export function BarraDaLista({
   carregando,
   emCards,
@@ -30,6 +31,7 @@ export function BarraDaLista({
 }: BarraDaListaProps) {
   const apiRef = useGridApiContext();
   const ids = useGridSelector(apiRef, gridFilteredSortedRowIdsSelector);
+  const filtros = useGridSelector(apiRef, gridFilterActiveItemsSelector);
   const marcados = ids.filter((id) => apiRef.current.isRowSelected(id)).length;
 
   return (
@@ -85,11 +87,13 @@ export function BarraDaLista({
           '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } },
         }}
       >
-        <GridToolbarColumnsButton />
-        <GridToolbarFilterButton />
-        <GridToolbarDensitySelector />
+        {!emCards && <GridToolbarColumnsButton />}
+        {/* nos cards, só com filtro ligado na tabela: ele segue escondendo
+            eventos, e sem o botão não daria para ver nem tirar */}
+        {(!emCards || filtros.length > 0) && <GridToolbarFilterButton />}
+        {!emCards && <GridToolbarDensitySelector />}
         {/* todas as colunas: o tipo do evento fica oculto na tabela */}
-        <GridToolbarExport csvOptions={{ allColumns: true }} />
+        {!emCards && <GridToolbarExport csvOptions={{ allColumns: true }} />}
       </Box>
     </GridToolbarContainer>
   );

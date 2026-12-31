@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button } from '@mui/material';
-import { Add } from '@mui/icons-material';
 
+import { IconeNovo } from '../../../components/iconeNovo';
 import { CampoDeBusca } from '../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { EstadoVazio } from '../../../components/estadoVazio';
@@ -121,7 +121,7 @@ function Membros() {
     <Button
       variant="contained"
       size="large"
-      startIcon={<Add />}
+      startIcon={<IconeNovo />}
       onClick={() => setAdicionando(true)}
       sx={{ flexShrink: 0 }}
     >

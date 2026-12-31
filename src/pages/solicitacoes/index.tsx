@@ -8,8 +8,8 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Add } from '@mui/icons-material';
 
+import { IconeNovo } from '../../components/iconeNovo';
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
 import { EstadoVazio } from '../../components/estadoVazio';
@@ -188,7 +188,7 @@ function Solicitacoes() {
           <Button
             variant="contained"
             size="large"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             onClick={() => setPedindo(true)}
             sx={{ flexShrink: 0 }}
           >

@@ -45,7 +45,7 @@ function Conta({ conta, parte, entrega }: ItemDaRegua) {
       ? chips.success
       : parte < 1
         ? chips.alert
-        : chips.info;
+        : palette.error.main;
 
   return (
     <Box
@@ -128,6 +128,20 @@ function ReguaDeGrupos({
             width: 32,
             '&.Mui-disabled': { width: 0, opacity: 0 },
           },
+          // o divisor fica no vão entre dois grupos, fora da aba
+          '& .MuiTab-root + .MuiTab-root': {
+            ml: '9px',
+            overflow: 'visible',
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              left: '-5px',
+              top: '20%',
+              bottom: '20%',
+              width: '1px',
+              backgroundColor: alpha(theme.palette.text.secondary, 0.4),
+            },
+          },
         })}
       >
         {itens.map((item) => (
@@ -162,7 +176,8 @@ function ReguaDeGrupos({
               flexDirection: 'row',
               alignItems: 'center',
               gap: 1.25,
-              flex: '0 0 auto',
+              // enchem a régua; sem espaço, não encolhem e ela rola
+              flex: '1 0 auto',
               minWidth: 128,
               maxWidth: 'none',
               minHeight: 50,
@@ -272,7 +287,10 @@ function ReguaDeGrupos({
                         flexShrink: 0,
                         fontSize: 13,
                         fontWeight: 500,
-                        color: 'text.secondary',
+                        color:
+                          !item.entrega && (item.parte ?? 0) >= 1
+                            ? 'error.main'
+                            : 'text.secondary',
                       }}
                     >
                       {item.resta}

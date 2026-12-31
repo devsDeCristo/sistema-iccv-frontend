@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Skeleton, Typography } from '@mui/material';
 import {
-  Add,
   ConfirmationNumberOutlined,
   PeopleOutlined,
 } from '@mui/icons-material';
 import { AxiosError } from 'axios';
 import { useParams } from 'react-router-dom';
 
+import { IconeNovo } from '../../../../components/iconeNovo';
 import { PageStyle } from '../../../../components/pageStyle';
 import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
 import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
@@ -184,7 +184,7 @@ function TesourariaDoEvento() {
           </Typography>
           <Button
             variant="contained"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             onClick={() => setLancando(true)}
             sx={{
               flexShrink: 0,

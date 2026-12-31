@@ -80,7 +80,8 @@ function situacaoDoGrupo(
   return {
     travado: false,
     etiqueta:
-      vagas.situacao === 'esgotado'
+      // nula é sem limite ou com as vagas ocultas, e não lotado
+      grupo.capacity != null && vagas.situacao === 'esgotado'
         ? { texto: 'Só lista de espera', cor: 'warning' }
         : undefined,
     icone: <GroupsOutlined />,

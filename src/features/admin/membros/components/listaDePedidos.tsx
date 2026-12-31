@@ -35,12 +35,6 @@ const styles = {
     mt: { xs: 1, lg: 0 },
     '& > *': { flex: { xs: 1, lg: 'none' } },
   },
-  // o laranja é da ação principal da página; aceitar é uma por pedido
-  aceitar: {
-    color: 'primary.contrastText',
-    backgroundColor: 'primary.main',
-    '&:hover': { backgroundColor: 'primary.dark' },
-  },
 } as const;
 
 interface Props {
@@ -112,11 +106,11 @@ function ListaDePedidos({ pendentes, ocupado, onAceitar, onRecusar }: Props) {
               </Button>
               <Button
                 size="large"
+                variant="contained"
                 startIcon={<Check />}
                 disabled={ocupado}
                 aria-label={`Aceitar ${pessoa.fullName}`}
                 onClick={() => onAceitar(pessoa)}
-                sx={styles.aceitar}
               >
                 Aceitar
               </Button>

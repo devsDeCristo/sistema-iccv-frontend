@@ -18,8 +18,8 @@ export const CARVAO = '#15121E';
 export const PAPEL = '#F5F0E7';
 
 /**
- * O botão principal: laranja da marca nos dois temas e em todo módulo. É a
- * única peça laranja de cada área, para a ação principal ser uma só.
+ * O botão principal fora dos módulos: laranja da marca nos dois temas. Dentro
+ * de um módulo, ele usa a primária do módulo (`myTheme`).
  */
 export const ACAO = {
   fundo: COR_DA_MARCA.laranja,

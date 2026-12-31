@@ -201,7 +201,7 @@ function Header({
             flexWrap: { sm: resumo ? 'wrap' : 'nowrap', lg: 'nowrap' },
             gap: { xs: 1.5, sm: 2, lg: 3 },
             minWidth: 0,
-            minHeight: { sm: 108 },
+            minHeight: { sm: 96 },
             px: { xs: 2, sm: 3 },
             py: { xs: 1.75, sm: 2 },
             borderRadius: '14px',
@@ -210,6 +210,10 @@ function Header({
             // sobre a cor da página: há página com desenho no fundo
             backgroundColor: 'background.default',
             backgroundImage: `linear-gradient(${alpha(corModulo, 0.11)}, ${alpha(corModulo, 0.11)})`,
+            // botão na escala do título; no toque, fica a altura do tema
+            '@media (min-width: 600px) and (pointer: fine)': {
+              '& .MuiButton-root': { minHeight: 36, px: 2, py: 0.5 },
+            },
           }}
         >
           <Box
@@ -264,12 +268,12 @@ function Header({
                 display: 'grid',
                 placeItems: 'center',
                 flexShrink: 0,
-                width: { xs: 48, sm: 62 },
-                height: { xs: 48, sm: 62 },
+                width: { xs: 48, sm: 54 },
+                height: { xs: 48, sm: 54 },
                 borderRadius: { xs: '13px', sm: '15px' },
                 backgroundColor: 'background.paper',
                 backgroundImage: `linear-gradient(${alpha(corModulo, 0.17)}, ${alpha(corModulo, 0.17)})`,
-                '& svg': { fontSize: { xs: 28, sm: 36 } },
+                '& svg': { fontSize: { xs: 28, sm: 32 } },
               }}
             >
               <IconeDoModulo />
@@ -280,7 +284,7 @@ function Header({
               <Typography
                 component="h1"
                 sx={{
-                  fontSize: { xs: 20, sm: 30 },
+                  fontSize: { xs: 20, sm: 24 },
                   fontWeight: 700,
                   letterSpacing: '-0.02em',
                   lineHeight: 1.15,
@@ -294,7 +298,7 @@ function Header({
                 <Typography
                   component="div"
                   sx={{
-                    fontSize: { xs: 14, sm: 16 },
+                    fontSize: 14,
                     lineHeight: 1.35,
                     color: 'primary.main',
                   }}

@@ -18,6 +18,7 @@ import { EventType, GroupRole } from './types';
 import {
   PaymentMethod,
   PaymentReceived,
+  PaymentResponse,
   PaymentStatus,
 } from '../../../types/user';
 
@@ -482,14 +483,20 @@ export const PAYMENT_STATUS_COLOR = (
  * (backend, `src/logs/log-diff.ts`) já lia assim, e a grade de pagamentos era
  * a única a discordar.
  */
-export const PAYMENT_ORIGIN = (origem: PaymentReceived): string => {
+export const PAYMENT_ORIGIN = ({
+  receivedFrom,
+  amount,
+}: Pick<PaymentResponse, 'receivedFrom' | 'amount'>): string => {
+  // o gratuito já nasce pago, e a origem dele fica `PENDING` para sempre
+  if (receivedFrom === 'PENDING' && amount === 0) return 'Gratuito';
+
   const map: Record<PaymentReceived, string> = {
     PENDING: 'Aguardando pagamento',
     SYSTEM: 'Gateway de pagamento',
     EXTERNAL: 'Lançamento manual',
   };
 
-  return map[origem];
+  return map[receivedFrom];
 };
 
 export const methodPaymentOptions = [

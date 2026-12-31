@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { alpha, Box, Button, Typography } from '@mui/material';
-import { Add, AssignmentOutlined, BadgeOutlined } from '@mui/icons-material';
+import { AssignmentOutlined, BadgeOutlined } from '@mui/icons-material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { IconeNovo } from '../../components/iconeNovo';
 import { PageStyle } from '../../components/pageStyle';
 import { Header } from '../../components/header';
 import { CampoDeBusca } from '../../components/campoDeBusca';
@@ -102,7 +103,7 @@ function Oportunidades() {
           <Button
             variant="contained"
             size="large"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             onClick={() => navigate('/oportunidades/propor')}
           >
             Propor vaga

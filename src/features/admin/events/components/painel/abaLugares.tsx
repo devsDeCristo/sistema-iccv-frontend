@@ -22,6 +22,7 @@ import {
   Star,
 } from '@mui/icons-material';
 import { useParams } from 'react-router-dom';
+import { IconeNovo } from '../../../../../components/iconeNovo';
 import { BotaoDaBarra } from '../../../../../components/botaoDaBarra';
 import { CampoDeBusca } from '../../../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../../../components/ConfirmModal';
@@ -53,14 +54,12 @@ interface AbaLugaresProps {
   acoes?: ReactNode;
 }
 
-// as claras da marca: seguram a estrela escura do líder nos dois temas
-const CORES_DAS_EQUIPES = [
-  COR_DA_MARCA.lilas,
-  COR_DA_MARCA.dourado,
-  COR_DA_MARCA.laranja,
-];
+// clara: segura a estrela escura do líder nos dois temas
+const COR_DO_LIDER = COR_DA_MARCA.dourado;
 /** Quantos rostos o cartão mostra antes do "+N" */
 const ROSTOS = 11;
+/** O lado de cada rosto, e dos botões que ficam na mesma fila */
+const LADO_DO_ROSTO = { xs: 36, lg: 30 };
 
 const lideresPrimeiro = (pessoas: Lugar['users']) =>
   [...pessoas].sort((a, b) => Number(ehLider(b)) - Number(ehLider(a)));
@@ -136,7 +135,7 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
   const novo = (
     <BotaoDaBarra
       variant="contained"
-      startIcon={<Add />}
+      startIcon={<IconeNovo />}
       onClick={() => editar(null)}
     >
       {`${tipo === 'equipes' ? 'Nova' : 'Novo'} ${um}`}
@@ -147,23 +146,27 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
     const pessoas = lideresPrimeiro(lugar.users ?? []);
     const capacidade = Number(lugar.capacity) || 0;
     const livres = capacidade - pessoas.length;
-    const cor =
-      tipo === 'equipes'
-        ? CORES_DAS_EQUIPES[todos.indexOf(lugar) % CORES_DAS_EQUIPES.length]
-        : undefined;
+    // lotado, ou sem capacidade definida
+    const emVermelho = livres <= 0;
     const visiveis = pessoas.slice(
       0,
       pessoas.length > ROSTOS ? ROSTOS - 1 : ROSTOS
     );
     const mais = pessoas.length - visiveis.length;
     const quadradinho = {
-      width: { xs: 44, lg: 34 },
-      height: { xs: 44, lg: 34 },
+      width: LADO_DO_ROSTO,
+      height: LADO_DO_ROSTO,
       borderRadius: 2.5,
       fontSize: 13,
       fontWeight: 600,
       color: 'primary.main',
       '&.Mui-focusVisible': { outline: '2px solid', outlineOffset: 2 },
+      // no toque, a área do dedo continua com 44px
+      '&::after': {
+        content: { xs: '""', lg: 'none' },
+        position: 'absolute',
+        inset: '-4px',
+      },
     } as const;
 
     return (
@@ -173,23 +176,33 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
+          gap: 1.5,
           minWidth: 0,
-          p: 1.5,
-          pt: 1,
-          ...(cor && { borderTop: `3px solid ${cor}` }),
+          p: 2,
+          pt: 1.5,
         }}
       >
         <Stack direction="row" alignItems="center" gap={1} sx={{ mr: -1 }}>
-          <Icone
-            sx={{ flexShrink: 0, fontSize: 20, color: cor ?? 'primary.main' }}
-          />
+          <Box
+            sx={{
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              width: 35,
+              height: 35,
+              borderRadius: '50%',
+              color: 'primary.main',
+              backgroundColor: 'background.hover',
+            }}
+          >
+            <Icone sx={{ fontSize: 20 }} />
+          </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
               component="h3"
               noWrap
               title={lugar.name}
-              sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}
+              sx={{ fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}
             >
               {lugar.name || `${um[0].toUpperCase()}${um.slice(1)} sem nome`}
             </Typography>
@@ -262,8 +275,8 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
             <Box
               sx={{
                 height: 1,
-                width: `${Math.min(100, capacidade ? (pessoas.length / capacidade) * 100 : 0)}%`,
-                backgroundColor: cor ?? 'primary.main',
+                width: `${Math.min(100, capacidade ? (pessoas.length / capacidade) * 100 : 100)}%`,
+                backgroundColor: emVermelho ? 'error.main' : 'primary.main',
               }}
             />
           </Box>
@@ -271,8 +284,7 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
             component="span"
             sx={{
               fontWeight: 600,
-              color:
-                livres > 0 || !capacidade ? 'success.main' : 'warning.main',
+              color: emVermelho ? 'error.main' : 'success.main',
             }}
           >
             {!capacidade
@@ -291,11 +303,13 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
                 photoUrl={pessoa.profilePhotoUrl}
                 variant="rounded"
                 sx={{
-                  width: { xs: 44, lg: 34 },
-                  height: { xs: 44, lg: 34 },
+                  width: LADO_DO_ROSTO,
+                  height: LADO_DO_ROSTO,
                   borderRadius: 2.5,
                   fontSize: 13,
-                  ...(ehLider(pessoa) && { boxShadow: `0 0 0 2px ${cor}` }),
+                  ...(ehLider(pessoa) && {
+                    boxShadow: `0 0 0 2px ${COR_DO_LIDER}`,
+                  }),
                 }}
               />
               {ehLider(pessoa) && (
@@ -309,7 +323,7 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
                     fontSize: 16,
                     borderRadius: 1,
                     color: '#16141b',
-                    backgroundColor: cor,
+                    backgroundColor: COR_DO_LIDER,
                   }}
                 />
               )}
@@ -411,7 +425,7 @@ function AbaLugares({ tipo, grupos, busca, onBusca, acoes }: AbaLugaresProps) {
                 <Skeleton
                   key={i}
                   variant="rounded"
-                  height={132}
+                  height={160}
                   sx={{ borderRadius: 3 }}
                 />
               ))

@@ -107,8 +107,7 @@ export type CoresDoTema = {
 /**
  * O tema do sistema, com as cores do Purim (`cores.ts`). Com `modulo`, o mesmo
  * tema com as três cores do módulo (`CORES_DO_MODULO`): só a cor muda — raio,
- * sombra, fonte e espaçamento são os de sempre, e o botão principal segue
- * laranja (`ACAO`).
+ * sombra, fonte e espaçamento são os de sempre.
  */
 export const myTheme = (
   colorMode: boolean,
@@ -200,9 +199,10 @@ export const myTheme = (
       // sem `MuiDataGrid.defaultProps`: com ele, a tabela refaz todas as células
       // a cada medida. O `ignoreDiacritics` vai em cada DataGrid
       /**
-       * O botão principal (cheio) é laranja em todo o sistema; o de contorno
-       * acompanha a cor do lugar. Só o `primary` é acertado aqui: `error`,
-       * `success` e os outros usam a própria cor da paleta.
+       * O botão principal (cheio) tem a cor do módulo aberto, e fora dos
+       * módulos é laranja; o de contorno acompanha a cor do lugar. Só o
+       * `primary` é acertado aqui: `error`, `success` e os outros usam a
+       * própria cor da paleta.
        */
       MuiButton: {
         styleOverrides: {
@@ -228,11 +228,20 @@ export const myTheme = (
             color: PERIGO.texto,
             '&:hover': { backgroundColor: PERIGO.fundoNoHover },
           },
-          containedPrimary: {
-            backgroundColor: ACAO.fundo,
-            color: ACAO.texto,
-            '&:hover': { backgroundColor: ACAO.fundoNoHover },
-          },
+          containedPrimary: ({ theme: { palette } }) =>
+            cores
+              ? {
+                  // no escuro a primária é clara: escurecer apagaria o texto
+                  '&:hover': {
+                    backgroundColor:
+                      palette.primary[colorMode ? 'light' : 'dark'],
+                  },
+                }
+              : {
+                  backgroundColor: ACAO.fundo,
+                  color: ACAO.texto,
+                  '&:hover': { backgroundColor: ACAO.fundoNoHover },
+                },
           outlinedPrimary: ({ theme }) => ({
             borderColor: theme.palette.border,
             '&:hover': {
@@ -495,6 +504,19 @@ export const myTheme = (
           notchedOutline: ({ theme }) => ({
             borderColor: theme.palette.border,
           }),
+          /**
+           * Campo preenchido pelo navegador fica igual aos outros, sem o azul
+           * do MUI nem o do Chrome. O Chrome crava a cor de fundo com
+           * `!important`; recortá-la no texto é o que a faz sumir.
+           */
+          input: {
+            '&:-webkit-autofill': {
+              WebkitBoxShadow: 'none',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: tom.texto,
+              caretColor: tom.texto,
+            },
+          },
         },
       },
       MuiAppBar: {

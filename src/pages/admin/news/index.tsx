@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { Add } from '@mui/icons-material';
 import dayjs from 'dayjs';
+import { IconeNovo } from '../../../components/iconeNovo';
 import { EstadoVazio } from '../../../components/estadoVazio';
 import { Header } from '../../../components/header';
 import { Buscando } from '../../../components/loading';
@@ -64,7 +64,7 @@ function NewsAdmin() {
           <Button
             variant="contained"
             size="large"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             onClick={abrirNova}
             sx={{ flexShrink: 0 }}
           >

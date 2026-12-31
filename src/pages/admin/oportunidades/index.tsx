@@ -9,7 +9,6 @@ import {
   useTheme,
 } from '@mui/material';
 import {
-  Add,
   BlockOutlined,
   CheckCircleOutline,
   DeleteOutline,
@@ -20,6 +19,7 @@ import {
   WorkOutline,
 } from '@mui/icons-material';
 
+import { IconeNovo } from '../../../components/iconeNovo';
 import { PageStyle } from '../../../components/pageStyle';
 import { NavTabs } from '../../../components/navTabs';
 import { Header } from '../../../components/header';
@@ -176,7 +176,7 @@ function OportunidadesAdmin() {
           <Button
             variant="contained"
             size="large"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             onClick={() => navigate('/admin/oportunidades/nova')}
           >
             Nova oportunidade

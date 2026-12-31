@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { Alert, Button } from '@mui/material';
-import {
-  Add,
-  HolidayVillageOutlined,
-  PlaceOutlined,
-} from '@mui/icons-material';
+import { HolidayVillageOutlined, PlaceOutlined } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 
+import { IconeNovo } from '../../../../components/iconeNovo';
 import { PageStyle } from '../../../../components/pageStyle';
 import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
 import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
@@ -47,7 +44,7 @@ function TesourariaDeCongregacoes() {
             <Button
               variant="contained"
               size="large"
-              startIcon={<Add />}
+              startIcon={<IconeNovo />}
               onClick={() => setCriando(true)}
             >
               Nova congregação

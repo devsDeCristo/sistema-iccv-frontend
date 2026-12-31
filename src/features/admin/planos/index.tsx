@@ -8,12 +8,12 @@ import {
   Typography,
 } from '@mui/material';
 import {
-  Add,
   ChurchOutlined,
   DeleteOutline,
   EditOutlined,
 } from '@mui/icons-material';
 
+import { IconeNovo } from '../../../components/iconeNovo';
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
 import { ConfirmModal } from '../../../components/ConfirmModal';
@@ -47,7 +47,7 @@ function Planos() {
     <Button
       variant="contained"
       size="large"
-      startIcon={<Add />}
+      startIcon={<IconeNovo />}
       onClick={() => setCriando(true)}
     >
       Novo plano

@@ -53,7 +53,8 @@ function TrilhaDePassos({
             key={nome}
             sx={{
               position: 'relative',
-              '& + &::before': {
+              // `li +` e não `& +`: a cor muda a classe do passo, e a linha sumia
+              'li + &::before': {
                 content: '""',
                 position: 'absolute',
                 top: 15,

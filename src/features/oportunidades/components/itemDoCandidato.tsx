@@ -38,7 +38,8 @@ export function ItemDoCandidato({
         textAlign: 'left',
         backgroundColor: ativo ? alpha(tom, 0.12) : 'transparent',
         transition: 'background-color .15s',
-        '& + &': { borderTop: `1px solid ${theme.palette.divider}` },
+        // `button +` e não `& +`: o ativo tem outra classe, e o divisor sumia
+        'button + &': { borderTop: `1px solid ${theme.palette.divider}` },
         '&:hover': { backgroundColor: alpha(tom, ativo ? 0.12 : 0.07) },
         '&::before': {
           content: '""',

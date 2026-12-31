@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import {
   AccountBalanceWalletOutlined,
-  Add,
   Sync,
   TrendingDown,
   TrendingUp,
@@ -11,6 +10,7 @@ import {
 import { format, startOfMonth } from 'date-fns';
 import { toast } from 'react-toastify';
 
+import { IconeNovo } from '../../../../components/iconeNovo';
 import { PageStyle } from '../../../../components/pageStyle';
 import { CampoDeBusca } from '../../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
@@ -166,7 +166,7 @@ function Lancamentos() {
               <Button
                 variant="contained"
                 size="large"
-                startIcon={<Add />}
+                startIcon={<IconeNovo />}
                 onClick={() => setCriando(true)}
               >
                 Novo lançamento

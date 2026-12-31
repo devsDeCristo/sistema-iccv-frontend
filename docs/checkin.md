@@ -7,10 +7,10 @@ Atualiza em tempo real por WebSocket, com um refetch periódico como rede de seg
 
 ## O topo da página
 
-- **A faixa do evento (`TopoDoCheckin`)**, escura nos dois temas, com a cena da
-  categoria do evento: o voltar para o painel dele, a data ("Sexta, dia 1 de
+- **A faixa do evento (`TopoDoCheckin`)**, escura nos dois temas, com a capa do
+  evento (sem capa, a cena do tipo dele; `FundoDaFaixa`, a mesma do painel): o voltar para o painel dele, a data ("Sexta, dia 1 de
   3" durante o evento, o período fora dele), o local, o % que já fez o
-  check-in, o sinal "Ao vivo" e o grupo. Embaixo, os três postos numerados,
+  check-in, o sinal "Ao vivo" e o grupo. Embaixo, os três postos, com ícone,
   cada um com quanta gente espera nele.
 - **Grupo:** recorta a lista dos dois primeiros postos e as contagens; ao lado
   de cada grupo, quantas pessoas tem. A fila da foto é uma só e não segue o

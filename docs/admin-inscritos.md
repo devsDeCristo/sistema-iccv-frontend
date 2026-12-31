@@ -26,12 +26,12 @@ equipes e transporte também (`docs/admin-quartos-equipes-transporte.md`).
     ver `docs/admin-eventos.md`, seção Módulos.
   - Link direto para uma aba bloqueada volta para a primeira aba liberada,
     assim que o perfil no evento é resolvido.
-- **Faixa do evento** (`TopoDoPainel`), escura nos dois temas, com a cena do tipo
-  do evento: voltar para Eventos, nome, período, local e quanto falta ("12 dias
+- **Faixa do evento** (`TopoDoPainel`), escura nos dois temas, com a capa do evento
+  (sem capa, a cena do tipo dele): voltar para Eventos, nome, período, local e quanto falta ("12 dias
   para começar", "Acontecendo agora, dia 1 de 3" ou "Evento encerrado"). As abas
   ficam no pé dela, com a quantidade em Inscritos, Espera, Quartos e Equipes (só
   do que já foi buscado: as outras custariam uma consulta cada). No aperto, as
-  abas rolam.
+  abas rolam. O ícone é só contorno, e preenchido na aba aberta.
 - **Só quem administra o evento** (`isAdminDoEvento`) tem na faixa o lápis
   **Editar evento** e o **Abrir check-in** (`docs/checkin.md`).
 - **As tabelas** usam a mesma casca (`TabelaDoPainel`): título com a contagem,

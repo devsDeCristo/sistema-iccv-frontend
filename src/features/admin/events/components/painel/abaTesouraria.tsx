@@ -181,10 +181,10 @@ function AbaTesouraria({
     distintos(linha, 'method').length > 1
       ? 'Vários'
       : PAYMENT_METHODS(linha.method);
-  const origemDe = (linha: Linha) =>
-    distintos(linha, 'receivedFrom').length > 1
-      ? 'Várias'
-      : PAYMENT_ORIGIN(linha.receivedFrom);
+  const origemDe = (linha: Linha) => {
+    const origens = new Set(linha.pagamentos.map(PAYMENT_ORIGIN));
+    return origens.size > 1 ? 'Várias' : [...origens][0];
+  };
   const gatewayDe = (linha: Linha) => {
     const gateways = distintos(linha, 'provider').filter(Boolean) as string[];
     if (gateways.length > 1) return 'Vários';

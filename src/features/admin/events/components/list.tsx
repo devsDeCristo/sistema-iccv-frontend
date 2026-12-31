@@ -10,7 +10,6 @@ import {
   useTheme,
 } from '@mui/material';
 import {
-  Add,
   FileDownloadOutlined,
   MoreVert,
   PublishedWithChangesOutlined,
@@ -24,6 +23,7 @@ import {
   useGridApiRef,
 } from '@mui/x-data-grid';
 import { Link } from 'react-router-dom';
+import { IconeNovo } from '../../../../components/iconeNovo';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
 import { EstadoVazio } from '../../../../components/estadoVazio';
@@ -35,10 +35,7 @@ import { Buscando } from '../../../../components/loading';
 import { useFiltroSalvo } from '../../../../hooks/useFiltroSalvo';
 import { useRole } from '../../../../hooks/useRole';
 import { formatDate, semAcento } from '../../../../utils';
-import {
-  linhaDoPicote,
-  sombraDoIngresso,
-} from '../../../events/components/ingresso';
+import { sombraDoIngresso } from '../../../events/components/ingresso';
 import { useGetEvents } from '../api/getEvents';
 import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../constants';
 import { Event, EventPeriodFilter, EventStatusFilter } from '../types';
@@ -86,6 +83,9 @@ function naOrdem(a: Event, b: Event) {
     new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
   return faseA === 'finished' ? -diferenca : diferenca;
 }
+
+/** O ingresso mostra tudo: esconder coluna é só da tabela */
+const TODAS_AS_COLUNAS = {};
 
 const GRADE = {
   display: 'grid',
@@ -180,8 +180,9 @@ export function List({ churchId }: { churchId: string }) {
   const [busca, setBusca] = useFiltroSalvo('eventos:busca', '', ehTexto);
   // lista vazia é "todos": os dois filtros aceitam mais de uma opção
   const [status, setStatus] = useFiltroSalvo<EventStatusFilter[]>(
-    'eventos:status:multiplo',
-    ['active'],
+    // chave nova: na antiga ficou gravado "só ativos" sem a pessoa escolher
+    'eventos:status:marcados',
+    [],
     ehStatus
   );
   const [periodo, setPeriodo] = useFiltroSalvo<EventPeriodFilter[]>(
@@ -195,6 +196,16 @@ export function List({ churchId }: { churchId: string }) {
     ehVisao
   );
   const emCards = visao === 'cards';
+  const [colunas, setColunas] = useState<Record<string, boolean>>({
+    // já vem embaixo do nome: a coluna é só para filtrar e exportar
+    type: false,
+    ...(celular && {
+      startDate: false,
+      location: false,
+      users: false,
+      modulos: false,
+    }),
+  });
   const [ordem, setOrdem] = useState<GridSortModel>([]);
   const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
   const [mudandoStatus, setMudandoStatus] = useState(false);
@@ -363,8 +374,6 @@ export function List({ churchId }: { churchId: string }) {
       headerName: 'Status',
       width: 104,
       disableColumnMenu: true,
-      cellClassName: 'canhoto',
-      headerClassName: 'canhoto',
       valueGetter: ({ row }) => EVENT_STATUS_LABELS[row.status] ?? 'Inativo',
       renderCell: ({ row }) => <SeloDoStatus status={row.status} />,
     },
@@ -423,7 +432,7 @@ export function List({ churchId }: { churchId: string }) {
               to="/admin/eventos/cadastro"
               variant="contained"
               size="large"
-              startIcon={<Add />}
+              startIcon={<IconeNovo />}
             >
               Novo evento
             </Button>
@@ -505,21 +514,8 @@ export function List({ churchId }: { churchId: string }) {
         // nos cards não há cabeçalho que mostre a ordem: vale a natural
         sortModel={emCards ? [] : ordem}
         onSortModelChange={setOrdem}
-        initialState={{
-          columns: {
-            columnVisibilityModel: {
-              // já vem embaixo do nome e na capa do ingresso
-              ...(!emCards && { type: false }),
-              ...(!emCards &&
-                celular && {
-                  startDate: false,
-                  location: false,
-                  users: false,
-                  modulos: false,
-                }),
-            },
-          },
-        }}
+        columnVisibilityModel={emCards ? TODAS_AS_COLUNAS : colunas}
+        onColumnVisibilityModelChange={setColunas}
         slots={{
           toolbar: BarraDaLista,
           noRowsOverlay: semEventos,
@@ -560,8 +556,6 @@ export function List({ churchId }: { churchId: string }) {
                   { minHeight: 44, py: 0.25 },
                 '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-row > .MuiDataGrid-cell':
                   { minHeight: 72, py: 1.5 },
-                // o picote que separa o canhoto
-                '& .canhoto': { borderLeft: linhaDoPicote(theme) },
               },
         ]}
         localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}

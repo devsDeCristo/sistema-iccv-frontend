@@ -1,8 +1,4 @@
-import {
-  BedOutlined,
-  DirectionsBusOutlined,
-  GroupsOutlined,
-} from '@mui/icons-material';
+import { Bed, DirectionsBus, Diversity3 } from '@mui/icons-material';
 import { useDeleteBedroom } from '../../api/deleteBedroom';
 import { useDeleteTeam } from '../../api/deleteTeam';
 import { useDeleteTransport } from '../../api/deleteTransport';
@@ -32,9 +28,9 @@ export const LUGARES = {
     um: 'quarto',
     varios: 'quartos',
     artigo: 'o',
-    icone: BedOutlined,
+    icone: Bed,
     /** a largura mínima do cartão */
-    largura: 258,
+    largura: 340,
     ajudaRestrito: 'O check-in só aloca aqui quem for de um desses grupos.',
     ajudaAberto:
       'Sem grupo marcado o quarto é aberto: o check-in usa ele como reserva quando os quartos do grupo lotam.',
@@ -48,8 +44,8 @@ export const LUGARES = {
     um: 'equipe',
     varios: 'equipes',
     artigo: 'a',
-    icone: GroupsOutlined,
-    largura: 258,
+    icone: Diversity3,
+    largura: 340,
     ajudaRestrito: '',
     ajudaAberto: '',
     idNaApi: 'teamId',
@@ -62,8 +58,8 @@ export const LUGARES = {
     um: 'transporte',
     varios: 'transportes',
     artigo: 'o',
-    icone: DirectionsBusOutlined,
-    largura: 330,
+    icone: DirectionsBus,
+    largura: 380,
     ajudaRestrito: 'Só ocupa um lugar quem for de um desses grupos.',
     ajudaAberto:
       'Sem grupo marcado o transporte é aberto: qualquer inscrito pode ocupar um lugar.',

@@ -9,24 +9,32 @@ import {
   Tooltip,
 } from '@mui/material';
 import {
+  Bed,
   BedOutlined,
+  DirectionsBus,
   DirectionsBusOutlined,
+  Diversity3,
   Download,
-  GroupsOutlined,
+  HourglassFull,
   HourglassEmptyOutlined,
   MoreHoriz,
+  Payments,
   PaymentsOutlined,
+  People,
   PeopleOutlined,
   QrCode2Outlined,
   QrCodeScannerOutlined,
+  ShoppingBag,
   ShoppingBagOutlined,
   ViewModuleOutlined,
+  WorkspacePremium,
   WorkspacePremiumOutlined,
 } from '@mui/icons-material';
 import FileSaver from 'file-saver';
 import { useQueryClient } from 'react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { IconeEquipeContorno } from '../../../../components/iconeEquipeContorno';
 import { BotaoDaBarra } from '../../../../components/botaoDaBarra';
 import { PageStyle } from '../../../../components/pageStyle';
 import { TESOURARIA_EVENT_TABS } from '../../../../constants/roles';
@@ -72,35 +80,61 @@ const ABAS: {
   valor: string;
   nome: string;
   icone: ReactElement;
+  /** Na aba aberta */
+  iconeCheio: ReactElement;
   /** Só existe com o módulo ligado no evento */
   modulo?: ModuloDoEvento;
 }[] = [
-  { valor: 'usuarios', nome: 'Inscritos', icone: <PeopleOutlined /> },
-  { valor: 'lista-espera', nome: 'Espera', icone: <HourglassEmptyOutlined /> },
-  { valor: 'pagamentos', nome: 'Tesouraria', icone: <PaymentsOutlined /> },
-  { valor: 'produtos', nome: 'Pedidos', icone: <ShoppingBagOutlined /> },
+  {
+    valor: 'usuarios',
+    nome: 'Inscritos',
+    icone: <PeopleOutlined />,
+    iconeCheio: <People />,
+  },
+  {
+    valor: 'lista-espera',
+    nome: 'Espera',
+    icone: <HourglassEmptyOutlined />,
+    iconeCheio: <HourglassFull />,
+  },
+  {
+    valor: 'pagamentos',
+    nome: 'Tesouraria',
+    icone: <PaymentsOutlined />,
+    iconeCheio: <Payments />,
+  },
+  {
+    valor: 'produtos',
+    nome: 'Pedidos',
+    icone: <ShoppingBagOutlined />,
+    iconeCheio: <ShoppingBag />,
+  },
   {
     valor: 'quartos',
     nome: 'Quartos',
     icone: <BedOutlined />,
+    iconeCheio: <Bed />,
     modulo: 'bedrooms',
   },
   {
     valor: 'equipes',
     nome: 'Equipes',
-    icone: <GroupsOutlined />,
+    icone: <IconeEquipeContorno />,
+    iconeCheio: <Diversity3 />,
     modulo: 'teams',
   },
   {
     valor: 'transporte',
     nome: 'Transporte',
     icone: <DirectionsBusOutlined />,
+    iconeCheio: <DirectionsBus />,
     modulo: 'transport',
   },
   {
     valor: 'certificados',
     nome: 'Presença',
     icone: <WorkspacePremiumOutlined />,
+    iconeCheio: <WorkspacePremium />,
   },
 ];
 
@@ -269,7 +303,6 @@ function Details() {
   const botaoDoQr = (
     <Tooltip title="Buscar pelo QR Code do crachá">
       <IconButton
-        edge="end"
         aria-label="Buscar pelo QR Code do crachá"
         onClick={() => setLendoQr(true)}
       >

@@ -9,8 +9,8 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
 
 - **Duas visões:** ingressos (o padrão) e tabela, no botão ao lado dos
   filtros. A escolha fica salva no navegador (`eventos:visao`). As duas são o
-  mesmo `DataGrid`: busca, colunas, filtros, marcados e exportação são os
-  mesmos, e nos ingressos as linhas viram uma grade (`CartaoDoEvento`).
+  mesmo `DataGrid`: busca, filtros, marcados e exportação são os
+  mesmos (esconder coluna vale só na tabela), e nos ingressos as linhas viram uma grade (`CartaoDoEvento`).
 - **Ordem:** o que acontece agora, os próximos (do mais perto ao mais longe) e
   os encerrados (do mais recente ao mais antigo). Na tabela, o cabeçalho
   ordena por outra coluna.
@@ -23,8 +23,9 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
   acontecendo. Entre os dois filtros vale E; entre as opções de um, OU. As
   contagens são da igreja inteira e não seguem os filtros.
 - **Linha da contagem (`BarraDaLista`):** "Marcar todos" (nos ingressos),
-  quantos eventos aparecem e os botões do DataGrid: Colunas, Filtros,
-  Densidade e Exportar. Com mais de 25 eventos a lista ganha páginas.
+  quantos eventos aparecem e, só na tabela, os botões do DataGrid: Colunas,
+  Filtros, Densidade e Exportar. Nos ingressos, Filtros aparece se ficou algum
+  ligado na tabela, e exportar é pela barra de quem está marcado. Com mais de 25 eventos a lista ganha páginas.
 - **Vazia, carregando e erro:** cada um tem a sua tela; no erro há "Tentar de
   novo", e na busca sem resultado, o botão de limpar os filtros.
 - **Igreja:** sempre uma, escolhida no seletor do canto superior direito

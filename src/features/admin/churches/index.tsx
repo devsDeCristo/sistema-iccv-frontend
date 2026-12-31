@@ -12,12 +12,12 @@ import {
   useTheme,
 } from '@mui/material';
 import {
-  Add,
   GridView,
   InfoOutlined,
   MoreVert,
   TableRowsOutlined,
 } from '@mui/icons-material';
+import { IconeNovo } from '../../../components/iconeNovo';
 import { CampoDeBusca } from '../../../components/campoDeBusca';
 import { EstadoVazio } from '../../../components/estadoVazio';
 import { Header } from '../../../components/header';
@@ -68,7 +68,7 @@ export function Churches() {
     <Button
       variant="contained"
       size="large"
-      startIcon={<Add />}
+      startIcon={<IconeNovo />}
       onClick={() => setJanela({ qual: 'formulario' })}
       sx={{ flexShrink: 0 }}
     >

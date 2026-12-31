@@ -1,6 +1,6 @@
 import { Alert, Button } from '@mui/material';
-import { Add } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
+import { IconeNovo } from '../../../components/iconeNovo';
 import { Header } from '../../../components/header';
 import { PageStyle } from '../../../components/pageStyle';
 import { List } from '../../../features/admin/events/components/list';
@@ -30,7 +30,7 @@ function Events() {
             to="/admin/eventos/cadastro"
             variant="contained"
             size="large"
-            startIcon={<Add />}
+            startIcon={<IconeNovo />}
             sx={{ flexShrink: 0 }}
           >
             Novo evento

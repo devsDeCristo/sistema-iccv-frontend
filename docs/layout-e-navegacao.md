@@ -26,8 +26,9 @@ Arquivos: `src/routes/index.tsx`, `src/pages/layout/index.tsx`, `src/components/
 ## Cores, letra e carregamento
 
 - **Cores:** todas em `src/themes/cores.ts` (`CORES`, claro e escuro), de onde
-  `myTheme` monta o tema. O botão cheio (`contained`) é laranja (`ACAO`) em todo
-  o sistema: use-o só na ação principal de cada área; as outras são de contorno.
+  `myTheme` monta o tema. O botão cheio (`contained`) tem a primária do módulo
+  aberto e, fora dos módulos, é laranja (`ACAO`): use-o só na ação principal de
+  cada área; as outras são de contorno.
 - **Letra:** Outfit no sistema inteiro; Playfair Display em itálico só na
   palavra de destaque.
 - **Carregamento** (`src/components/loading`): `Loading` (o símbolo com a frase
@@ -104,10 +105,14 @@ O que sobra de custo é quase todo da neve (~18 ms/s no computador).
 - **Identidade do módulo (`modulo`):** nas telas principais de Membros,
   Eventos, Notícias e Tesouraria (administrativa, eventos e congregações), o
   `Header` recebe `modulo` e vira a faixa do módulo, tingida na cor dele: o
-  ícone num quadrado — o mesmo dos cards da home —, título (30px, 700) e
-  descrição (16px, na cor do módulo) num bloco fechado, e o ícone de novo,
+  ícone num quadrado — o mesmo dos cards da home —, título (24px, 700; 20px no celular) e
+  descrição (14px, na cor do módulo) num bloco fechado, e o ícone de novo,
   grande e esmaecido, no fundo. A ação fica na mesma linha, à direita; no
-  celular desce para baixo do bloco. Os ícones são desenhos exclusivos
+  celular desce para baixo do bloco. Com mouse, os botões têm 36px de
+  altura; no toque, a do tema. O "+" dos botões de criar ("Novo evento") é o
+  `IconeNovo` (`src/components/iconeNovo.tsx`): a cada 5 s, e na hora com o
+  mouse em cima, gira um quarto de volta e solta faíscas; com movimento
+  reduzido no aparelho, fica parado. Os ícones são desenhos exclusivos
   (`src/components/iconeDoModulo`), de três peças que se cruzam como as da
   coroa; usam-se como um ícone do MUI, e `umaCor` os pinta na cor do texto em
   volta. O ícone e a cor vêm de
@@ -125,8 +130,8 @@ O que sobra de custo é quase todo da neve (~18 ms/s no computador).
   (ardósia) e Perfil (vinho). As rotas de cada módulo
   passam por `TemaDoModulo` (`src/components/temaDoModulo`), que troca só as
   cores do tema (`myTheme(colorMode, cores)`); raio, sombra, fonte e
-  espaçamento são os de sempre, e o botão principal segue laranja. Primária:
-  botões de contorno, foco dos campos, links. Secundária: a cor do módulo (`corDoModulo`), no quadrado
+  espaçamento são os de sempre. Primária:
+  botões (o cheio e os de contorno), foco dos campos, links. Secundária: a cor do módulo (`corDoModulo`), no quadrado
   do ícone, no card da home e na descrição do cabeçalho. Terciária
   (`palette.tertiary`): pontos, selos e gráficos, nunca texto. Na régua
   lateral, o item aceso usa a primária do módulo aberto (`moduloDaRota` acha o

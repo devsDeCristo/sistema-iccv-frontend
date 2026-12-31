@@ -87,7 +87,8 @@ Arquivo do PDF: `src/components/pdfTeams/index.tsx`.
   **Feminino** e **Masculino**, pela tag. Ordem alfabética, com número em ordem
   numérica; 24 por página.
 - **Cartão:** nome, anotação, tags, um cadeado por grupo permitido, a barra com
-  "3/4" e quantos lugares restam (ou "Lotado"), e os rostos de quem está lá. Passando de 11
+  "3/4" e quantos lugares restam (ou "Lotado"), em vermelho quando lota ou
+  quando não tem capacidade definida ("Sem limite"), e os rostos de quem está lá. Passando de 11
   pessoas, "+N" abre a lista completa. O **+** tracejado abre a edição para
   colocar alguém. Nas equipes, a cor da borda é só para diferenciar, e a
   **estrela** marca quem é líder.

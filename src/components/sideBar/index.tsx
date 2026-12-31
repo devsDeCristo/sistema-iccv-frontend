@@ -208,7 +208,8 @@ function BotaoRecolher({
         sx={{
           position: 'absolute',
           zIndex: 1,
-          top: ALTURA_DO_TOPO + 12,
+          // no meio do topo: abaixo dele o menu rola, e o botão cobriria a barra
+          top: (ALTURA_DO_TOPO - 28) / 2,
           right: -14,
           width: 28,
           height: 28,

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@mui/material';
-import { Add } from '@mui/icons-material';
+import { IconeNovo } from '../../../components/iconeNovo';
 import { Header } from '../../../components/header';
 import { Buscando } from '../../../components/loading';
 import { PageStyle } from '../../../components/pageStyle';
@@ -32,7 +32,7 @@ function Users() {
         <Button
           variant="contained"
           size="large"
-          startIcon={<Add />}
+          startIcon={<IconeNovo />}
           onClick={() =>
             navigate(
               isAdmin ? '/admin/usuario/cadastrar' : '/cadastro-cursilho-work'
