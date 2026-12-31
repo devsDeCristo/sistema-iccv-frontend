@@ -1,48 +1,47 @@
 import { alpha, Theme } from '@mui/material';
 
 /**
- * Visual das tabelas do sistema.
- *
- * Fica num lugar só porque são cinco listas com o mesmo objeto visual — antes o
- * estilo estava copiado em cada uma, e o primeiro ajuste faria as cinco
- * divergirem.
- *
- * A ideia é a mesma dos cards de status: o cabeçalho não se separa por cor de
- * fundo, e sim pela tipografia (11px, caixa alta, espaçada) mais a linha de
- * baixo. O contorno da superfície é sombra, não borda — quem cuida disso é o
+ * Visual das tabelas do sistema, num lugar só: o cabeçalho não se separa por cor
+ * de fundo, e sim pela letra menor e pela linha. O contorno da superfície é do
  * `MuiPaper` do tema.
  */
 export const dataGridSx = (theme: Theme) => ({
   // a sombra e o raio são do Card que envolve; o grid vai de ponta a ponta
   border: 0,
+  fontSize: 14,
+  '--unstable_DataGrid-radius': 0,
 
   /**
-   * Barra de ferramentas (colunas, filtro, densidade, exportar) com o mesmo
-   * respiro das outras superfícies. Fica aqui, e não num toolbar próprio de cada
-   * lista: como a regra desce da raiz do grid (`& .MuiDataGrid-toolbarContainer`),
-   * ela ganha do estilo do próprio `GridToolbarContainer` por especificidade e
-   * vale tanto para o `GridToolbar` padrão quanto para o toolbar customizado dos
-   * inscritos.
+   * A barra de ferramentas (colunas, filtros, densidade, exportar). Fica aqui, e
+   * não num toolbar próprio de cada lista: como a regra desce da raiz do grid,
+   * vale para o `GridToolbar` padrão e para os customizados.
    */
   '& .MuiDataGrid-toolbarContainer': {
-    // sem respiro embaixo: quem separa a barra das linhas é o cabeçalho da
-    // tabela, e 1.5 dos dois lados abria um vão grande demais ali
+    gap: 0.5,
     p: 1.5,
-    pb: 0,
+    pb: 1,
+    '& .MuiButton-root': {
+      minHeight: { xs: 44, lg: 36 },
+      px: 1,
+      fontSize: 13,
+      fontWeight: 500,
+      color: theme.palette.text.secondary,
+      '&:hover': {
+        color: theme.palette.text.primary,
+        backgroundColor: theme.palette.background.hover,
+      },
+    },
   },
 
   '& .MuiDataGrid-columnHeaders': {
-    // mesmo tom do resto da tabela: quem separa o cabeçalho é a linha de baixo
-    // e a tipografia
     backgroundColor: 'transparent',
+    borderTop: `1px solid ${theme.palette.divider}`,
     borderBottom: `1px solid ${theme.palette.divider}`,
     borderRadius: 0,
   },
   '& .MuiDataGrid-columnHeaderTitle': {
-    fontSize: '11px',
-    fontWeight: 700,
-    letterSpacing: '0.07em',
-    textTransform: 'uppercase' as const,
+    fontSize: 13,
+    fontWeight: 600,
     color: theme.palette.text.secondary,
   },
   // separador de coluna sai: só suja, já que o cabeçalho não tem fundo próprio
@@ -58,14 +57,21 @@ export const dataGridSx = (theme: Theme) => ({
     borderBottom: 'none',
   },
   '& .MuiDataGrid-row:hover': {
-    backgroundColor: theme.palette.background.hover,
+    backgroundColor: alpha(theme.palette.primary.main, 0.06),
+  },
+  '& .MuiDataGrid-row.Mui-selected, & .MuiDataGrid-row.Mui-selected:hover': {
+    backgroundColor: alpha(theme.palette.primary.main, 0.13),
   },
 
   '& .MuiDataGrid-footerContainer': {
     backgroundColor: 'transparent',
     border: 0,
     borderTop: `1px solid ${theme.palette.divider}`,
-    minHeight: '44px !important',
+    minHeight: '48px !important',
+    color: theme.palette.text.secondary,
+    '& .MuiTablePagination-root': { color: 'inherit' },
+    '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows, & .MuiTablePagination-select':
+      { fontSize: 13 },
   },
 
   /**
@@ -116,6 +122,71 @@ export const sombraDeCartao = (theme: Theme) =>
   theme.palette.mode === 'dark'
     ? 'drop-shadow(0 0 1px rgba(255,255,255,.16)) drop-shadow(0 6px 12px rgba(0,0,0,.45))'
     : 'drop-shadow(0 1px 1px rgba(16,24,40,.06)) drop-shadow(0 6px 10px rgba(16,24,40,.08))';
+
+/**
+ * Sem os nomes das colunas no celular: para a tabela que lá vira cartões
+ * (`linhasEmCartaoNoCelularSx`), também enquanto ela carrega ou está vazia.
+ */
+export const semCabecalhoNoCelularSx = {
+  '@media (max-width: 599.95px)': {
+    '& .MuiDataGrid-columnHeaders': { display: 'none' },
+    '& .MuiDataGrid-toolbarContainer': {
+      borderBottom: '1px solid',
+      borderColor: 'divider',
+    },
+    '& .MuiDataGrid-virtualScroller': { overflow: 'hidden !important' },
+  },
+};
+
+/**
+ * A tabela que no celular vira uma lista de cartões, uma linha embaixo da
+ * outra, sem rolagem de lado: some o cabeçalho e cada célula entra na grade da
+ * linha (a grade e o lugar de cada coluna são da tela, em `gridTemplateAreas`
+ * e pelo `data-field`). Colunas, filtros e páginas continuam as do DataGrid,
+ * que precisa de `disableVirtualization`: as medidas em linha dele são
+ * trocadas aqui.
+ */
+export const linhasEmCartaoNoCelularSx = {
+  '@media (max-width: 599.95px)': {
+    '& .MuiDataGrid-virtualScroller': {
+      height: 'auto !important',
+      overflow: 'hidden !important',
+    },
+    '& .MuiDataGrid-virtualScrollerContent': {
+      width: '100% !important',
+      height: 'auto !important',
+      minHeight: '0 !important',
+    },
+    '& .MuiDataGrid-virtualScrollerRenderZone': {
+      position: 'static',
+      width: '100%',
+      transform: 'none !important',
+    },
+    '& .MuiDataGrid-row': {
+      display: 'grid',
+      width: '100% !important',
+      minHeight: '0 !important',
+      maxHeight: 'none !important',
+    },
+    '& .MuiDataGrid-row > .MuiDataGrid-cell[data-field]': {
+      width: 'auto !important',
+      minWidth: '0 !important',
+      maxWidth: 'none !important',
+      minHeight: '0 !important',
+      maxHeight: 'none !important',
+      p: 0,
+      border: 0,
+    },
+    // a célula vazia do fim da linha, que preenche a largura que sobra
+    '& .MuiDataGrid-row > .MuiDataGrid-cell:not([data-field])': {
+      display: 'none',
+    },
+    '& .MuiDataGrid-row:not(:last-of-type)': {
+      borderBottom: '1px solid',
+      borderColor: 'divider',
+    },
+  },
+};
 
 /**
  * Barra de busca e filtros das listagens, no celular: cada item da barra e

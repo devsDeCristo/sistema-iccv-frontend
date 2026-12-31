@@ -1,20 +1,15 @@
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  Divider,
-  Link,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Divider, Link, Typography } from '@mui/material';
+import { ErrorOutline } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
-import Swal from 'sweetalert2';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { LOGIN_SCHEMA } from '../constants';
-import { FormLogin } from './form';
+import { CampoDoLogin, FormLogin } from './form';
+import { PrimeiraVez } from './convite';
+import { BotaoDaEntrada } from './pecas';
+import { SimboloCarregando } from '../../../components/loading/simbolo';
 import { LoginFormType } from '../types';
 import { usePostLogin } from '../api/postLogin';
 import { usePostGoogleLogin } from '../api/postGoogleLogin';
@@ -30,6 +25,27 @@ import {
   GOOGLE_CLIENT_ID,
 } from '../../../components/botaoDoGoogle';
 
+/** O que a pessoa está fazendo no formulário */
+export type SituacaoDoLogin =
+  | 'livre'
+  | 'cpf'
+  | 'senha'
+  | 'senhaVisivel'
+  | 'bloqueado'
+  | 'entrando'
+  | 'entrou';
+
+interface EntrarProps {
+  /** O que o botão diz; na página do evento, já fala da inscrição */
+  rotulo?: string;
+  /** O convite do cadastro já está em cima, na tela larga: embaixo, só na outra */
+  cadastroNoTopo?: boolean;
+  /** O que a pessoa está fazendo aqui, para a cena da tela de login */
+  aoMudar?: (situacao: SituacaoDoLogin) => void;
+  /** Tentou enviar com campo errado */
+  aoRecusar?: () => void;
+}
+
 /**
  * O formulário de entrada: CPF e senha, Google, esqueci a senha e criar
  * cadastro. Serve à tela de login e ao modal da página pública do evento —
@@ -40,8 +56,26 @@ import {
  * Depois de entrar, leva à rota guardada (`rememberRoute`), ou à área
  * inicial do perfil.
  */
-function Entrar() {
+function Entrar({
+  rotulo = 'Entrar',
+  cadastroNoTopo = false,
+  aoMudar,
+  aoRecusar,
+}: EntrarProps) {
   const navigate = useNavigate();
+  const [campo, setCampo] = useState<CampoDoLogin | null>(null);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [entrou, setEntrou] = useState(false);
+
+  // ao passar de um campo ao outro há um instante sem nenhum: sem a espera, a
+  // cena voltaria ao rodízio no meio do caminho
+  const saida = useRef<ReturnType<typeof setTimeout>>();
+  const aoFocar = (qual: CampoDoLogin | null) => {
+    clearTimeout(saida.current);
+    if (qual) setCampo(qual);
+    else saida.current = setTimeout(() => setCampo(null), 160);
+  };
+  useEffect(() => () => clearTimeout(saida.current), []);
 
   const methods = useForm<LoginFormType>({
     resolver: zodResolver(LOGIN_SCHEMA),
@@ -106,6 +140,7 @@ function Entrar() {
   /** A sessão que a API devolveu, pelo CPF e senha ou pelo Google */
   const abrirSessao = (response: { access_token: string; user: any }) => {
     iniciarSessao(response.access_token, response.user);
+    setEntrou(true);
 
     // o tesoureiro(a) e o admin de evento entram no painel sem perfil de igreja
     const porEvento =
@@ -141,13 +176,7 @@ function Entrar() {
 
         sessionStorage.setItem('cadastro:email', resposta.email ?? '');
         sessionStorage.setItem('cadastro:nome', resposta.nome ?? '');
-        navigate('/usuario/cadastrar');
-        Swal.fire({
-          title: 'Atenção',
-          text: 'Você ainda não tem cadastro. Complete os seus dados para se inscrever no(s) evento(s).',
-          icon: 'info',
-          confirmButtonText: 'Ok',
-        });
+        navigate('/usuario/cadastrar', { state: { semCadastro: true } });
       },
     });
 
@@ -186,61 +215,53 @@ function Entrar() {
           'cadastro:cpf',
           JSON.parse(error.config.data).document
         );
-        navigate('/usuario/cadastrar');
-        Swal.fire({
-          title: 'Atenção',
-          text: 'Você não possui cadastro ainda, se cadastre para se inscrever no(s) evento(s)',
-          icon: 'info',
-          confirmButtonText: 'Ok',
-        });
+        navigate('/usuario/cadastrar', { state: { semCadastro: true } });
       }
     },
   });
 
-  const styles = {
-    entrar: {
-      height: 46,
-      mt: { xs: 2.5, md: 3 },
-      fontSize: '0.9375rem',
-      fontWeight: 600,
-      letterSpacing: '0.2px',
-    },
-    ou: {
-      my: 2,
-      fontSize: '0.8125rem',
-      color: 'text.secondary',
-    },
-    // discreto de propósito: é saída de exceção, não caminho principal
-    esqueciSenha: {
-      mt: 1,
-      fontWeight: 500,
-      fontSize: '0.875rem',
-      color: 'text.secondary',
-      textTransform: 'none',
-    },
-    rodapeForm: {
-      mt: { xs: 1.5, md: 2.5 },
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    avisoDosTermos: {
-      mt: 1.5,
-      fontSize: '0.8rem',
-      lineHeight: 1.5,
-      textAlign: 'center',
-      color: 'text.secondary',
-    },
-  };
+  const conferindo = isLoading || entrandoComGoogle;
+  let situacao: SituacaoDoLogin = 'livre';
+  if (entrou) situacao = 'entrou';
+  else if (conferindo) situacao = 'entrando';
+  else if (bloqueio || redefinir) situacao = 'bloqueado';
+  else if (campo === 'cpf') situacao = 'cpf';
+  else if (campo) situacao = mostrarSenha ? 'senhaVisivel' : 'senha';
 
-  const handleButton = () => {
-    navigate('/usuario/cadastrar');
+  useEffect(() => aoMudar?.(situacao), [situacao, aoMudar]);
+
+  const styles = {
+    ou: {
+      my: 2.5,
+      fontSize: 13,
+      fontWeight: 500,
+      color: 'text.secondary',
+      '&::before, &::after': { borderTopStyle: 'dashed' },
+    },
+    aviso: { mt: 2, lineHeight: 1.45 },
+    avisoDosTermos: {
+      mt: { xs: 1, md: cadastroNoTopo ? 2.5 : 1 },
+      fontSize: 13,
+      lineHeight: 1.45,
+      textAlign: 'center',
+      textWrap: 'balance',
+      color: 'text.secondary',
+    },
   };
 
   return (
     <>
       <FormProvider {...methods}>
-        <form onSubmit={methods.handleSubmit(onSubmitForm)}>
-          <FormLogin />
+        <form
+          onSubmit={methods.handleSubmit(onSubmitForm, () => aoRecusar?.())}
+          // quem avisa é o próprio campo, e não o balão do navegador
+          noValidate
+        >
+          <FormLogin
+            mostrarSenha={mostrarSenha}
+            aoAlternarSenha={() => setMostrarSenha((mostra) => !mostra)}
+            aoFocar={aoFocar}
+          />
 
           {captcha.pedido && !bloqueio && (
             <Captcha
@@ -255,7 +276,7 @@ function Entrar() {
           {redefinir && (
             <Alert
               severity="error"
-              sx={{ mt: 2 }}
+              sx={styles.aviso}
               action={
                 <Button
                   color="inherit"
@@ -271,26 +292,20 @@ function Entrar() {
           )}
 
           {bloqueio && (
-            <Alert severity="warning" sx={{ mt: 2 }}>
+            <Alert severity="warning" icon={<ErrorOutline />} sx={styles.aviso}>
               {bloqueio.mensagem} Se esqueceu a senha, use &quot;Esqueci minha
-              senha&quot; abaixo.
+              senha&quot;.
             </Alert>
           )}
 
-          <Button
-            variant="contained"
-            fullWidth
-            sx={styles.entrar}
-            type="submit"
+          <BotaoDaEntrada
+            ocupado={isLoading && 'Entrando'}
             // clique duplo seria uma 2ª tentativa em paralelo (409)
-            disabled={!!bloqueio || isLoading}
+            disabled={!!bloqueio || conferindo || entrou}
+            apagado={!!bloqueio}
           >
-            {isLoading ? (
-              <CircularProgress size={20} color="inherit" />
-            ) : (
-              'Entrar'
-            )}
-          </Button>
+            {rotulo}
+          </BotaoDaEntrada>
         </form>
       </FormProvider>
 
@@ -298,46 +313,30 @@ function Entrar() {
         <>
           <Divider sx={styles.ou}>ou</Divider>
           {entrandoComGoogle ? (
-            <Stack
-              alignItems="center"
-              justifyContent="center"
-              sx={{ minHeight: 46 }}
+            <Box
+              role="status"
+              aria-label="Entrando com o Google"
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                height: { xs: 48, lg: 44 },
+              }}
             >
-              <CircularProgress size={24} />
-            </Stack>
+              <SimboloCarregando tamanho={36} />
+            </Box>
           ) : (
             <BotaoDoGoogle onCredencial={entrarComGoogle} />
           )}
         </>
       )}
 
-      <Button
-        variant="text"
-        fullWidth
-        sx={styles.esqueciSenha}
-        onClick={() => navigate('/esqueci-senha')}
-      >
-        Esqueci minha senha
-      </Button>
-
-      <Stack direction="row" spacing={0.5} sx={styles.rodapeForm}>
-        <Typography variant="body2" color="text.secondary">
-          Primeira vez aqui?
-        </Typography>
-        <Button
-          variant="text"
-          onClick={handleButton}
-          sx={{
-            fontWeight: 600,
-            minWidth: 'auto',
-            px: 0.75,
-            // o tema capitaliza todo botão; aqui o texto continua a frase
-            textTransform: 'none',
-          }}
-        >
-          Criar cadastro
-        </Button>
-      </Stack>
+      <PrimeiraVez
+        sx={{
+          justifyContent: 'center',
+          mt: 1.5,
+          ...(cadastroNoTopo && { display: { xs: 'flex', md: 'none' } }),
+        }}
+      />
 
       <Typography sx={styles.avisoDosTermos}>
         Ao entrar ou criar cadastro, você concorda com os{' '}

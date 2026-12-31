@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  Autocomplete,
-  Box,
-  Button,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Block } from '@mui/icons-material';
+import { alpha, Box, Button, Stack, Typography } from '@mui/material';
 
+import { CampoDeBusca } from '../../../../components/campoDeBusca';
+import { CartaoDeEscolha } from '../../../../components/cartaoDeEscolha';
+import { SimboloCarregando } from '../../../../components/loading/simbolo';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { buscaValida, useAdicionarMembro, useBuscarPessoas } from '../api';
@@ -58,6 +55,10 @@ function ModalAdicionarMembro({ open, churchId, onClose }: Props) {
     buscaEnviada
   );
 
+  // entre parar de digitar e a resposta, a lista ainda é a da busca de antes
+  const esperando =
+    buscaValida(busca) && (isFetching || busca.trim() !== buscaEnviada.trim());
+
   const enviar = () =>
     pessoa &&
     adicionar.mutate({ churchId, id: pessoa.id }, { onSuccess: onClose });
@@ -72,14 +73,11 @@ function ModalAdicionarMembro({ open, churchId, onClose }: Props) {
       title="Adicionar membro"
       actions={
         <>
-          <Button
-            onClick={onClose}
-            disabled={adicionar.isLoading}
-            color="inherit"
-          >
+          <Button size="large" onClick={onClose} disabled={adicionar.isLoading}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={enviar}
             disabled={adicionar.isLoading || !pessoa}
@@ -90,57 +88,69 @@ function ModalAdicionarMembro({ open, churchId, onClose }: Props) {
       }
     >
       <Stack spacing={2}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           Busque pelo CPF completo ou por pelo menos dois nomes (ex.: Maria
-          Souza). Quem já é membro de outra igreja precisa ser tirado de lá
-          antes.
+          Souza). Quem é membro de outra igreja precisa sair de lá antes.
         </Typography>
-        <Autocomplete
-          size="small"
-          options={encontradas}
-          value={pessoa}
-          onChange={(_, valor) => setPessoa(valor)}
-          inputValue={busca}
-          onInputChange={(_, valor) => setBusca(valor)}
-          // a lista já vem filtrada do servidor
-          filterOptions={(x) => x}
-          loading={isFetching}
-          getOptionLabel={(o) => o.fullName}
-          getOptionDisabled={(o) => !!o.membroDe}
-          isOptionEqualToValue={(o, v) => o.id === v.id}
-          noOptionsText={
-            buscaValida(busca)
-              ? 'Ninguém encontrado'
-              : 'Digite o CPF completo ou dois nomes'
-          }
-          loadingText="Buscando…"
-          renderOption={(props, o) => (
-            <Box component="li" {...props} key={o.id}>
-              <Stack direction="row" spacing={1.25} alignItems="center">
-                <UserAvatar
-                  name={o.fullName}
-                  photoUrl={o.profilePhotoUrl}
-                  disablePreview
-                  sx={{ width: 28, height: 28, fontSize: 12 }}
-                />
-                <Box>
-                  <Typography fontSize={14}>{o.fullName}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {o.cpf} · {situacao(o, churchId)}
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-          )}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              label="Pessoa"
-              placeholder="CPF ou nome e sobrenome"
-              autoFocus
-            />
-          )}
+        <CampoDeBusca
+          valor={busca}
+          onChange={(valor) => {
+            setBusca(valor);
+            // quem estava escolhido pode não estar na próxima lista
+            setPessoa(null);
+          }}
+          exemplo="CPF ou nome e sobrenome"
+          rotulo="Buscar pessoa"
+          autoFocus
+          sx={{ flex: 'none' }}
         />
+        {encontradas.length > 0 && !esperando ? (
+          <Stack gap={1} role="radiogroup" aria-label="Pessoas encontradas">
+            {encontradas.map((p) => (
+              <CartaoDeEscolha
+                key={p.id}
+                marcado={pessoa?.id === p.id}
+                onEscolher={() => setPessoa(p)}
+                titulo={p.fullName}
+                apoio={`${p.cpf} · ${situacao(p, churchId)}`}
+                figura={
+                  <UserAvatar
+                    name={p.fullName}
+                    photoUrl={p.profilePhotoUrl}
+                    disablePreview
+                    sx={{ width: 36, height: 36, fontSize: 13 }}
+                  />
+                }
+                impedido={p.membroDe && <Block />}
+              />
+            ))}
+          </Stack>
+        ) : (
+          <Box
+            role="status"
+            sx={(theme) => ({
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 1,
+              p: 2,
+              borderRadius: '10px',
+              fontSize: 14,
+              color: 'text.secondary',
+              backgroundColor: alpha(theme.palette.text.secondary, 0.08),
+            })}
+          >
+            {!buscaValida(busca) ? (
+              'Digite o CPF completo ou dois nomes'
+            ) : esperando ? (
+              <>
+                <SimboloCarregando tamanho={24} /> Buscando…
+              </>
+            ) : (
+              'Ninguém encontrado'
+            )}
+          </Box>
+        )}
       </Stack>
     </ResponsiveModal>
   );

@@ -1,24 +1,38 @@
-import { Alert, Box, Stack } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button } from '@mui/material';
+import { CaixaDoModulo } from '../../../components/caixaDoModulo';
+import type { Figura } from '../../../components/coroa/figuras';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { Header } from '../../../components/header';
+import { PageStyle } from '../../../components/pageStyle';
 import {
   SeletorDeIgreja,
   TODAS_AS_IGREJAS,
 } from '../../../components/seletorDeIgreja';
+import { ChaveDoModulo } from '../../../constants/identidadeDosModulos';
 import { useIgrejaEscolhida } from '../../../hooks/useIgrejaEscolhida';
 import { useRole } from '../../../hooks/useRole';
-import { Header } from '../../../components/header';
-import { PageStyle } from '../../../components/pageStyle';
 import { useGetDashboard } from './api/getDashboard';
 import { ChurchBreakdown } from './components/churchBreakdown';
+import { EsqueletoDaHome } from './components/esqueletoDaHome';
 import { EventEarnings } from './components/eventEarnings';
 import { EventsList } from './components/eventsList';
-//import { FinanceSummary } from './components/financeSummary';
 import { Hero } from './components/hero';
 import { ModulosDaIgreja } from './components/modulosDaIgreja';
 import { NewsBoard } from './components/newsBoard';
 import { PendingActions } from './components/pendingActions';
-import { SecaoDaHome } from './components/secao';
 import { SystemInsights } from './components/systemInsights';
 import { TreasuryKpis } from './components/treasuryKpis';
+
+/** Em que a figura da faixa se transforma com o mouse em cima do card */
+const FIGURA_DO_MODULO: Partial<Record<ChaveDoModulo, Figura>> = {
+  membros: 'comunidade',
+  eventos: 'ingresso',
+  noticias: 'megafone',
+  tesouraria: 'financeiro',
+  solicitacoes: 'folha',
+  oportunidades: 'cracha',
+};
 
 interface HomeProps {
   /**
@@ -73,7 +87,10 @@ export function Home({ churchId }: HomeProps = {}) {
   // sem igreja e sem a visão DEV: a home pede a escolha, e não consulta nada
   const escolheuAlgo = !!churchId || visaoDev || !!igrejaDaTela;
 
-  const { data } = useGetDashboard(igrejaDaTela, { enabled: escolheuAlgo });
+  const { data, isError, refetch } = useGetDashboard(igrejaDaTela, {
+    enabled: escolheuAlgo,
+  });
+  const [apontado, setApontado] = useState<ChaveDoModulo | null>(null);
 
   /**
    * A igreja aberta vem da própria resposta, e não da lista de igrejas: assim
@@ -85,109 +102,96 @@ export function Home({ churchId }: HomeProps = {}) {
   // quem vê várias igrejas precisa saber de qual é cada tarefa — o dev na
   // visão DEV
   const varias = data?.scope === 'system' || (data?.churches?.length ?? 0) > 1;
+  // a da tesouraria é só dinheiro: a lista de eventos dela é "ganhos por evento"
+  const eventos = !data?.treasury && data?.events;
 
   return (
     <PageStyle>
-      <Stack gap={3}>
+      <Box sx={{ display: 'grid', gap: { xs: 2, sm: 2.5 } }}>
         {/*
           A saudação é da home de quem entrou. Na home de uma igreja aberta
-          pela lista quem manda no topo é o nome dela — "Você é super admin e
-          acompanha todas as igrejas" seria uma frase sobre a pessoa errada.
+          pela lista quem manda no topo é o nome dela.
         */}
         {churchId ? (
           <Header
-            title={igreja?.name ?? 'Home da igreja'}
-            description="Membros, solicitações, eventos e caixa desta igreja — a mesma tela que o admin dela abre ao entrar"
+            title={igreja?.name ?? 'Início da igreja'}
+            description="A mesma tela que o admin dela abre ao entrar"
             buttonBack
             pageBack="/admin/igrejas"
           />
         ) : (
           <>
-            {/* o seletor padrão, no canto superior direito da página; a
-                home é também da tesouraria, então entram as igrejas dela */}
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                // sem seletor (uma igreja só) a caixa some, e não sobra vão
-                '&:empty': { display: 'none' },
-              }}
-            >
-              <SeletorDeIgreja value={escolhida} onChange={setEscolhida} />
-            </Box>
-            {escolheuAlgo ? (
-              <Hero churches={data?.churches} role={data?.role} />
-            ) : (
-              <Alert severity="info">
-                Escolha no topo da página de qual igreja é o painel.
-              </Alert>
-            )}
+            {/* a home é também da tesouraria, então entram as igrejas dela */}
+            <SeletorDeIgreja value={escolhida} onChange={setEscolhida} />
+            <Hero
+              churches={data?.churches}
+              role={data?.role}
+              semResposta={!escolheuAlgo || isError}
+              figura={apontado ? FIGURA_DO_MODULO[apontado] : undefined}
+            />
           </>
         )}
 
-        {/*
-          Os módulos da igreja, cada um com o número que a resume nele: a home
-          não é só eventos. Fora do plano, o card fica apagado e leva a Meus
-          planos. (A régua de números dos eventos que ficava aqui saiu: o card
-          de Eventos e a lista logo abaixo já contam isso.)
-        */}
-        {data?.resumo && (
-          <ModulosDaIgreja resumo={data.resumo} churchId={igrejaDaTela} />
+        {!escolheuAlgo && (
+          <EstadoVazio modulo="igrejas" titulo="De qual igreja é o painel?">
+            Escolha a igreja no topo da página.
+          </EstadoVazio>
+        )}
+        {isError && !data && (
+          <EstadoVazio
+            titulo="Não deu para buscar o painel"
+            acao={
+              <Button variant="outlined" size="large" onClick={() => refetch()}>
+                Tentar de novo
+              </Button>
+            }
+          >
+            Confira a conexão e tente outra vez.
+          </EstadoVazio>
+        )}
+        {escolheuAlgo && !data && !isError && (
+          <EsqueletoDaHome sistema={visaoDev} />
         )}
 
-        {/* a da tesouraria é só dinheiro — vaga e ritmo não são decisão dela */}
+        {data?.resumo && (
+          <ModulosDaIgreja
+            resumo={data.resumo}
+            churchId={igrejaDaTela}
+            onApontar={setApontado}
+          />
+        )}
+
         {data?.events && data.treasury && (
           <TreasuryKpis events={data.events} treasury={data.treasury} />
         )}
 
-        {/*
-          Os indicadores de funcionamento abrem a home do dev: é o panorama que
-          ele veio ver, e embaixo das listas ficaria atrás de uma rolagem.
-        */}
+        {/* abrem a home do dev: é o panorama que ele veio ver */}
         {data?.insights && <SystemInsights insights={data.insights} />}
 
         {data && <PendingActions pending={data.pending} showChurch={varias} />}
 
-        {/* {data?.events && data.events.length > 0 && !data.treasury && (
-          <FinanceSummary events={data.events} />
-        )} */}
-
-        {/*
-          A lista de eventos e o bloco de finanças são de quem administra a
-          igreja. Para a tesouraria os dois seriam repetição: a régua acima já
-          traz os três estados do dinheiro, e "ganhos por evento" abaixo já
-          abre o caixa evento a evento.
-        */}
-        {/*
-          Eventos e mural lado a lado na tela larga, como o resto da página:
-          a lista à esquerda, mais larga, e o mural na coluna da direita.
-          Sem um dos dois (fora do plano, ou a tesouraria, que não tem lista
-          nem mural), o outro ocupa a largura toda.
-        */}
-        {((data?.events && !data.treasury) || data?.news) && (
+        {/* lado a lado na tela larga; sem um dos dois, o outro ocupa a linha */}
+        {(eventos || data?.news) && (
           <Box
             sx={{
               display: 'grid',
-              gap: 3,
+              gap: 2.5,
               alignItems: 'start',
               gridTemplateColumns: {
                 xs: 'minmax(0, 1fr)',
                 lg:
-                  data.events && !data.treasury && data.news
-                    ? 'minmax(0, 2fr) minmax(0, 1fr)'
+                  eventos && data?.news
+                    ? 'minmax(0, 1fr) 352px'
                     : 'minmax(0, 1fr)',
               },
             }}
           >
-            {data.events && !data.treasury && (
-              <SecaoDaHome
-                // só o que acontece agora e o que vem a seguir (`EventsList`)
-                titulo="Eventos acontecendo e a caminho"
-              >
-                <EventsList events={data.events} />
-              </SecaoDaHome>
+            {eventos && (
+              <CaixaDoModulo modulo="eventos" titulo="Acontecendo e a caminho">
+                <EventsList events={eventos} />
+              </CaixaDoModulo>
             )}
-            {data.news && <NewsBoard news={data.news} />}
+            {data?.news && <NewsBoard news={data.news} />}
           </Box>
         )}
 
@@ -196,7 +200,7 @@ export function Home({ churchId }: HomeProps = {}) {
         )}
 
         {data?.byChurch && <ChurchBreakdown churches={data.byChurch} />}
-      </Stack>
+      </Box>
     </PageStyle>
   );
 }

@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '../../../../config/env';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
-import { GET_CHECKIN_QUEUE, GET_CHECKIN_STATS } from '../constants';
+import {
+  GET_CHECKIN_QUEUE,
+  GET_CHECKIN_SEARCH,
+  GET_CHECKIN_STATS,
+} from '../constants';
 
 /**
  * Mantém as telas de check-in em sincronia.
@@ -43,6 +47,8 @@ export function useCheckinSocket(eventId?: string) {
     const atualizar = () => {
       queryClient.invalidateQueries(GET_CHECKIN_QUEUE);
       queryClient.invalidateQueries(GET_CHECKIN_STATS);
+      // a lista dos dois primeiros postos e os números do topo saem dela
+      queryClient.invalidateQueries(GET_CHECKIN_SEARCH);
     };
 
     socket.on('connect', entrarNaSala);

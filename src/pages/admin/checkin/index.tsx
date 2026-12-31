@@ -1,59 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  useParams,
-  useNavigate,
-  useBlocker,
-} from 'react-router-dom';
-import {
-  Box,
-  Chip,
-  IconButton,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import {
-  ArrowBack,
-  CloudDone,
-  CloudOff,
-  HowToReg,
-  Paid,
-  PhotoCamera,
-} from '@mui/icons-material';
+import { useBlocker, useParams } from 'react-router-dom';
+import { Stack } from '@mui/material';
 import { ConfirmModal } from '../../../components/ConfirmModal';
-import { CheckinStats } from '../../../features/admin/checkin/components/checkinStats';
-import { ReceptionStation } from '../../../features/admin/checkin/components/receptionStation';
-import { PhotoStation } from '../../../features/admin/checkin/components/photoStation';
-import { InputSelect } from '../../../components/inputSelect';
-import {
-  superficieSx,
-} from '../../../components/listPageStyles';
-import { NavTabs } from '../../../components/navTabs';
+import { PageStyle } from '../../../components/pageStyle';
 import { useSearchCheckin } from '../../../features/admin/checkin/api/getCheckin';
-import { useCheckinSocket } from '../../../features/admin/checkin/hooks/useCheckinSocket';
-import { CHECKIN_REFETCH_MS } from '../../../features/admin/checkin/constants';
+import { CheckinStats } from '../../../features/admin/checkin/components/checkinStats';
+import { PhotoStation } from '../../../features/admin/checkin/components/photoStation';
+import { ReceptionStation } from '../../../features/admin/checkin/components/receptionStation';
+import { TopoDoCheckin } from '../../../features/admin/checkin/components/topoDoCheckin';
 import {
-  TODOS_OS_GRUPOS,
+  CHECKIN_REFETCH_MS,
+  Posto,
+} from '../../../features/admin/checkin/constants';
+import { useCheckinSocket } from '../../../features/admin/checkin/hooks/useCheckinSocket';
+import { CheckinStatus } from '../../../features/admin/checkin/types';
+import {
   contarCheckin,
   filtrarPorGrupo,
   gruposDosInscritos,
 } from '../../../features/admin/checkin/utils';
-import { iconeDeFiltro } from '../../../components/filtroDeLista';
-
-/** Na ordem em que a pessoa passa por eles */
-type Posto = 'financeiro' | 'recepcao' | 'foto';
+import { useGetEvents } from '../../../features/admin/events/api/getEvents';
+import { EventDetails } from '../../../features/admin/events/types';
 
 function Checkin() {
   const { id: eventId = '' } = useParams();
-  const navigate = useNavigate();
   const [posto, setPosto] = useState<Posto>('financeiro');
-  const [grupo, setGrupo] = useState(TODOS_OS_GRUPOS);
+  /** Vazio mostra o evento inteiro */
+  const [grupo, setGrupo] = useState('');
+  const [situacao, setSituacao] = useState<CheckinStatus | null>(null);
+  /** Com o que a lista abre: da recepção, quem falta pagar já vai procurado */
+  const [busca, setBusca] = useState('');
   const [painelAberto, setPainelAberto] = useState(false);
   // trocar de aba não é navegação, então tem estado próprio
   const [abaPendente, setAbaPendente] = useState<Posto | null>(null);
 
   const { connected } = useCheckinSocket(eventId);
+
+  const { data } = useGetEvents({ eventId }, { enabled: !!eventId });
+  const evento = data as EventDetails | undefined;
 
   // a mesma consulta da recepção: o react-query serve as duas telas do mesmo
   // cache, sem uma segunda ida ao servidor
@@ -62,26 +46,20 @@ function Checkin() {
     refetchInterval: CHECKIN_REFETCH_MS,
   });
 
-  const grupos = useMemo(() => gruposDosInscritos(inscritos || []), [inscritos]);
-
   // os contadores acompanham o recorte escolhido — se o check-in de hoje é só
   // de um grupo, o "faltam X" precisa ser o daquele grupo
   const stats = useMemo(
-    () => contarCheckin(filtrarPorGrupo(inscritos || [], grupo)),
+    () => inscritos && contarCheckin(filtrarPorGrupo(inscritos, grupo)),
     [inscritos, grupo]
   );
 
   // o grupo escolhido pode deixar de existir; sem isto a tela ficaria vazia
   // sem explicação nenhuma
   useEffect(() => {
-    if (
-      grupo !== TODOS_OS_GRUPOS &&
-      grupos.length > 0 &&
-      !grupos.includes(grupo)
-    ) {
-      setGrupo(TODOS_OS_GRUPOS);
+    if (grupo && inscritos?.length) {
+      if (!gruposDosInscritos(inscritos).includes(grupo)) setGrupo('');
     }
-  }, [grupos, grupo]);
+  }, [inscritos, grupo]);
 
   /**
    * Sair desta tela desmonta o posto de foto, e a janela do participante fecha
@@ -97,6 +75,12 @@ function Checkin() {
       painelAberto && currentLocation.pathname !== nextLocation.pathname
   );
 
+  const irPara = (destino: Posto, buscaInicial = '') => {
+    setPosto(destino);
+    setSituacao(null);
+    setBusca(buscaInicial);
+  };
+
   const trocarPosto = (destino: Posto) => {
     if (destino === posto) return;
 
@@ -105,11 +89,10 @@ function Checkin() {
       return;
     }
 
-    setPosto(destino);
+    irPara(destino);
   };
 
-  const avisandoDaSaida =
-    !!abaPendente || bloqueioDeRota.state === 'blocked';
+  const avisandoDaSaida = !!abaPendente || bloqueioDeRota.state === 'blocked';
 
   const cancelarSaida = () => {
     setAbaPendente(null);
@@ -120,7 +103,7 @@ function Checkin() {
     setPainelAberto(false);
 
     if (abaPendente) {
-      setPosto(abaPendente);
+      irPara(abaPendente);
       setAbaPendente(null);
     }
 
@@ -128,117 +111,58 @@ function Checkin() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, md: 3 } }}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        flexWrap="wrap"
-        useFlexGap
-        spacing={1.5}
-        sx={{ mb: 2 }}
-      >
-        <Stack direction="row" alignItems="center" spacing={1}>
-          <IconButton
-            onClick={() =>
-              navigate(`/admin/eventos/${eventId}/detalhes/geral`)
-            }
-          >
-            <ArrowBack />
-          </IconButton>
-          <Typography variant="h5" fontWeight={600}>
-            Check-in do evento
-          </Typography>
-        </Stack>
-
-        {/* os controles do cabeçalho também ficam sobre superfície: soltos,
-            eram os únicos campos da tela sem paper */}
-        <Paper
-          sx={{ ...superficieSx, px: 1, py: 0.75 }}
-          component={Stack}
-          direction="row"
-          alignItems="center"
-          spacing={1}
-        >
-          <Box sx={{ width: 190 }}>
-            <InputSelect
-              label="Grupo"
-              size="small"
-              startAdornment={iconeDeFiltro}
-              value={grupo}
-              onChange={(event) => setGrupo(String(event.target.value))}
-              menuOptions={[
-                { value: TODOS_OS_GRUPOS, name: 'Todos os grupos' },
-                ...grupos.map((nome) => ({ value: nome, name: nome })),
-              ]}
-            />
-          </Box>
-
-          {/* o operador precisa saber se a tela ainda está viva */}
-          <Tooltip
-            title={
-              connected
-                ? 'Conectado: a fila atualiza em tempo real'
-                : 'Sem conexão em tempo real — a fila atualiza a cada 15 segundos'
-            }
-          >
-            <Chip
-              size="small"
-              icon={connected ? <CloudDone /> : <CloudOff />}
-              label={connected ? 'Ao vivo' : 'Reconectando'}
-              color={connected ? 'success' : 'default'}
-              variant={connected ? 'filled' : 'outlined'}
-            />
-          </Tooltip>
-        </Paper>
-      </Stack>
-
-      <Box sx={{ mb: 2 }}>
-        <CheckinStats stats={stats} />
-      </Box>
-
-      <NavTabs
-        value={posto}
-        onChange={(valor) => trocarPosto(valor as Posto)}
-        fullWidth
-        options={[
-          { value: 'financeiro', label: 'Financeiro', icon: <Paid /> },
-          {
-            value: 'recepcao',
-            label: 'Recepção e crachá',
-            icon: <HowToReg />,
-          },
-          { value: 'foto', label: 'Foto e conferência', icon: <PhotoCamera /> },
-        ]}
-        sx={{ mb: 2 }}
-      />
-
-      {posto !== 'foto' ? (
-        // `key`: cada posto tem os próprios filtros e modais
-        <ReceptionStation
-          key={posto}
+    <PageStyle>
+      <Stack gap={1.5}>
+        <TopoDoCheckin
           eventId={eventId}
-          posto={posto}
+          evento={evento}
+          inscritos={inscritos}
           grupo={grupo}
+          onGrupo={setGrupo}
+          aoVivo={connected}
+          posto={posto}
+          onPosto={trocarPosto}
         />
-      ) : (
-        <PhotoStation
-          eventId={eventId}
-          painelAberto={painelAberto}
-          onPainelAbertoChange={setPainelAberto}
+        <CheckinStats
+          // outro grupo é outra contagem, e não gente mudando de etapa
+          key={grupo}
+          stats={stats}
+          situacao={situacao}
+          onSituacao={posto === 'foto' ? undefined : setSituacao}
         />
-      )}
+
+        {posto !== 'foto' ? (
+          // `key`: cada posto tem os próprios filtros e modais
+          <ReceptionStation
+            key={posto}
+            eventId={eventId}
+            posto={posto}
+            grupo={grupo}
+            situacao={situacao}
+            onSituacao={setSituacao}
+            buscaInicial={busca}
+            onFinanceiro={(nome) => irPara('financeiro', nome)}
+          />
+        ) : (
+          <PhotoStation
+            eventId={eventId}
+            nomeDoEvento={evento?.name}
+            painelAberto={painelAberto}
+            onPainelAbertoChange={setPainelAberto}
+          />
+        )}
+      </Stack>
 
       <ConfirmModal
         open={avisandoDaSaida}
         title="Fechar a tela do participante?"
-        message="A tela do participante está aberta e será fechada ao sair daqui. O atendimento em andamento continua na fila e pode ser retomado depois."
+        message="A tela do participante está aberta em outra janela e fecha se você sair daqui. O atendimento em andamento continua na fila e pode ser retomado depois."
         confirmLabel="Sair e fechar"
         cancelLabel="Ficar na aba"
         onClose={cancelarSaida}
         onConfirm={confirmarSaida}
       />
-    </Box>
+    </PageStyle>
   );
 }
 

@@ -344,7 +344,6 @@ function ModalGeneratePdf({
       open={open}
       onClose={closeAndSave}
       disableClose={isGenerating}
-      mobileMode="bottomSheet"
       title={isBadge ? 'PDF Crachás' : 'PDF Envelopes'}
       actions={
         <>

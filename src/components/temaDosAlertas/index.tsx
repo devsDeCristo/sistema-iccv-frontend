@@ -1,4 +1,5 @@
 import { GlobalStyles, alpha, useTheme } from '@mui/material';
+import { ACAO } from '../../themes/cores';
 
 /**
  * Os alertas do SweetAlert (confirmações, avisos, "deseja pagar agora?") com a
@@ -28,12 +29,9 @@ const ZOOM_DO_ICONE = 0.55;
 export function TemaDosAlertas() {
   const theme = useTheme();
 
-  // o botão cheio do tema, lido do override do MUI: no escuro ele não é a
-  // primária (é quase branco), e o alerta tem que bater com os botões da tela
-  const cheio = (theme.components?.MuiButton?.styleOverrides?.contained ??
-    {}) as { backgroundColor?: string; color?: string };
-  const botao = cheio.backgroundColor ?? theme.palette.primary.main;
-  const textoDoBotao = cheio.color ?? theme.palette.primary.contrastText;
+  // o botão de contorno (negar) acompanha a cor do lugar, como nas telas; o de
+  // confirmar é o principal, laranja (`ACAO`)
+  const botao = theme.palette.primary.main;
   const raio = Number(theme.shape.borderRadius);
 
   const icone = (cor: string) => ({
@@ -146,8 +144,7 @@ export function TemaDosAlertas() {
           borderRadius: `${raio}px !important`,
           fontFamily: `${theme.typography.fontFamily} !important`,
           fontSize: '0.875rem !important',
-          fontWeight: 500,
-          textTransform: 'capitalize',
+          fontWeight: 600,
           boxShadow: 'none !important',
           border: '1px solid transparent !important',
           transition: 'background-color .15s, border-color .15s',
@@ -156,11 +153,11 @@ export function TemaDosAlertas() {
           boxShadow: `0 0 0 3px ${alpha(botao, 0.35)} !important`,
         },
         '.swal2-styled.swal2-confirm': {
-          backgroundColor: `${botao} !important`,
-          color: `${textoDoBotao} !important`,
+          backgroundColor: `${ACAO.fundo} !important`,
+          color: `${ACAO.texto} !important`,
         },
         '.swal2-styled.swal2-confirm:hover': {
-          backgroundColor: `${alpha(botao, 0.8)} !important`,
+          backgroundColor: `${ACAO.fundoNoHover} !important`,
           backgroundImage: 'none !important',
         },
         '.swal2-styled.swal2-confirm.swal2-perigo': {

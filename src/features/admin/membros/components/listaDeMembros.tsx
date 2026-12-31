@@ -3,59 +3,40 @@ import { useNavigate } from 'react-router-dom';
 import {
   Box,
   ButtonBase,
-  Card,
-  IconButton,
+  Checkbox,
+  Divider,
   ListItemIcon,
   Menu,
   MenuItem,
-  Stack,
-  Typography,
-  alpha,
-  useTheme,
+  Paper,
 } from '@mui/material';
 import {
   AccountCircleOutlined,
   DeleteOutline,
   DriveFileRenameOutline,
+  ExpandMore,
   FamilyRestroom,
   GroupRemove,
   LinkOff,
   ManageAccounts,
-  MoreVert,
-  People,
 } from '@mui/icons-material';
-import {
-  DataGrid,
-  GridColDef,
-  GridRowSelectionModel,
-  ptBR,
-} from '@mui/x-data-grid';
 
-import { UserAvatar } from '../../../../components/userAvatar';
-import CustomChip from '../../../../components/customChip';
-import { ROLE_LABELS } from '../../../../constants/roles';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
-import {
-  cardTabelaSx,
-  dataGridSx,
-} from '../../../../components/listPageStyles';
-import { formatCPF, formatPhoneNumber } from '../../../../utils';
+import { Paginacao } from '../../../../components/paginacao';
+import { comCores } from '../familias';
 import { Familia, Membro } from '../types';
-import { FaixaDaFamilia } from './faixaDaFamilia';
-import {
-  EmFamilia,
-  abreAFamilia,
-  classeDaFamilia,
-  emBlocos,
-  estiloDasFamilias,
-} from '../familias';
+import { BlocoDaFamilia } from './blocoDaFamilia';
+import { colunasDosMembros } from './estilos';
+import { LinhaDoMembro } from './linhaDoMembro';
 
-type Linha = EmFamilia<Membro>;
+const POR_PAGINA = [25, 50, 100];
 
 interface Props {
+  /** Os que passaram pela busca e pelo filtro */
   membros: Membro[];
+  /** Todos os da igreja: os marcados seguem marcados ao mudar a busca */
+  todos: Membro[];
   familias: Familia[];
-  carregando: boolean;
   /**
    * Tesouraria, tesoureiro(a) e admin de evento: só consulta, sem marcar nem
    * menu
@@ -70,16 +51,20 @@ interface Props {
   onRemover: (membro: Membro) => void;
 }
 
+type Bloco = { familia: (Familia & { cor: string }) | null; pessoas: Membro[] };
+
+const fimDaPagina = (pagina: number, porPagina: number) =>
+  (pagina + 1) * porPagina;
+
 /**
- * Os membros, com as famílias juntas: uma faixa da cor da família à esquerda
- * e um fundo leve dela ligam as linhas de uma mesma família, e o nome dela
- * aparece na primeira. Marcar membros abre a barra para juntá-los numa
- * família.
+ * Os membros em família: um bloco para cada uma, na cor dela, pelo nome, e no
+ * fim o de quem não tem. Marcar membros abre a barra para juntá-los numa família
+ * ou dar permissão.
  */
 function ListaDeMembros({
   membros,
+  todos,
   familias,
-  carregando,
   somenteLeitura = false,
   onPermissao,
   onJuntar,
@@ -89,175 +74,85 @@ function ListaDeMembros({
   onRemover,
 }: Props) {
   const navigate = useNavigate();
-  const theme = useTheme();
-  const linhas = useMemo(() => emBlocos(membros), [membros]);
-  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [porPagina, setPorPagina] = useState(50);
+  const [paginaPedida, setPagina] = useState(0);
   const [menu, setMenu] = useState<{
     ancora: HTMLElement;
     membro?: Membro;
     familia?: Familia;
   } | null>(null);
 
-  const familiaPorId = useMemo(
-    () => new Map(familias.map((f) => [f.id, f])),
-    [familias]
+  // a busca encolhe a lista: a página de antes pode não existir mais
+  const pagina = Math.min(
+    paginaPedida,
+    Math.max(0, Math.ceil(membros.length / porPagina) - 1)
   );
 
-  const columns: GridColDef<Linha>[] = [
-    {
-      field: 'familia',
-      headerName: 'Família',
-      width: 190,
-      sortable: false,
-      valueGetter: ({ row }) => row.family?.name ?? '',
-      renderCell: ({ row }) => {
-        if (!row.family || !row.posicao || !row.cor) {
-          return (
-            <Typography fontSize={13} color="text.disabled">
-              —
-            </Typography>
-          );
-        }
-        const cor = row.cor;
-        const familia = familiaPorId.get(row.family.id);
-        return (
-          <>
-            <FaixaDaFamilia posicao={row.posicao} cor={cor} />
-            {abreAFamilia(row.posicao) && familia && (
-              <ButtonBase
-                // quem só consulta vê o nome, sem o menu da família
-                disabled={somenteLeitura}
-                onClick={(evento) =>
-                  setMenu({ ancora: evento.currentTarget, familia })
-                }
-                sx={{
-                  ml: 1,
-                  px: 1,
-                  py: 0.25,
-                  borderRadius: 1.5,
-                  gap: 0.75,
-                  color: cor,
-                  fontWeight: 700,
-                  fontSize: 13,
-                  '&:hover': { backgroundColor: alpha(cor, 0.12) },
-                }}
-              >
-                <FamilyRestroom sx={{ fontSize: 16 }} />
-                {row.family.name}
-              </ButtonBase>
-            )}
-          </>
-        );
-      },
-    },
-    {
-      field: 'fullName',
-      headerName: 'Membro',
-      flex: 2,
-      minWidth: 230,
-      sortable: false,
-      renderCell: ({ row }) => (
-        <Stack
-          direction="row"
-          spacing={1.25}
-          alignItems="center"
-          sx={{ py: 1 }}
-        >
-          <UserAvatar
-            name={row.fullName}
-            photoUrl={row.profilePhotoUrl}
-            sx={{ width: 32, height: 32, fontSize: 13 }}
-          />
-          <Box sx={{ minWidth: 0 }}>
-            <Typography fontSize={14} fontWeight={600} noWrap>
-              {row.fullName}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {formatCPF(row.cpf)}
-            </Typography>
-          </Box>
-        </Stack>
-      ),
-    },
-    {
-      field: 'contato',
-      headerName: 'Contato',
-      flex: 1.3,
-      minWidth: 180,
-      sortable: false,
-      valueGetter: ({ row }) =>
-        `${formatPhoneNumber(row.cellphone)} ${row.email}`,
-      renderCell: ({ row }) => (
-        <Box sx={{ minWidth: 0 }}>
-          <Typography fontSize={13}>
-            {formatPhoneNumber(row.cellphone)}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {row.email}
-          </Typography>
-        </Box>
-      ),
-    },
-    {
-      field: 'perfil',
-      headerName: 'Perfil',
-      width: 130,
-      sortable: false,
-      valueGetter: ({ row }) => (row.perfil ? ROLE_LABELS[row.perfil] : ''),
-      renderCell: ({ row }) =>
-        row.perfil ? (
-          <CustomChip
-            size="small"
-            label={ROLE_LABELS[row.perfil]}
-            customColor={theme.palette.chips.info}
-          />
-        ) : (
-          <Typography fontSize={13} color="text.disabled">
-            —
-          </Typography>
-        ),
-    },
-    {
-      field: 'memberSince',
-      headerName: 'Membro desde',
-      width: 130,
-      sortable: false,
-      valueFormatter: ({ value }) =>
-        value ? new Date(value as string).toLocaleDateString('pt-BR') : '—',
-    },
-    // quem só consulta não tem o que fazer com a linha
-    ...(somenteLeitura
-      ? []
-      : [
-          {
-            field: 'acoes',
-            headerName: '',
-            width: 56,
-            sortable: false,
-            filterable: false,
-            disableExport: true,
-            align: 'right',
-            renderCell: ({ row }) => (
-              <IconButton
-                size="small"
-                aria-label={`Ações de ${row.fullName}`}
-                onClick={(evento) =>
-                  setMenu({ ancora: evento.currentTarget, membro: row })
-                }
-              >
-                <MoreVert fontSize="small" />
-              </IconButton>
-            ),
-          } as GridColDef<Linha>,
-        ]),
-  ];
+  const blocos = useMemo(() => {
+    const daFamilia = new Map<string | null, Membro[]>();
+    membros.forEach((membro) => {
+      const id = membro.family?.id ?? null;
+      daFamilia.set(id, [...(daFamilia.get(id) ?? []), membro]);
+    });
+    const ordem: Bloco[] = [
+      ...comCores(familias).map((familia) => ({
+        familia,
+        pessoas: daFamilia.get(familia.id) ?? [],
+      })),
+      { familia: null, pessoas: daFamilia.get(null) ?? [] },
+    ];
+    return ordem.filter(({ pessoas }) => pessoas.length > 0);
+  }, [membros, familias]);
 
-  const escolhidos = linhas.filter((l) => selecionados.includes(l.id));
+  /** Os blocos com o que cabe na página: uma família pode seguir na próxima */
+  const daPagina = useMemo(() => {
+    let passou = 0;
+    return blocos
+      .map((bloco) => {
+        const de = pagina * porPagina - passou;
+        const ate = fimDaPagina(pagina, porPagina) - passou;
+        passou += bloco.pessoas.length;
+        return {
+          ...bloco,
+          aVista: bloco.pessoas.slice(Math.max(0, de), Math.max(0, ate)),
+        };
+      })
+      .filter(({ aVista }) => aVista.length > 0);
+  }, [blocos, pagina, porPagina]);
+
+  const escolhidos = todos.filter(({ id }) => marcados.has(id));
+  const marcadosAqui = membros.filter(({ id }) => marcados.has(id)).length;
+  const todosMarcados = marcadosAqui === membros.length;
+
+  const marcar = (id: string) =>
+    setMarcados((atuais) => {
+      const novos = new Set(atuais);
+      if (!novos.delete(id)) novos.add(id);
+      return novos;
+    });
+  const marcarTodos = () =>
+    setMarcados((atuais) => {
+      const novos = new Set(atuais);
+      membros.forEach(({ id }) =>
+        todosMarcados ? novos.delete(id) : novos.add(id)
+      );
+      return novos;
+    });
+  const limpar = () => setMarcados(new Set());
+
+  const fecharMenu = () => setMenu(null);
+  const eFecha = (acao: () => void) => () => {
+    acao();
+    fecharMenu();
+  };
 
   return (
-    <>
+    <Box sx={{ pb: escolhidos.length ? 9 : 0 }}>
       <BarraDeSelecao
-        quantos={selecionados.length}
+        quantos={escolhidos.length}
+        oQue={['pessoa', 'pessoas']}
+        pessoas={escolhidos}
         rotuloDaRegiao="Membros selecionados"
         acaoSecundaria={{
           rotulo: 'Permissão na igreja',
@@ -265,7 +160,7 @@ function ListaDeMembros({
           icone: <ManageAccounts />,
           onClick: () => {
             onPermissao(escolhidos);
-            setSelecionados([]);
+            limpar();
           },
         }}
         acao={{
@@ -274,69 +169,121 @@ function ListaDeMembros({
           icone: <FamilyRestroom />,
           onClick: () => {
             onJuntar(escolhidos);
-            setSelecionados([]);
+            limpar();
           },
         }}
-        onLimpar={() => setSelecionados([])}
+        onLimpar={limpar}
       />
-      <Card
-        elevation={0}
-        sx={{
-          ...cardTabelaSx,
-          // a página rola o bastante para a barra flutuante não cobrir a tabela
-          mb: selecionados.length ? { xs: 5.5, sm: 6.5 } : 0,
-        }}
-      >
-        <DataGrid
-          rows={linhas}
-          columns={columns}
-          loading={carregando}
-          getRowHeight={() => 'auto'}
-          autoHeight
-          checkboxSelection={!somenteLeitura}
-          disableRowSelectionOnClick
-          rowSelectionModel={selecionados}
-          onRowSelectionModelChange={setSelecionados}
-          keepNonExistentRowsSelected
-          hideFooterSelectedRowCount
-          disableColumnMenu
-          pageSizeOptions={[25, 50, 100]}
-          initialState={{ pagination: { paginationModel: { pageSize: 50 } } }}
-          columnHeaderHeight={44}
-          // o fundo leve da família, linha a linha
-          getRowClassName={({ row }) => classeDaFamilia(row.cor)}
-          sx={{
-            ...dataGridSx(theme),
-            ...estiloDasFamilias(56),
-          }}
-          localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-          slots={{
-            noRowsOverlay: () => (
-              <Stack
-                height="100%"
-                alignItems="center"
-                justifyContent="center"
-                spacing={1}
-                py={5}
-              >
-                <People sx={{ fontSize: 34, color: 'text.disabled' }} />
-                <Typography color="text.secondary">
-                  Nenhum membro ainda
-                </Typography>
-              </Stack>
-            ),
-          }}
-        />
-      </Card>
 
-      <Menu anchorEl={menu?.ancora} open={!!menu} onClose={() => setMenu(null)}>
+      <Box role="table" aria-label="Membros">
+        <Box
+          role="row"
+          sx={{
+            ...colunasDosMembros(somenteLeitura),
+            // no celular só sobra o "marcar todos"
+            display: { xs: somenteLeitura ? 'none' : 'flex', lg: 'grid' },
+            minHeight: 36,
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'text.secondary',
+            '& > .coluna': { display: { xs: 'none', lg: 'block' } },
+          }}
+        >
+          {!somenteLeitura && (
+            <Box
+              component="label"
+              sx={{ display: 'flex', alignItems: 'center' }}
+            >
+              <Checkbox
+                checked={todosMarcados}
+                indeterminate={marcadosAqui > 0 && !todosMarcados}
+                onChange={marcarTodos}
+                inputProps={{ 'aria-label': 'Marcar todos' }}
+                sx={{ ml: -0.75, p: { xs: 1.25, lg: 0.75 } }}
+              />
+              <Box component="span" sx={{ display: { lg: 'none' } }}>
+                Marcar todos
+              </Box>
+            </Box>
+          )}
+          {['Membro', 'Contato', 'Perfil', 'Membro desde'].map((coluna) => (
+            <span key={coluna} role="columnheader" className="coluna">
+              {coluna}
+            </span>
+          ))}
+        </Box>
+
+        <Box sx={{ display: 'grid', gap: 1.5 }}>
+          {daPagina.map(({ familia, pessoas, aVista }) => (
+            <BlocoDaFamilia
+              key={familia?.id ?? 'sem'}
+              cor={familia?.cor}
+              quantos={pessoas.length}
+              nome={
+                !familia ? (
+                  'Sem família'
+                ) : somenteLeitura ? (
+                  familia.name
+                ) : (
+                  <ButtonBase
+                    aria-haspopup="menu"
+                    onClick={(evento) =>
+                      setMenu({ ancora: evento.currentTarget, familia })
+                    }
+                    sx={{
+                      ml: -0.75,
+                      px: 0.75,
+                      minHeight: { xs: 44, lg: 36 },
+                      borderRadius: 2,
+                      font: 'inherit',
+                      '&:hover, &.Mui-focusVisible': {
+                        backgroundColor: 'action.hover',
+                      },
+                    }}
+                  >
+                    {familia.name}
+                    <ExpandMore sx={{ ml: 0.25, fontSize: 20 }} />
+                  </ButtonBase>
+                )
+              }
+            >
+              {aVista.map((membro) => (
+                <LinhaDoMembro
+                  key={membro.id}
+                  membro={membro}
+                  cor={familia?.cor}
+                  somenteLeitura={somenteLeitura}
+                  marcado={marcados.has(membro.id)}
+                  onMarcar={() => marcar(membro.id)}
+                  onMenu={(ancora) => setMenu({ ancora, membro })}
+                />
+              ))}
+            </BlocoDaFamilia>
+          ))}
+        </Box>
+      </Box>
+
+      {membros.length > POR_PAGINA[0] && (
+        <Paper sx={{ mt: 1.5, borderRadius: 3 }}>
+          <Paginacao
+            total={membros.length}
+            pagina={pagina}
+            porPagina={porPagina}
+            opcoes={POR_PAGINA}
+            onPagina={setPagina}
+            onPorPagina={(quantos) => {
+              setPorPagina(quantos);
+              setPagina(0);
+            }}
+          />
+        </Paper>
+      )}
+
+      <Menu anchorEl={menu?.ancora} open={!!menu} onClose={fecharMenu}>
         {menu?.familia && [
           <MenuItem
             key="renomear"
-            onClick={() => {
-              onRenomear(menu.familia as Familia);
-              setMenu(null);
-            }}
+            onClick={eFecha(() => onRenomear(menu.familia as Familia))}
           >
             <ListItemIcon>
               <DriveFileRenameOutline fontSize="small" />
@@ -345,12 +292,10 @@ function ListaDeMembros({
           </MenuItem>,
           <MenuItem
             key="desfazer"
-            onClick={() => {
-              onDesfazer(menu.familia as Familia);
-              setMenu(null);
-            }}
+            onClick={eFecha(() => onDesfazer(menu.familia as Familia))}
+            sx={{ color: 'error.main' }}
           >
-            <ListItemIcon>
+            <ListItemIcon sx={{ color: 'inherit' }}>
               <GroupRemove fontSize="small" />
             </ListItemIcon>
             Desfazer família
@@ -361,10 +306,9 @@ function ListaDeMembros({
           // da pessoa por aqui (e pelos inscritos do evento)
           <MenuItem
             key="cadastro"
-            onClick={() => {
-              navigate(`/admin/usuario/${(menu.membro as Membro).id}/editar`);
-              setMenu(null);
-            }}
+            onClick={eFecha(() =>
+              navigate(`/admin/usuario/${(menu.membro as Membro).id}/editar`)
+            )}
           >
             <ListItemIcon>
               <AccountCircleOutlined fontSize="small" />
@@ -373,10 +317,7 @@ function ListaDeMembros({
           </MenuItem>,
           <MenuItem
             key="permissao"
-            onClick={() => {
-              onPermissao([menu.membro as Membro]);
-              setMenu(null);
-            }}
+            onClick={eFecha(() => onPermissao([menu.membro as Membro]))}
           >
             <ListItemIcon>
               <ManageAccounts fontSize="small" />
@@ -386,10 +327,7 @@ function ListaDeMembros({
           menu.membro.family && (
             <MenuItem
               key="tirar"
-              onClick={() => {
-                onTirarDaFamilia(menu.membro as Membro);
-                setMenu(null);
-              }}
+              onClick={eFecha(() => onTirarDaFamilia(menu.membro as Membro))}
             >
               <ListItemIcon>
                 <LinkOff fontSize="small" />
@@ -397,13 +335,11 @@ function ListaDeMembros({
               Tirar da família
             </MenuItem>
           ),
+          <Divider key="divisa" />,
           <MenuItem
             key="remover"
-            onClick={() => {
-              onRemover(menu.membro as Membro);
-              setMenu(null);
-            }}
-            sx={{ color: theme.palette.chips.canceled }}
+            onClick={eFecha(() => onRemover(menu.membro as Membro))}
+            sx={{ color: 'error.main' }}
           >
             <ListItemIcon sx={{ color: 'inherit' }}>
               <DeleteOutline fontSize="small" />
@@ -412,7 +348,7 @@ function ListaDeMembros({
           </MenuItem>,
         ]}
       </Menu>
-    </>
+    </Box>
   );
 }
 

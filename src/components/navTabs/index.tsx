@@ -2,7 +2,6 @@ import { ReactElement, ReactNode } from 'react';
 import {
   alpha,
   Box,
-  Paper,
   SxProps,
   Tab,
   Tabs,
@@ -40,7 +39,7 @@ interface NavTabsProps<T> {
    * grupo. Sem isso a régua ocupa só a largura do conteúdo.
    */
   fullWidth?: boolean;
-  /** Sem a superfície própria, para abas que já estão dentro de um Paper */
+  /** Sem o trilho, para abas que já estão dentro de uma barra */
   bare?: boolean;
   /**
    * No celular (abaixo de `sm`), só o ícone e a contagem, dividindo a largura:
@@ -52,14 +51,9 @@ interface NavTabsProps<T> {
 }
 
 /**
- * Abas de navegação do sistema.
- *
- * Existiam seis réguas de abas em telas diferentes, três delas com cópias
- * locais do estilo — e os raios já tinham divergido, 5px num lado e 12px no
- * outro. O componente é o único lugar que sabe como uma aba se parece.
- *
- * O formato é pílula: o indicador sublinhado do MUI sai e quem marca a aba
- * ativa é o fundo.
+ * Abas de navegação do sistema: um trilho tingido na cor do lugar, e a aba
+ * aberta é a peça clara por cima dele. É o único lugar que sabe como uma aba se
+ * parece.
  */
 export function NavTabs<T extends string | number>({
   value,
@@ -79,26 +73,22 @@ export function NavTabs<T extends string | number>({
   // no celular quando sobra só o ícone
   const variant = (fullWidth && md) || soIcones ? 'fullWidth' : 'scrollable';
 
+  const escuro = theme.palette.mode === 'dark';
+  const { primary, background, text } = theme.palette;
+
   /** o chip da contagem e do apoio */
   const chipSx = (ativa: boolean) => ({
-    minWidth: 22,
-    px: 0.75,
+    minWidth: 24,
+    px: 0.875,
     borderRadius: 999,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: 700,
-    lineHeight: '20px',
+    lineHeight: '24px',
     textAlign: 'center',
     fontVariantNumeric: 'tabular-nums',
-    // na aba ativa, a cor da primária (a do módulo aberto)
     ...(ativa
-      ? {
-          color: theme.palette.primary.main,
-          bgcolor: alpha(theme.palette.primary.main, 0.14),
-        }
-      : {
-          color: theme.palette.text.secondary,
-          bgcolor: alpha(theme.palette.text.primary, 0.07),
-        }),
+      ? { color: primary.contrastText, bgcolor: primary.main }
+      : { color: primary.main, bgcolor: alpha(primary.main, 0.16) }),
   });
 
   /** o chip do apoio vira medidor quando a opção tem `progresso` */
@@ -112,17 +102,18 @@ export function NavTabs<T extends string | number>({
           : ativa
             ? theme.palette.primary.main
             : // o mesmo tom apagado do rótulo da aba não selecionada
-              theme.palette.text.disabled;
+              text.secondary;
     const ate = `${Math.min(progresso, 1) * 100}%`;
     // cheio, o chip inteiro é preenchido: o vermelho em força total gritava
     const cheio = progresso >= 1;
     return {
       ...chipSx(ativa),
       px: 0.75,
-      fontSize: 11,
+      minWidth: 22,
+      fontSize: 12,
       color: cheio ? alpha(cor, 0.75) : cor,
       border: `1px solid ${alpha(cor, cheio ? 0.2 : 0.3)}`,
-      lineHeight: '15px',
+      lineHeight: '16px',
       background: `linear-gradient(90deg, ${alpha(cor, cheio ? 0.12 : 0.24)} ${ate}, ${alpha(cor, 0.06)} ${ate})`,
     };
   };
@@ -166,22 +157,31 @@ export function NavTabs<T extends string | number>({
       allowScrollButtonsMobile
       onChange={(_, novo) => onChange(novo as T)}
       sx={{
-        minHeight: 40,
-        '& button': {
-          color: theme.palette.text.disabled,
-          textTransform: 'capitalize',
-          minHeight: 36,
+        minHeight: 0,
+        '& .MuiTabs-flexContainer': { gap: '3px' },
+        '& .MuiTab-root': {
+          minHeight: { xs: 44, lg: 36 },
+          minWidth: 0,
+          px: soIcones ? 1 : 2,
+          py: 0.5,
+          gap: 1,
           borderRadius: 2,
-          paddingX: soIcones ? 1 : 1.5,
-          // o mínimo do MUI (90px) não deixa quatro abas caberem no celular
-          ...(soIcones && { minWidth: 0 }),
+          fontSize: 14,
+          fontWeight: 600,
+          textTransform: 'none',
+          color: text.secondary,
+          opacity: 1,
+          '&:hover': { color: text.primary },
         },
-        '& .MuiTab-icon': { marginRight: '4px' },
-        '& button.Mui-selected': {
-          // a aba ativa também muda de cor: só o fundo deixava o texto apagado
-          color: theme.palette.text.primary,
-          backgroundColor: theme.palette.background.hover,
+        '& .MuiTab-icon': { m: 0, fontSize: 20 },
+        '& .MuiTab-root.Mui-selected': {
+          color: primary.main,
+          backgroundColor: escuro
+            ? `color-mix(in srgb, ${primary.main} 24%, ${background.paper})`
+            : background.paper,
+          boxShadow: '0 1px 4px rgba(40, 24, 50, .16)',
         },
+        '& .MuiTabs-scroller': { borderRadius: 2 },
         '& .MuiTabs-indicator': { display: 'none' },
       }}
     >
@@ -194,7 +194,7 @@ export function NavTabs<T extends string | number>({
           label={comApoio(
             option,
             soIcones &&
-            option.contagem === undefined ? undefined : option.contagem ===
+              option.contagem === undefined ? undefined : option.contagem ===
               undefined ? (
               option.label
             ) : (
@@ -203,10 +203,7 @@ export function NavTabs<T extends string | number>({
                 sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
               >
                 {!soIcones && option.label}
-                <Box
-                  component="span"
-                  sx={chipSx(option.value === value)}
-                >
+                <Box component="span" sx={chipSx(option.value === value)}>
                   {option.contagem}
                 </Box>
               </Box>
@@ -222,18 +219,19 @@ export function NavTabs<T extends string | number>({
   if (bare) return abas;
 
   return (
-    <Paper
+    <Box
       sx={[
         {
-          borderRadius: 3,
-          p: 0.5,
+          borderRadius: '11px',
+          p: '3px',
           width: fullWidth ? '100%' : 'fit-content',
           maxWidth: '100%',
+          backgroundColor: `color-mix(in srgb, ${primary.main} 9%, transparent)`,
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
       {abas}
-    </Paper>
+    </Box>
   );
 }

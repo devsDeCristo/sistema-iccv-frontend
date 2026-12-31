@@ -14,6 +14,7 @@ import {
   Close,
   ZoomOutMap,
 } from '@mui/icons-material';
+import { ResponsiveModal } from '../responsiveModal';
 
 interface ImageCarouselProps {
   images: string[];
@@ -29,6 +30,11 @@ interface ImageCarouselProps {
   inicial?: number;
   /** botão no canto que abre as fotos em tamanho grande, na que está na frente */
   ampliavel?: boolean;
+  /**
+   * Botões redondos na cor do papel, sempre à vista, e as fotos grandes numa
+   * janela do sistema com o nome em cima: o jeito da loja e da inscrição
+   */
+  noPapel?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -49,6 +55,7 @@ function ImageCarousel({
   ajuste = 'cover',
   inicial = 0,
   ampliavel = false,
+  noPapel = false,
   sx,
 }: ImageCarouselProps) {
   const [ampliada, setAmpliada] = useState<number | null>(null);
@@ -68,20 +75,43 @@ function ImageCarousel({
     alvo.scrollTo({ left: indice * alvo.clientWidth, behavior: 'smooth' });
   };
 
-  const seta = {
-    position: 'absolute',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    width: 32,
-    height: 32,
-    color: '#fff',
-    bgcolor: alpha('#000', 0.38),
-    backdropFilter: 'blur(4px)',
-    opacity: { xs: 1, md: 0 },
-    transition: 'opacity .2s ease',
-    '&:hover': { bgcolor: alpha('#000', 0.55) },
-    '&.Mui-disabled': { display: 'none' },
+  // o toque tem 44px; o que se vê é o círculo de 30 no meio
+  const botaoNoPapel = {
+    position: 'absolute' as const,
+    zIndex: 1,
+    width: { xs: 44, lg: 36 },
+    height: { xs: 44, lg: 36 },
+    p: 0,
+    color: 'text.primary',
+    bgcolor: 'transparent',
+    '& svg': {
+      p: '6px',
+      fontSize: 30,
+      borderRadius: '50%',
+      bgcolor: 'background.paper',
+      transition: 'background-color .2s, color .2s',
+    },
+    '&:hover': { bgcolor: 'transparent' },
+    '&:hover svg': { bgcolor: 'text.primary', color: 'background.paper' },
+    '&.Mui-disabled': { color: 'text.primary', opacity: 0.4 },
   };
+
+  const seta: SxProps<Theme> = noPapel
+    ? { ...botaoNoPapel, bottom: 2 }
+    : {
+        position: 'absolute',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        width: 32,
+        height: 32,
+        color: '#fff',
+        bgcolor: alpha('#000', 0.38),
+        backdropFilter: 'blur(4px)',
+        opacity: { xs: 1, md: 0 },
+        transition: 'opacity .2s ease',
+        '&:hover': { bgcolor: alpha('#000', 0.55) },
+        '&.Mui-disabled': { display: 'none' },
+      };
 
   return (
     <Box
@@ -150,24 +180,29 @@ function ImageCarousel({
                 evento.stopPropagation();
                 setAmpliada(atual);
               }}
-              sx={{
-                position: 'absolute',
-                top: 8,
-                right: 8,
-                p: 0.6,
-                color: '#fff',
-                bgcolor: alpha('#000', 0.45),
-                backdropFilter: 'blur(4px)',
-                '&:hover': { bgcolor: alpha('#000', 0.65) },
-              }}
+              sx={
+                noPapel
+                  ? { ...botaoNoPapel, top: 2, right: 2 }
+                  : {
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      p: 0.6,
+                      color: '#fff',
+                      bgcolor: alpha('#000', 0.45),
+                      backdropFilter: 'blur(4px)',
+                      '&:hover': { bgcolor: alpha('#000', 0.65) },
+                    }
+              }
             >
-              <ZoomOutMap sx={{ fontSize: 16 }} />
+              <ZoomOutMap sx={{ fontSize: noPapel ? undefined : 16 }} />
             </IconButton>
           </Tooltip>
           <ImageViewer
             images={images}
             alt={alt}
             aberta={ampliada}
+            noPapel={noPapel}
             onClose={() => setAmpliada(null)}
           />
         </>
@@ -185,7 +220,7 @@ function ImageCarousel({
               evento.stopPropagation();
               irPara(atual - 1);
             }}
-            sx={{ ...seta, left: 8 }}
+            sx={{ ...seta, left: noPapel ? 2 : 8 }}
           >
             <ChevronLeft fontSize="small" />
           </IconButton>
@@ -198,7 +233,7 @@ function ImageCarousel({
               evento.stopPropagation();
               irPara(atual + 1);
             }}
-            sx={{ ...seta, right: 8 }}
+            sx={{ ...seta, right: noPapel ? 2 : 8 }}
           >
             <ChevronRight fontSize="small" />
           </IconButton>
@@ -206,15 +241,24 @@ function ImageCarousel({
           <Box
             sx={{
               position: 'absolute',
-              bottom: 10,
-              right: 10,
               display: 'flex',
               gap: 0.6,
               px: 0.9,
               py: 0.6,
               borderRadius: 999,
-              bgcolor: alpha('#000', 0.35),
-              backdropFilter: 'blur(4px)',
+              ...(noPapel
+                ? {
+                    bottom: 15,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    bgcolor: 'background.paper',
+                  }
+                : {
+                    bottom: 10,
+                    right: 10,
+                    bgcolor: alpha('#000', 0.35),
+                    backdropFilter: 'blur(4px)',
+                  }),
             }}
           >
             {images.map((_, indice) => (
@@ -235,7 +279,12 @@ function ImageCarousel({
                   width: indice === atual ? 16 : 6,
                   height: 6,
                   borderRadius: 999,
-                  bgcolor: indice === atual ? '#fff' : alpha('#fff', 0.55),
+                  bgcolor: noPapel
+                    ? 'text.primary'
+                    : indice === atual
+                      ? '#fff'
+                      : alpha('#fff', 0.55),
+                  opacity: noPapel && indice !== atual ? 0.42 : 1,
                   transition: 'width .2s ease, background-color .2s ease',
                 }}
               />
@@ -252,6 +301,8 @@ interface ImageViewerProps {
   alt: string;
   /** a foto aberta, ou `null` com a janela fechada */
   aberta: number | null;
+  /** Na janela do sistema, com o nome em cima, em vez do fundo escuro */
+  noPapel?: boolean;
   onClose: () => void;
 }
 
@@ -260,7 +311,42 @@ interface ImageViewerProps {
  * cartão. Fundo escuro: a foto inteira sobra nas bordas, e o escuro some em
  * volta dela em vez de enquadrá-la de branco.
  */
-function ImageViewer({ images, alt, aberta, onClose }: ImageViewerProps) {
+function ImageViewer({
+  images,
+  alt,
+  aberta,
+  noPapel = false,
+  onClose,
+}: ImageViewerProps) {
+  // segura a foto enquanto a janela se fecha
+  const ultima = useRef(0);
+  if (aberta !== null) ultima.current = aberta;
+
+  if (noPapel) {
+    return (
+      <ResponsiveModal open={aberta !== null} onClose={onClose} title={alt}>
+        <Box
+          sx={{
+            position: 'relative',
+            height: 'min(560px, 62vh)',
+            overflow: 'hidden',
+            borderRadius: '12px',
+            bgcolor: 'background.hover',
+          }}
+        >
+          <ImageCarousel
+            key={ultima.current}
+            images={images}
+            alt={alt}
+            ajuste="contain"
+            inicial={ultima.current}
+            noPapel
+          />
+        </Box>
+      </ResponsiveModal>
+    );
+  }
+
   return (
     <Dialog
       open={aberta !== null}

@@ -88,19 +88,20 @@ Ainda não existem (quantidade de eventos, de membros e etc.). Quando vierem, en
 Só **dev e super admin** (`SUPER_ADMIN_ROLES`), como Igrejas. No menu, "Planos" fica no grupo Administrador, logo abaixo de "Igrejas". Tela: `src/features/admin/planos/index.tsx`.
 
 - **Um aviso no topo:** o plano de cada igreja se escolhe em Igrejas, e igreja sem plano não tem módulo nenhum.
-- **Um cartão por plano,** do mais barato ao mais caro (e por nome, no empate):
-  - o nome e quantas igrejas usam o plano ("Nenhuma igreja", "1 igreja", "3 igrejas");
+- **Um cartão por plano** (`components/cartaoDoPlano.tsx`, o mesmo de "Meus planos"), do mais barato ao mais caro (e por nome, no empate):
+  - no alto, uma barra com um pedaço por módulo, na cor dele: mostra de relance quanto do sistema o plano abre;
+  - a medalha (o ícone de Planos), o nome e quantas igrejas usam o plano ("Nenhuma igreja", "1 igreja", "3 igrejas");
   - o valor em destaque ("R$ 249,90/mês", ou "Grátis" — `valorDoPlano`);
   - a descrição;
-  - **todos os módulos**, com ✓ verde nos que o plano libera e ✕ apagado nos que não: o que falta também importa;
-  - no rodapé, "N de 3 módulos", editar e apagar.
+  - **todos os módulos**, com o ícone na cor dele e ✓ verde nos que o plano libera, e apagado com ✕ nos que não: o que falta também importa;
+  - no rodapé, "N de 5 módulos", editar e apagar.
 - **Apagar** só plano que nenhuma igreja usa: com igreja, o botão fica desligado e a dica diz para trocar o plano delas antes. Apagar pede confirmação.
 - **Sem plano nenhum:** "Nenhum plano ainda. Crie o primeiro e escolha-o nas igrejas."
 - **Novo / editar** (`components/modalPlano.tsx`):
   - **nome:** obrigatório, de 2 a 60 letras; nome repetido, mesmo com outras maiúsculas, a API recusa;
   - **valor mensal:** máscara de centavos, como o valor do dízimo — digita-se só números. Ao lado, o interruptor **Gratuito**: ligado, o valor fica travado em "Grátis" e o plano salva com valor zero. Desligado, o valor é obrigatório ("Informe o valor, ou marque o plano como gratuito"), para um plano pago não sair de graça por esquecimento. Plano novo começa pago; plano já salvo com valor zero abre com o interruptor ligado;
   - **descrição:** opcional, até 300 letras;
-  - **módulos:** uma caixinha por módulo, com o que cada um abre. Os marcados são salvos na ordem do menu.
+  - **módulos:** um cartão de marcar por módulo (`CartaoDeEscolha` com `varias`), com o ícone dele e o que ele abre. Os marcados são salvos na ordem do menu.
   - **Editando plano em uso,** o texto avisa que vale na hora para as N igrejas dele, que o que sai some do painel delas e que nada é apagado.
 
 ### Escolher o plano da igreja (Igrejas, `/admin/igrejas`)
@@ -118,9 +119,9 @@ Para quem trabalha numa igreja (admin e tesouraria; `ADMIN_AREA_ROLES` na rota).
 
 - **Seletor de igreja** no topo (`ChurchScopeBar`, `useIgrejaSelecionada(true)`): quem trabalha em mais de uma escolhe de qual ver.
 - **O plano da igreja, em destaque:**
-  - um cartão grande, com degradê na cor primária e o ícone do plano apagado ao fundo;
+  - um cartão grande (`components/planoDaIgreja.tsx`), com degradê na cor de Planos, a medalha, e ela de novo apagada ao fundo;
   - o selo "Seu plano", o nome, a descrição e o valor em destaque ("R$ 149,90 /mês" ou "Grátis");
-  - embaixo, os módulos em pílulas: **Membros** sempre, que toda igreja tem; os do plano com ✓ verde; os de fora tracejados, com cadeado.
+  - embaixo, um quadro por módulo: **Membros** sempre, que toda igreja tem; os do plano na cor deles, com ✓ verde; os de fora tracejados, com cadeado.
 - **Sem plano:** um aviso no lugar do destaque — "Sua igreja ainda não tem plano. Por enquanto ela usa só o básico: Início e Membros".
 - **Compare os planos:** um cartão por plano, do mais em conta ao mais completo, com valor, descrição e os módulos (✓ ou cadeado).
   - O plano atual ganha aro na cor primária e o selo **Atual**.
@@ -138,7 +139,7 @@ Para quem trabalha numa igreja (admin e tesouraria; `ADMIN_AREA_ROLES` na rota).
   - `temModulo(m)`: alguma igreja da pessoa tem o módulo? Sempre sim para dev e super admin;
   - `igrejaTem(id, m)`: esta igreja tem?
 - **Menu:** item de módulo que nenhuma igreja da pessoa tem sai da régua (`MODULO_DO_LINK` na `sideBar`). São Eventos, Notícias e Tesouraria e, em Configurações, Pagamentos (Eventos), Disparadores (Notícias) e Integrações (Tesouraria). Grupo de Configurações sem item nenhum também some.
-- **Rotas:** `RequireRole` aceita `modulo`. Sem nenhuma igreja com ele, a rota mostra `ForaDoPlano`: "O plano da sua igreja não inclui o módulo X. Para usá-lo, fale com quem administra o sistema".
+- **Rotas:** `RequireRole` aceita `modulo`. Sem nenhuma igreja com ele, a rota mostra `ForaDoPlano` (a faixa do módulo, e no meio o ícone dele apagado com um cadeado): "O plano da sua igreja não inclui o módulo X. Para usá-lo, fale com quem administra o sistema".
   - Têm `modulo` as rotas de Eventos, Notícias e Tesouraria, e as de Pagamentos, Disparadores e Integrações.
   - **Telas de um evento** (`RequireEventRole`: editar, check-in, quadrante): a igreja **daquele** evento precisa ter Eventos.
   - **Tesoureiro(a) de evento** (`aceitaTesoureiro`): passa sem essa conta, porque não tem igreja; a API confere o plano da igreja do evento.
@@ -160,7 +161,7 @@ Para quem trabalha numa igreja (admin e tesouraria; `ADMIN_AREA_ROLES` na rota).
 - `src/components/foraDoPlano`: a tela de módulo fora do plano; `src/components/requireRole`: a guarda de rota com `modulo`.
 - `src/features/admin/planos`:
   - `api.ts`: hooks; salvar ou apagar plano recarrega planos, igrejas e "Meus planos";
-  - `index.tsx` (Planos), `meusPlanos.tsx`, `components/modalPlano.tsx`;
+  - `index.tsx` (Planos), `meusPlanos.tsx`, `components/` (`cartaoDoPlano`, `planoDaIgreja`, `modalPlano`);
   - `valor.ts`: `valorDoPlano`, "R$ X/mês" ou "Grátis".
 - `src/features/admin/churches/index.tsx`: o plano no cartão e no formulário da igreja.
 

@@ -43,7 +43,11 @@ export const useGetCheckinQueue = (
   eventId: string,
   options: QueryOptions<CheckinQueue> = {}
 ) =>
-  useQuery([GET_CHECKIN_QUEUE, eventId], () => getCheckinQueue(eventId), options);
+  useQuery(
+    [GET_CHECKIN_QUEUE, eventId],
+    () => getCheckinQueue(eventId),
+    options
+  );
 
 const getCheckinStats = (eventId: string) =>
   apiClient
@@ -55,4 +59,8 @@ export const useGetCheckinStats = (
   eventId: string,
   options: QueryOptions<CheckinStats> = {}
 ) =>
-  useQuery([GET_CHECKIN_STATS, eventId], () => getCheckinStats(eventId), options);
+  useQuery(
+    [GET_CHECKIN_STATS, eventId],
+    () => getCheckinStats(eventId),
+    options
+  );

@@ -55,7 +55,7 @@ function distancia(a: number[], b: number[]) {
   );
 }
 
-function carregarImagem(fonte: string) {
+export function carregarImagem(fonte: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const imagem = new Image();
     if (!fonte.startsWith('data:')) imagem.crossOrigin = 'anonymous';

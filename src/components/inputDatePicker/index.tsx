@@ -1,3 +1,4 @@
+import { TextFieldProps } from '@mui/material';
 import { DatePicker, DatePickerProps } from '@mui/x-date-pickers';
 
 interface InputDatePickerProps {
@@ -5,12 +6,15 @@ interface InputDatePickerProps {
   errorMessage?: string;
   /** o asterisco no rótulo, como nos outros campos */
   required?: boolean;
+  /** O que o campo de texto precisar além do que já vem daqui */
+  textFieldProps?: TextFieldProps;
 }
 
 const InputDatePicker = ({
   label,
   errorMessage,
   required,
+  textFieldProps,
   ...rest
 }: InputDatePickerProps & DatePickerProps<Date>) => {
   return (
@@ -24,6 +28,7 @@ const InputDatePicker = ({
           error: !!errorMessage,
           helperText: errorMessage,
           required,
+          ...textFieldProps,
         },
       }}
       label={label}

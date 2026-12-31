@@ -2,20 +2,18 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
   Slider,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
-  useTheme,
 } from '@mui/material';
 import { CloudUpload, CropLandscape, CropSquare } from '@mui/icons-material';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import Cropper, { Area } from 'react-easy-crop';
 import { toast } from 'react-toastify';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
+import { CARVAO } from '../../../../themes/cores';
 import { imageUrlToDataUrl } from '../../../../utils/image';
 
 /**
@@ -91,7 +89,6 @@ function LogoCropDialog({
   onConfirmar,
   onEscolherArquivo,
 }: LogoCropDialogProps) {
-  const theme = useTheme();
   const [fonte, setFonte] = useState<string | null>(null);
   const [formato, setFormato] = useState<Formato>('retangulo');
   const [posicao, setPosicao] = useState({ x: 0, y: 0 });
@@ -218,138 +215,106 @@ function LogoCropDialog({
     }
   }, [area, fonte, onConfirmar]);
 
-  const styles = {
-    palco: {
-      position: 'relative',
-      height: { xs: 260, sm: 320 },
-      borderRadius: 2,
-      overflow: 'hidden',
-      bgcolor: theme.palette.mode === 'dark' ? '#0B1220' : '#1E293B',
-    },
-    formatos: { flexWrap: 'wrap' },
-  };
-
   return (
-    <Dialog
+    <ResponsiveModal
       open={aberto}
       onClose={onFechar}
-      fullWidth
+      title="Recortar a logo"
+      subtitulo="Arraste e dê zoom até sobrar só a marca."
       maxWidth="sm"
-      aria-labelledby="titulo-recorte-da-logo"
-      PaperProps={{ sx: { borderRadius: 3 } }}
-    >
-      <DialogContent
-        sx={{
-          p: { xs: 2, sm: 2.5 },
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-        }}
-      >
-        <Box>
-          <Typography id="titulo-recorte-da-logo" variant="h6" fontSize={18}>
-            Recortar logo
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Arraste e dê zoom até sobrar só a marca, sem as bordas em volta.
-          </Typography>
-        </Box>
-
-        {bloqueada ? (
-          <Alert severity="info" variant="outlined">
-            <Typography variant="body2">
-              Esta logo já está salva no servidor, e o navegador não libera a
-              leitura da imagem de lá para recortar. Envie o arquivo de novo
-              para recortá-lo aqui.
-            </Typography>
-            {onEscolherArquivo && (
-              <Button
-                size="small"
-                sx={{ mt: 1 }}
-                startIcon={<CloudUpload />}
-                onClick={onEscolherArquivo}
-              >
-                Escolher arquivo
-              </Button>
-            )}
-          </Alert>
-        ) : (
-          <>
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={formato}
-              onChange={(_, valor) => valor && setFormato(valor)}
-              aria-label="Formato do recorte"
-              sx={styles.formatos}
-            >
-              {FORMATOS.map((item) => (
-                <ToggleButton
-                  key={item.id}
-                  value={item.id}
-                  aria-label={item.rotulo}
-                >
-                  {item.icone}
-                  <Box component="span" sx={{ ml: 0.75 }}>
-                    {item.rotulo}
-                  </Box>
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-
-            <Box sx={styles.palco}>
-              {fonte && (
-                <Cropper
-                  image={fonte}
-                  crop={posicao}
-                  zoom={zoom}
-                  aspect={proporcao}
-                  minZoom={0.4}
-                  maxZoom={4}
-                  // a imagem pode sair do quadro: marca colada no canto do arquivo
-                  // só fica centrada se o recorte puder passar da borda
-                  restrictPosition={false}
-                  objectFit="contain"
-                  showGrid={false}
-                  onCropChange={setPosicao}
-                  onZoomChange={setZoom}
-                  onCropComplete={(_, areaEmPixels) => setArea(areaEmPixels)}
-                />
-              )}
-            </Box>
-
-            <Stack direction="row" alignItems="center" gap={2}>
-              <Typography variant="caption" color="text.secondary">
-                Zoom
-              </Typography>
-              <Slider
-                value={zoom}
-                min={0.4}
-                max={4}
-                step={0.05}
-                onChange={(_, valor) => setZoom(valor as number)}
-                aria-label="Zoom do recorte"
-              />
-            </Stack>
-          </>
-        )}
-      </DialogContent>
-
-      <DialogActions sx={{ px: { xs: 2, sm: 2.5 }, pb: 2, gap: 1 }}>
-        <Button color="inherit" onClick={onFechar}>
-          {bloqueada ? 'Fechar' : 'Cancelar'}
-        </Button>
-        {!bloqueada && (
-          <Button
-            variant="contained"
-            disabled={!area || !fonte || processando}
-            onClick={cortar}
-          >
-            Usar recorte
+      actions={
+        <>
+          <Button size="large" onClick={onFechar}>
+            {bloqueada ? 'Fechar' : 'Cancelar'}
           </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+          {!bloqueada && (
+            <Button
+              size="large"
+              variant="contained"
+              disabled={!area || !fonte || processando}
+              onClick={cortar}
+            >
+              Usar este recorte
+            </Button>
+          )}
+        </>
+      }
+    >
+      {bloqueada ? (
+        <Alert severity="info">
+          Esta logo já está salva no servidor, e o navegador não libera a
+          leitura da imagem de lá para recortar. Envie o arquivo de novo para
+          recortá-lo aqui.
+          {onEscolherArquivo && (
+            <Button
+              sx={{ display: 'flex', mt: 1 }}
+              startIcon={<CloudUpload />}
+              onClick={onEscolherArquivo}
+            >
+              Escolher arquivo
+            </Button>
+          )}
+        </Alert>
+      ) : (
+        <Stack gap={2}>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={formato}
+            onChange={(_, valor) => valor && setFormato(valor)}
+            aria-label="Formato do recorte"
+          >
+            {FORMATOS.map((item) => (
+              <ToggleButton key={item.id} value={item.id} sx={{ gap: 0.75 }}>
+                {item.icone}
+                {item.rotulo}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+
+          <Box
+            sx={{
+              position: 'relative',
+              height: { xs: 260, sm: 320 },
+              borderRadius: 2,
+              overflow: 'hidden',
+              backgroundColor: CARVAO,
+            }}
+          >
+            {fonte && (
+              <Cropper
+                image={fonte}
+                crop={posicao}
+                zoom={zoom}
+                aspect={proporcao}
+                minZoom={0.4}
+                maxZoom={4}
+                // a imagem pode sair do quadro: marca colada no canto do arquivo
+                // só fica centrada se o recorte puder passar da borda
+                restrictPosition={false}
+                objectFit="contain"
+                showGrid={false}
+                onCropChange={setPosicao}
+                onZoomChange={setZoom}
+                onCropComplete={(_, areaEmPixels) => setArea(areaEmPixels)}
+              />
+            )}
+          </Box>
+
+          <Stack direction="row" alignItems="center" gap={2} sx={{ pr: 1 }}>
+            <Typography sx={{ fontSize: 14 }}>Zoom</Typography>
+            <Slider
+              value={zoom}
+              min={0.4}
+              max={4}
+              step={0.05}
+              onChange={(_, valor) => setZoom(valor as number)}
+              aria-label="Zoom do recorte"
+            />
+          </Stack>
+        </Stack>
+      )}
+    </ResponsiveModal>
   );
 }
 

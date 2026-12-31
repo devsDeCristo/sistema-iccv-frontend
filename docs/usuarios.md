@@ -9,16 +9,18 @@ para essas outras telas; aqui o foco é o que muda no uso pelo admin.
 ## Listagem (`/admin/usuarios`)
 
 - **Acesso:** só **dev e super admin** (`SUPER_ADMIN_ROLES`). As igrejas (admin, tesouraria) não veem a tela nem o item no menu: chegam numa pessoa pelos inscritos do evento e pela tela de Membros (menu ⋮ → "Ver cadastro"), que abrem a edição abaixo.
-- **Cards de resumo:** total de usuários, quantos têm acesso ao painel (`ADMIN_AREA_ROLES`), quantos estão em algum evento `ACTIVE` agora (sem recorte de período) e quantos estão sem nome de crachá (`badgeName`) — esse último importa porque o PDF de crachás descarta em silêncio quem não tem o campo preenchido.
+- **Resumo na faixa** (`CardsStatus`): quatro crachás pendurados. Total de usuários, quantos têm acesso ao painel (`ADMIN_AREA_ROLES`), quantos estão em algum evento `ACTIVE` agora (sem recorte de período) e quantos estão sem nome de crachá (`badgeName`) — esse último importa porque o PDF de crachás descarta em silêncio quem não tem o campo preenchido.
 - **Busca:** por nome ou CPF, no cliente.
 - **Sem seletor de igreja:** os usuários são do sistema, e não de uma igreja — o que a igreja tem são membros (tela de Membros). A lista e os cards mostram todos os cadastrados.
-- **Tabela (DataGrid):** foto, nome com o nome do crachá embaixo (coluna "Nome/Crachá", como na lista de inscritos do evento; a busca também acha pelo crachá), CPF, data de nascimento, contato (celular/e-mail, cada um copiável ao clicar), religião, eventos em que a pessoa está inscrita que ainda vão acontecer ou estão acontecendo — status `ACTIVE` e término hoje ou depois, contando só o dia (chip clicável que leva para a aba de inscritos do evento) e data de cadastro. A coluna "Permissão" mostra um chip por vínculo de igreja (`churchRoles`) para o super admin — ex. "Admin · Igreja X" — e, para quem não é super admin, só o perfil efetivo. A altura da linha é automática (`getRowHeight` `'auto'`), com piso de 65px: os chips de eventos quebram em várias linhas, e com a altura fixa de antes vazavam por cima da linha de baixo.
+- **Tabela ou cards:** um botão na barra troca a visão; no celular são sempre cards (um crachá por pessoa, `CartaoDoUsuario`). É o mesmo DataGrid nas duas, então busca, filtro, seleção, paginação (5 por página; 10, 25, 50 e 100) e exportação valem igual. Nos cards, sem cabeçalho de coluna, a ordem sai de um campo na barra.
+- **Colunas:** foto, nome com o nome do crachá embaixo (coluna "Nome/Crachá", como na lista de inscritos do evento; a busca também acha pelo crachá), CPF, data de nascimento, contato (celular/e-mail, cada um copiável ao clicar), religião, eventos em que a pessoa está inscrita que ainda vão acontecer ou estão acontecendo — status `ACTIVE` e término hoje ou depois, contando só o dia (chip clicável que leva para a aba de inscritos do evento) e data de cadastro. A coluna "Permissão" mostra um chip por vínculo de igreja (`churchRoles`) para o super admin — ex. "Admin · Igreja X" — e, para quem não é super admin, só o perfil efetivo. A altura da linha é automática (`getRowHeight` `'auto'`): os chips de eventos quebram em várias linhas, e com a altura fixa de antes vazavam por cima da linha de baixo.
 - **Seleção e edição em massa:** a tabela tem caixa de seleção por linha (`checkboxSelection`). Marcar é só pela caixa: as células copiam o valor no clique, e cada cópia marcaria a pessoa sem querer. A busca esconde linhas sem desmarcar quem já foi marcado (`keepNonExistentRowsSelected`).
   - **Barra flutuante** (`BarraDeSelecao`, `src/components/barraDeSelecao`, a mesma da lista de eventos): aparece no pé da tela enquanto há alguém marcado, com a quantidade, "Editar permissão" (só para admin) e o X que limpa a seleção. No celular ocupa a largura e o botão diz só "Permissão", com o texto cortando antes de quebrar. O card da tabela ganha margem embaixo enquanto a barra está na tela, só o suficiente para a página rolar e a tabela e a paginação saírem de trás dela: a altura da barra e a distância dela do fundo, mais 8px de folga, descontado o respiro que a página já tem (44px no celular, 52px na tela grande). A contagem do rodapé da tabela fica escondida: seria a mesma da barra.
   - **Modal "Editar permissão"** (`ModalPermissaoEmMassa`): escolhe a igreja (o super admin vê todas; o admin, as que administra; com uma só, ela já vem escolhida) e o perfil, em cartões: Admin, Tesouraria ou "Sem perfil nesta igreja", que tira o acesso ao painel dela. Muda só a igreja escolhida; o que cada pessoa tem nas outras fica como está. Chama `PUT /users/permissions`.
   - **Resultado:** tudo certo vira toast e a seleção limpa. Se o servidor recusar alguém (a própria conta, super admin, gente fora do alcance), a janela mostra quantos foram atualizados e a lista de quem ficou de fora com o motivo; ao fechar, só esses continuam marcados na tabela.
   - A exportação e a impressão da tabela também respeitam a seleção (exportam só os marcados, quando há).
-- **Menu de ações (por linha):** "Ver detalhes do usuário" (abre a edição) e "Editar Permissões" (abre o modal de papéis). Os dois ficam desabilitados quando a linha é uma conta Dev e quem está olhando não é Dev — o servidor recusa a alteração com 403, e o menu evita a pessoa esbarrar nesse erro.
+- **Sem resposta do servidor:** "Não deu para buscar os usuários", com "Tentar de novo"; o resumo da faixa some, para não mostrar zero.
+- **Menu de ações (três pontos, `MenuDoUsuario`):** "Ver detalhes do usuário" (abre a edição) e "Editar Permissões" (abre o modal de papéis). Os dois ficam desabilitados quando a linha é uma conta Dev e quem está olhando não é Dev — o servidor recusa a alteração com 403, e o menu evita a pessoa esbarrar nesse erro.
 - **Bloquear / Desbloquear conta** (menu da linha, só super admin e dev): some na própria conta e, para o super admin, nas contas de super admin e dev (só um dev bloqueia essas — a mesma regra do servidor). Abre o `ModalBloqueio`:
   - **Bloquear:** explica o efeito (não entra mais, quem estiver logado cai na hora, inscrições e pagamentos ficam) e pede o **motivo**, obrigatório (3 a 500 caracteres), com o aviso de que só o painel vê — a pessoa lê apenas "Sua conta está bloqueada. Fale com a organização.".
   - **Desbloquear:** mostra o motivo, quem bloqueou e quando, e confirma.
@@ -26,7 +28,7 @@ para essas outras telas; aqui o foco é o que muda no uso pelo admin.
   - Chamadas: `PUT /users/:id/block` e `DELETE /users/:id/block` (`api/acoesDaConta.ts`). Regras completas no backend, `docs/autenticacao.md`.
 - **Excluir conta** (menu da linha, só **dev**, nunca na própria conta): abre o `ModalExcluirConta`, no mesmo desenho do "Apagar evento" — diz o que vai junto (permissões, contas Google, aceites de termo), que não há como desfazer, e pede que se digite EXCLUIR. Conta com histórico (inscrição, pagamento, check-in, quarto, equipe, notícia) o servidor recusa, e a recusa aparece no próprio diálogo com o que a conta tem; o texto lembra que, nesse caso, o caminho é bloquear. Chama `DELETE /users/:id` (`api/acoesDaConta.ts`); regras no backend, `docs/usuarios.md`.
 
-Arquivos: `src/pages/admin/users/index.tsx`, `src/features/admin/users/components/list.tsx`, `src/features/admin/users/components/cardsStatus.tsx`.
+Arquivos: `src/pages/admin/users/index.tsx` e, em `src/features/admin/users/components/`, `list.tsx`, `cardsStatus.tsx`, `cartaoDoUsuario.tsx`, `celulasDoUsuario.tsx` (o conteúdo de cada coluna, o mesmo na tabela e no card) e `menuDoUsuario.tsx`.
 
 ## Papéis do usuário (roles)
 
@@ -60,13 +62,15 @@ Arquivo: `src/features/admin/users/components/modalEditRole.tsx`.
   rota pública, cada cadastro feito aqui abria uma sessão no nome da pessoa e
   deixava o token dela no navegador do admin.
 
-Arquivo: `src/pages/admin/users/register/index.tsx`.
+Cadastrar e editar usam a mesma moldura (`MolduraDoCadastro`): a foto e a lista das partes do cadastro ao lado (`NavegacaoDasPartes`; no celular, uma fita presa em cima), as partes em cartões e a barra de salvar no pé (`BarraDeSalvar`). A lista marca com um ponto vermelho a parte que tem campo com erro, e a barra diz quantos faltam conferir.
+
+Arquivos: `src/pages/admin/users/register/index.tsx`; `molduraDoCadastro.tsx`, `navegacaoDasPartes.tsx`, `barraDeSalvar.tsx` em `src/features/admin/users/components/`; `src/features/admin/users/partesDoCadastro.ts`.
 
 ## Edição pelo admin (`/admin/usuario/:id/editar`)
 
 - **Quem abre:** dev, super admin e o admin da igreja da pessoa (`ADMIN_ROLES`; a API confere a igreja). O admin chega aqui pelos inscritos do evento ou por Membros. Aberta direto pela URL, o voltar leva o super admin à lista de usuários e o admin a Membros.
 
-- **Abre em modo leitura:** os dados aparecem como texto (`ViewField`), não como campos editáveis. O botão "Corrigir dados"/"Editar" libera a edição; "Cancelar" descarta e volta a exibir os dados salvos.
+- **Abre em modo leitura:** os dados aparecem como texto, não como campos editáveis. O botão "Editar" libera a edição; "Cancelar" descarta e volta a exibir os dados salvos.
 - **Foto de perfil:** upload de arquivo ou captura por webcam (`WebcamModal`); a foto escolhida fica pendente até o "Salvar" — só então é enviada (`POST` separado do PUT de dados).
 - **Permissão fora do formulário:** o `PUT` desta tela nunca envia `role` — quem muda o acesso é só o modal de permissões, para uma edição de dados pessoais nunca rebaixar ou promover ninguém por acidente.
 - **CPF editável** aqui (diferente da edição do próprio perfil, onde o CPF é a identidade de acesso e fica travado).

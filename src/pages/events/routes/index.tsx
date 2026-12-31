@@ -1,4 +1,5 @@
 import { Navigate, Route } from 'react-router-dom';
+import { TemaDoModulo } from '../../../components/temaDoModulo';
 import { Events } from '..';
 import { EventsDetails } from '../details';
 import { Subscribe } from '../subscribe';
@@ -20,7 +21,9 @@ function RoutesEvents() {
       <Route path="/eventos" element={<Navigate replace to="/home" />} />
 
       {/* todos os eventos, com o que já passou — a home só mostra os abertos */}
-      <Route path="/historicoEventos" element={<HistoricoDeEventos />} />
+      <Route element={<TemaDoModulo modulo="eventos" />}>
+        <Route path="/historicoEventos" element={<HistoricoDeEventos />} />
+      </Route>
 
       {/* a página do evento (/eventos/:id) abre também sem login: mora em
           `RoutesEventoPublico`, fora do grupo que exige sessão */}

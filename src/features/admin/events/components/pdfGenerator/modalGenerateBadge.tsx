@@ -123,7 +123,6 @@ function ModalGenerateBadge({
       open={open}
       onClose={closeAndSave}
       disableClose={isGenerating}
-      mobileMode="bottomSheet"
       maxWidth="sm"
       title="PDF Crachá"
       actions={

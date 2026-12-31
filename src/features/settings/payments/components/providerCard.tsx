@@ -2,10 +2,9 @@ import { useState } from 'react';
 import {
   Box,
   Button,
-  Chip,
-  CircularProgress,
-  Divider,
   IconButton,
+  keyframes,
+  ListItemIcon,
   Menu,
   MenuItem,
   Popover,
@@ -23,15 +22,19 @@ import {
   ErrorOutline,
   MoreVert,
   NetworkCheck,
-  Settings,
+  Tune,
 } from '@mui/icons-material';
 
 import { ConfirmModal } from '../../../../components/ConfirmModal';
 import { ProviderLogo } from './providerLogo';
-import { ProviderFees } from './providerFees';
+import { BotaoDasTaxas, ProviderFees } from './providerFees';
+import { FormasAceitas, SeloEmTeste } from './selos';
+import { Maquininha } from './maquininha';
+import { ArteDesligar, ArteNovoEndereco, ArteRemover } from './artesDasJanelas';
 import {
   PROVIDER_EM_TESTE,
   PROVIDER_PRICING,
+  PROVIDER_SLUG,
   PROVIDER_WEBHOOK_SETUP,
 } from '../constants';
 import {
@@ -40,11 +43,7 @@ import {
   useSetProviderEnabled,
   useTestProvider,
 } from '../api/paymentProviderActions';
-import {
-  GatewayHealth,
-  PAYMENT_METHOD_LABEL,
-  PaymentProviderIntegration,
-} from '../types';
+import { GatewayHealth, PaymentProviderIntegration } from '../types';
 
 interface Props {
   churchId: string;
@@ -52,39 +51,21 @@ interface Props {
   onConfigurar: () => void;
 }
 
-/** O pontinho colorido das linhas de situação */
-function Ponto({ cor }: { cor: string }) {
-  return (
-    <Box
-      component="span"
-      sx={{
-        width: 7,
-        height: 7,
-        borderRadius: '50%',
-        backgroundColor: cor,
-        flexShrink: 0,
-      }}
-    />
-  );
-}
+const pulsacao = keyframes`
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent) }
+  60%, 100% { box-shadow: 0 0 0 7px transparent }
+`;
 
 /**
  * O cartão de um gateway já cadastrado na igreja (os demais ficam no
  * "Adicionar gateway", ver `adicionarGateway.tsx`).
  *
- * A hierarquia é a da decisão: qual casa é, em que situação ela está, quanto
- * custa e o que dá para fazer com ela. Cada uma dessas quatro coisas ocupa uma
- * faixa própria, sempre na mesma altura — três cartões lado a lado só se
- * comparam se a mesma informação estiver na mesma linha nos três.
- *
- * Nada que o cartão mostra depois de uma ação muda a altura dele. Situação é
- * sempre uma linha; o resultado do teste de conexão é um popover ancorado ao
- * botão. Um alerta empurrando o rodapé para baixo reflowava a grade inteira e
- * mexia de lugar os botões dos cartões vizinhos, bem na hora em que a pessoa
- * ia clicar num deles.
+ * Nada que o cartão mostra depois de uma ação muda a altura dele: o resultado
+ * do teste aparece na tela da maquininha e num popover ancorado ao botão.
  */
 function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
-  const theme = useTheme();
+  const verde = useTheme().palette.success.main;
+  const [comTaxas, setComTaxas] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
   const [confirmandoGiro, setConfirmandoGiro] = useState(false);
@@ -114,232 +95,203 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
   // Só uma integração cobra por vez: ligada é a que está recebendo
   const ligada = integracao.enabled && integracao.isDefault;
 
-  const verde = theme.palette.chips.success;
-  const ambar = theme.palette.chips.alert;
-  const apagado = theme.palette.text.disabled;
-
-  /** A situação da casa em uma linha só — ver a nota da altura fixa acima. */
-  const situacao = ligada
-    ? { cor: verde, texto: 'Recebendo' }
-    : { cor: apagado, texto: 'Desligada' };
-
   return (
     <Box
       sx={{
-        p: 2,
-        borderRadius: 2.5,
-        border: `1px solid ${
-          ligada ? alpha(verde, 0.45) : theme.palette.divider
-        }`,
-        // A casa que recebe ganha um fundo levemente tingido além da borda: a
-        // borda sozinha se perde quando são três cartões por linha.
-        backgroundColor: ligada
-          ? alpha(verde, 0.05)
-          : theme.palette.background.paperSecondary,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1.5,
-        height: '100%',
-        transition: 'box-shadow .15s, border-color .15s',
-        '&:hover': { boxShadow: `0 3px 14px ${alpha('#000', 0.1)}` },
+        display: 'grid',
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
+        columnGap: { xs: 1.5, sm: 2 },
+        p: { xs: 1.75, sm: 2 },
+        borderRadius: '14px',
+        border: '1px solid',
+        // a casa que recebe tem a borda e o brilho na cor da situação
+        borderColor: ligada ? alpha(verde, 0.6) : 'divider',
+        backgroundColor: 'background.paper',
+        boxShadow: ligada ? `0 10px 26px -16px ${verde}` : 'none',
+        transition: 'border-color .3s, box-shadow .3s',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
-        <ProviderLogo
-          provider={integracao.provider}
-          size={40}
-          // A casa desligada fica acinzentada: o cartão continua legível, e a
-          // diferença entre "no ar" e "guardada" se vê antes de ler qualquer
-          // palavra.
+      <Maquininha
+        ligada={ligada}
+        teste={
+          testando ? 'testando' : saude ? (saude.ok ? 'ok' : 'erro') : undefined
+        }
+      >
+        <ProviderLogo provider={integracao.provider} size={36} />
+      </Maquininha>
+
+      <Box sx={{ minWidth: 0 }}>
+        <Box
           sx={{
-            opacity: ligada ? 1 : 0.45,
-            filter: ligada ? 'none' : 'grayscale(1)',
+            display: 'flex',
+            alignItems: 'center',
+            mt: { xs: -1.25, lg: -0.75 },
+            mr: -1,
           }}
-        />
+        >
+          <Typography
+            component="h3"
+            noWrap
+            sx={{ flex: 1, fontSize: 16, fontWeight: 600 }}
+          >
+            {integracao.label}
+          </Typography>
 
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          {/*
-            A etiqueta fica colada no nome da casa, e não na linha de situação
-            logo abaixo: "em teste" é uma coisa da integração, que vale igual
-            antes e depois de configurar, enquanto aquela linha conta o estado
-            de agora. As duas juntas leriam como se a casa estivesse num estado
-            chamado "em teste".
-          */}
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography fontSize={15.5} fontWeight={600} noWrap>
-              {integracao.label}
-            </Typography>
+          {/* ligar troca direto; desligar deixa a igreja sem cobrança online,
+              e por isso pede confirmação */}
+          <Tooltip
+            title={
+              ligada ? 'Desligar' : 'Definir como forma de pagamento ativa'
+            }
+          >
+            <Switch
+              checked={ligada}
+              disabled={alternando}
+              onChange={(evento) => {
+                if (evento.target.checked) {
+                  definirAtivo({ ...acao, enabled: true });
+                } else {
+                  setConfirmandoDesligar(true);
+                }
+              }}
+              inputProps={{ 'aria-label': `Usar ${integracao.label}` }}
+            />
+          </Tooltip>
 
-            {emTeste && (
-              <Tooltip title="Integração recente, ainda em acompanhamento. Funciona normalmente — vale conferir no painel do gateway se os primeiros pagamentos deram baixa sozinhos.">
-                <Chip
-                  size="small"
-                  label="Em teste"
-                  sx={{
-                    flexShrink: 0,
-                    height: 19,
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: ambar,
-                    backgroundColor: alpha(ambar, 0.14),
-                    '& .MuiChip-label': { px: 0.75 },
-                  }}
-                />
-              </Tooltip>
-            )}
-          </Stack>
-
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Ponto cor={situacao.cor} />
-            <Typography variant="caption" sx={{ color: situacao.cor }}>
-              {situacao.texto}
-            </Typography>
-
-            {integracao.mode === 'SANDBOX' && (
-              <Typography variant="caption" sx={{ color: ambar }}>
-                · Sandbox
-              </Typography>
-            )}
-          </Stack>
+          <IconButton
+            aria-label={`Opções de ${integracao.label}`}
+            onClick={(evento) => setMenu(evento.currentTarget)}
+            sx={{ width: { xs: 44, lg: 32 }, height: { xs: 44, lg: 32 } }}
+          >
+            <MoreVert sx={{ fontSize: 20 }} />
+          </IconButton>
+          <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+            <MenuItem
+              onClick={() => {
+                setMenu(null);
+                setConfirmandoGiro(true);
+              }}
+            >
+              <ListItemIcon sx={{ color: 'info.main' }}>
+                <Autorenew fontSize="small" />
+              </ListItemIcon>
+              Gerar novo endereço de notificação
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setMenu(null);
+                setConfirmandoRemocao(true);
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <ListItemIcon sx={{ color: 'inherit' }}>
+                <DeleteOutline fontSize="small" />
+              </ListItemIcon>
+              Remover credenciais
+            </MenuItem>
+          </Menu>
         </Box>
 
-        {/*
-          Substitui o antigo "Usar esta": ligar faz desta a que cobra e
-          desliga as demais. Desligar deixa a igreja sem cobrança online,
-          e por isso pede confirmação; ligar troca direto.
-        */}
-        <Tooltip
-          title={ligada ? 'Desligar' : 'Definir como forma de pagamento ativa'}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 0.75,
+            minHeight: 20,
+            fontSize: 12,
+            fontWeight: 600,
+            color: ligada ? verde : 'text.secondary',
+          }}
         >
-          <Switch
-            size="small"
-            checked={ligada}
-            disabled={alternando}
-            onChange={(evento) => {
-              if (evento.target.checked) {
-                definirAtivo({ ...acao, enabled: true });
-              } else {
-                setConfirmandoDesligar(true);
-              }
+          <Box
+            component="span"
+            sx={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              bgcolor: 'currentColor',
+              animation: ligada ? `${pulsacao} 2.4s infinite` : 'none',
+              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
             }}
-            inputProps={{ 'aria-label': `Usar ${integracao.label}` }}
-            sx={{ mt: -0.5 }}
           />
-        </Tooltip>
+          {ligada ? 'Recebendo' : 'Desligada'}
+          {integracao.mode === 'SANDBOX' && (
+            <Box component="span" sx={{ color: 'warning.main' }}>
+              · Sandbox
+            </Box>
+          )}
+          {emTeste && <SeloEmTeste />}
+        </Box>
 
-        <IconButton
-          size="small"
-          onClick={(evento) => setMenu(evento.currentTarget)}
-          sx={{ mt: -0.5, mr: -0.5 }}
+        <Typography
+          sx={{
+            mt: 0.75,
+            fontSize: 13,
+            lineHeight: 1.4,
+            color: 'text.secondary',
+            // duas linhas fixas: o rodapé começa na mesma altura em todos
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            minHeight: 36,
+          }}
         >
-          <MoreVert fontSize="small" />
-        </IconButton>
+          {integracao.summary}
+        </Typography>
 
-        <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-          <MenuItem
-            onClick={() => {
-              setMenu(null);
-              setConfirmandoGiro(true);
-            }}
-          >
-            <Autorenew fontSize="small" sx={{ mr: 1 }} />
-            Gerar novo endereço de notificação
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setMenu(null);
-              setConfirmandoRemocao(true);
-            }}
-            sx={{ color: theme.palette.chips.canceled }}
-          >
-            <DeleteOutline fontSize="small" sx={{ mr: 1 }} />
-            Remover credenciais
-          </MenuItem>
-        </Menu>
+        <FormasAceitas formas={integracao.paymentMethods} />
       </Box>
 
-      <Typography
-        variant="body2"
-        color="text.secondary"
+      <Box
         sx={{
-          lineHeight: 1.45,
-          // Duas linhas fixas: as descrições têm comprimentos diferentes, e sem
-          // o corte a faixa de taxas começava numa altura em cada cartão.
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
-          minHeight: 40,
+          gridColumn: '1 / -1',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 0.5,
+          mt: 1.75,
+          pt: 1.25,
+          borderTop: 1,
+          borderColor: 'divider',
         }}
       >
-        {integracao.summary}
-      </Typography>
-
-      {/*
-        As etiquetas e a tabela respondem perguntas diferentes, e por isso as
-        duas aparecem: as etiquetas vêm do adapter no backend (`paymentMethods`,
-        o que a integração oferece pela API); a tabela é o preço que o gateway
-        publica, mantido à mão no front. Gateway sem tabela levantada fica só
-        com as etiquetas.
-      */}
-      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-        {integracao.paymentMethods.map((metodo) => (
-          <Chip
-            key={metodo}
-            size="small"
-            variant="outlined"
-            label={PAYMENT_METHOD_LABEL[metodo] ?? metodo}
-            sx={{ height: 22, fontSize: 11 }}
+        {pricing && (
+          <BotaoDasTaxas
+            aberto={comTaxas}
+            onClick={() => setComTaxas(!comTaxas)}
           />
-        ))}
-      </Stack>
-
-      {pricing && <ProviderFees pricing={pricing} />}
-
-      <Box sx={{ mt: 'auto', pt: 0.5 }}>
-        <Divider sx={{ mb: 1.25 }} />
-
-        {/*
-          Box com `gap` e não Stack: o Stack espaça os filhos com uma regra de
-          `margin-left` no pai, que ganha em especificidade do `ml: 'auto'` do
-          botão de teste e o deixava colado no botão do meio em vez de na
-          borda direita.
-        */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Settings fontSize="small" />}
-            onClick={onConfigurar}
-          >
-            Editar
-          </Button>
-
-          {/*
-            Botão de ícone, e não de texto: com três cartões por linha, três
-            botões escritos quebravam em duas fileiras e desalinhavam o
-            rodapé de um cartão para o outro.
-          */}
-          <Tooltip title="Testar conexão">
-            <Box sx={{ ml: 'auto' }}>
-              <IconButton
-                size="small"
-                disabled={testando}
-                onClick={(evento) => {
-                  setAncoraDoTeste(evento.currentTarget);
-                  testar(acao);
-                }}
-              >
-                {testando ? (
-                  <CircularProgress size={16} />
-                ) : (
-                  <NetworkCheck fontSize="small" />
-                )}
-              </IconButton>
-            </Box>
-          </Tooltip>
-        </Box>
+        )}
+        <Tooltip title="Testar conexão">
+          <Box component="span" sx={{ ml: 'auto' }}>
+            <IconButton
+              aria-label="Testar conexão"
+              disabled={testando}
+              onClick={(evento) => {
+                setAncoraDoTeste(evento.currentTarget);
+                testar(acao);
+              }}
+              sx={{ width: { xs: 44, lg: 32 }, height: { xs: 44, lg: 32 } }}
+            >
+              <NetworkCheck sx={{ fontSize: 20 }} />
+            </IconButton>
+          </Box>
+        </Tooltip>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<Tune />}
+          onClick={onConfigurar}
+        >
+          Editar
+        </Button>
       </Box>
+
+      {pricing && (
+        <Box sx={{ gridColumn: '1 / -1' }}>
+          <ProviderFees pricing={pricing} aberto={comTaxas} />
+        </Box>
+      )}
 
       {/*
         O resultado do teste flutua ancorado no botão em vez de entrar no fluxo
@@ -357,12 +309,14 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
       >
         <Stack direction="row" spacing={1} sx={{ p: 1.5 }}>
           {saude?.ok ? (
-            <CheckCircle sx={{ fontSize: 18, color: verde, mt: 0.2 }} />
+            <CheckCircle
+              sx={{ fontSize: 18, color: 'success.main', mt: 0.2 }}
+            />
           ) : (
             <ErrorOutline
               sx={{
                 fontSize: 18,
-                color: theme.palette.chips.canceled,
+                color: 'error.main',
                 mt: 0.2,
               }}
             />
@@ -385,6 +339,12 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
         onClose={() => setConfirmandoGiro(false)}
         onConfirm={() => girarSegredo(acao)}
         title="Gerar novo endereço de notificação?"
+        arte={
+          <ArteNovoEndereco
+            slug={PROVIDER_SLUG[integracao.provider]}
+            atual={integracao.webhooks[0]?.url}
+          />
+        }
         message={
           cadastradoNoPainel
             ? `O endereço atual deixa de ser aceito imediatamente. Até você cadastrar o novo no painel da ${integracao.label}, nenhum pagamento recebe baixa automática.`
@@ -401,6 +361,8 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
         onClose={() => setConfirmandoDesligar(false)}
         onConfirm={() => definirAtivo({ ...acao, enabled: false })}
         title={`Desligar a ${integracao.label}?`}
+        arte={<ArteDesligar provider={integracao.provider} />}
+        perigo
         message="É por ela que a igreja está cobrando. Desligada, as novas inscrições ficam sem pagamento online até você escolher outra integração. As cobranças já abertas continuam recebendo baixa."
         confirmLabel={alternando ? 'Desligando…' : 'Desligar'}
       />
@@ -410,6 +372,10 @@ function ProviderCard({ churchId, integracao, onConfigurar }: Props) {
         onClose={() => setConfirmandoRemocao(false)}
         onConfirm={() => remover(acao)}
         title={`Remover as credenciais da ${integracao.label}?`}
+        arte={
+          <ArteRemover provider={integracao.provider} nome={integracao.label} />
+        }
+        perigo
         message="A igreja deixa de cobrar por esta casa. As cobranças já pagas continuam no histórico, mas para voltar a usá-la será preciso cadastrar as credenciais de novo."
         confirmLabel={removendo ? 'Removendo…' : 'Remover'}
       />

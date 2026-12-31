@@ -1,19 +1,7 @@
-import {
-  Alert,
-  alpha,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { PersonRemoveOutlined } from '@mui/icons-material';
+import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { User } from '../../../../types/user';
 import { useExcluirConta } from '../api/acoesDaConta';
 
@@ -36,7 +24,6 @@ type ModalExcluirContaProps = {
  * pessoa do sistema sem apagar o histórico, o caminho é bloquear.
  */
 function ModalExcluirConta({ user, onFechar }: ModalExcluirContaProps) {
-  const theme = useTheme();
   const [confirmacao, setConfirmacao] = useState('');
   const [recusa, setRecusa] = useState<string | null>(null);
   const { mutate: excluir, isLoading } = useExcluirConta();
@@ -68,94 +55,52 @@ function ModalExcluirConta({ user, onFechar }: ModalExcluirContaProps) {
   };
 
   return (
-    <Dialog
+    <ResponsiveModal
       open={!!user}
-      onClose={isLoading ? undefined : onFechar}
-      fullWidth
+      onClose={onFechar}
+      disableClose={isLoading}
       maxWidth="xs"
-      aria-labelledby="titulo-excluir-conta"
-      PaperProps={{ sx: { borderRadius: 3 } }}
-    >
-      <DialogContent
-        sx={{
-          p: { xs: 2, sm: 2.5 },
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-        }}
-      >
-        <Stack direction="row" gap={1.5} alignItems="flex-start">
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              flexShrink: 0,
-              borderRadius: 1.5,
-              display: 'grid',
-              placeItems: 'center',
-              color: theme.palette.error.main,
-              bgcolor: alpha(theme.palette.error.main, 0.12),
-            }}
+      title="Excluir conta"
+      subtitulo={user?.fullName}
+      actions={
+        <>
+          <Button size="large" onClick={onFechar} disabled={isLoading}>
+            Cancelar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            color="error"
+            disabled={!liberado}
+            onClick={confirmar}
           >
-            <PersonRemoveOutlined />
-          </Box>
-
-          <Box sx={{ minWidth: 0 }}>
-            <Typography id="titulo-excluir-conta" variant="h6" fontSize={18}>
-              Excluir conta
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {user?.fullName}
-            </Typography>
-          </Box>
-        </Stack>
-
-        <Typography variant="body2">
+            {isLoading ? 'Excluindo…' : 'Excluir conta'}
+          </Button>
+        </>
+      }
+    >
+      <Stack gap={2}>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           O cadastro sai do sistema de vez, junto com as permissões, as contas
           Google vinculadas e os aceites de termo. Não há como desfazer.
         </Typography>
-
-        <Typography variant="caption" color="text.secondary">
+        <Alert severity="warning">
           Conta com inscrição, pagamento, check-in, quarto, equipe ou notícia
           não é excluída — o servidor recusa. Para tirar a pessoa do sistema sem
           apagar esse histórico, bloqueie a conta.
-        </Typography>
-
-        {recusa && (
-          <Alert severity="warning" sx={{ borderRadius: 2 }}>
-            {recusa}
-          </Alert>
-        )}
-
+        </Alert>
+        {recusa && <Alert severity="error">{recusa}</Alert>}
         <TextField
-          size="small"
           fullWidth
           autoFocus
+          autoComplete="off"
           value={confirmacao}
           onChange={(evt) => setConfirmacao(evt.target.value)}
           label={`Digite ${PALAVRA_DE_CONFIRMACAO} para confirmar`}
           disabled={isLoading}
         />
-      </DialogContent>
-
-      <DialogActions sx={{ px: { xs: 2, sm: 2.5 }, pb: 2, gap: 1 }}>
-        <Button color="inherit" onClick={onFechar} disabled={isLoading}>
-          Cancelar
-        </Button>
-        <Button
-          variant="contained"
-          color="error"
-          disabled={!liberado}
-          onClick={confirmar}
-        >
-          {isLoading ? 'Excluindo…' : 'Excluir conta'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </ResponsiveModal>
   );
 }
 

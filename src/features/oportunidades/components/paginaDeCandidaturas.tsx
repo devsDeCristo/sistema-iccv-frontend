@@ -292,7 +292,6 @@ function VisualizadorDeCurriculo({
     <ResponsiveModal
       open={!!candidato}
       onClose={onClose}
-      mobileMode="fullScreen"
       maxWidth="lg"
       fullHeight
       title={`Currículo de ${candidato?.user.fullName ?? ''}`}

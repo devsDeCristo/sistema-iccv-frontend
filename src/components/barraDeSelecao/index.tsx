@@ -1,10 +1,10 @@
 import {
+  AvatarGroup,
   Box,
   Button,
-  Divider,
   IconButton,
-  Paper,
   Slide,
+  Theme,
   Tooltip,
   Typography,
   useMediaQuery,
@@ -12,6 +12,8 @@ import {
 } from '@mui/material';
 import { ReactNode } from 'react';
 import { Close } from '@mui/icons-material';
+import { CARVAO, CORES, PAPEL } from '../../themes/cores';
+import { UserAvatar } from '../userAvatar';
 
 /** O que dá para fazer com os marcados de uma vez */
 export type AcaoDaSelecao = {
@@ -22,24 +24,114 @@ export type AcaoDaSelecao = {
   onClick: () => void;
 };
 
+type Pessoa = { id: string; fullName: string; profilePhotoUrl?: string | null };
+
+const { escuro } = CORES;
+
+// a barra é escura nos dois temas: destaca da tabela que passa por baixo
+const styles = {
+  // o contêiner fixo centraliza; a barra anima dentro dele (o `Slide` usa o
+  // `transform`, e centralizar com `translateX` brigaria com a animação)
+  lugar: {
+    position: 'fixed',
+    zIndex: (theme: Theme) => theme.zIndex.appBar + 1,
+    bottom: { xs: 16, lg: 24 },
+    left: 0,
+    right: 0,
+    px: { xs: 1, sm: 2 },
+    display: 'flex',
+    justifyContent: 'center',
+    // a faixa vazia em volta não rouba clique da tabela
+    pointerEvents: 'none',
+  },
+  barra: {
+    pointerEvents: 'auto',
+    display: 'flex',
+    alignItems: 'center',
+    gap: { xs: 0.75, sm: 1.5 },
+    width: { xs: '100%', sm: 'auto' },
+    maxWidth: '100%',
+    py: 1.25,
+    pl: { xs: 1.25, sm: 2 },
+    pr: { xs: 0.5, sm: 1.25 },
+    borderRadius: '15px',
+    color: PAPEL,
+    backgroundColor: CARVAO,
+    border: `1px solid ${escuro.borda}`,
+    boxShadow: '0 18px 44px rgba(20, 10, 30, .42)',
+  },
+  quantos: {
+    flexShrink: 0,
+    minWidth: 30,
+    height: 30,
+    px: 1,
+    borderRadius: '9px',
+    fontSize: 14,
+    fontWeight: 700,
+    lineHeight: '30px',
+    textAlign: 'center',
+    color: CARVAO,
+    backgroundColor: escuro.destaque,
+  },
+  pessoas: {
+    display: { xs: 'none', md: 'flex' },
+    '& .MuiAvatar-root': {
+      width: 32,
+      height: 32,
+      fontSize: 12,
+      color: PAPEL,
+      borderColor: CARVAO,
+      backgroundColor: escuro.linha,
+    },
+  },
+  // no aperto o texto corta, e não empurra o botão para fora
+  oQue: { flex: 1, minWidth: 0, fontSize: 14, color: 'inherit' },
+  botao: {
+    flexShrink: 0,
+    px: { xs: 1.25, sm: 2 },
+    whiteSpace: 'nowrap',
+    '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } },
+  },
+  contorno: {
+    color: PAPEL,
+    borderColor: 'rgba(245, 240, 231, .34)',
+    '&:hover': {
+      borderColor: PAPEL,
+      backgroundColor: 'rgba(245, 240, 231, .1)',
+    },
+  },
+  limpar: {
+    flexShrink: 0,
+    width: { xs: 44, lg: 36 },
+    height: { xs: 44, lg: 36 },
+    color: 'inherit',
+    '&:hover': { backgroundColor: 'rgba(245, 240, 231, .1)' },
+  },
+} as const;
+
 /**
- * Barra dos itens marcados numa tabela (usuários, eventos): a quantidade e o
- * que dá para fazer com eles de uma vez. Flutua no pé da tela, para seguir visível enquanto a
- * pessoa rola e marca mais.
+ * Barra dos itens marcados numa lista (usuários, eventos): a quantidade e o que
+ * dá para fazer com eles de uma vez. Flutua no pé da tela, para seguir visível
+ * enquanto a pessoa rola e marca mais.
  *
- * Quem usa reserva o espaço dela no fim da página (ver `List`): a página rola
- * o bastante para a tabela e a paginação saírem de trás da barra — no celular,
- * onde ela ocupa a largura, era o que a deixava cobrindo as últimas linhas.
- * No celular o botão usa o `rotuloCurto` e o texto corta antes de quebrar.
+ * Quem usa reserva o espaço dela no fim da página: a página rola o bastante
+ * para a tabela e a paginação saírem de trás da barra — no celular, onde ela
+ * ocupa a largura, era o que a deixava cobrindo as últimas linhas.
  */
 function BarraDeSelecao({
   quantos,
+  oQue = ['selecionado', 'selecionados'],
+  pessoas,
   acao,
   acaoSecundaria,
   onLimpar,
   rotuloDaRegiao = 'Itens selecionados',
 }: {
   quantos: number;
+  /** o que está marcado, no singular e no plural: ['pessoa', 'pessoas'] */
+  oQue?: [string, string];
+  /** quem está marcado, para mostrar os rostos */
+  pessoas?: Pessoa[];
   /** ausente para quem não pode agir: a barra só conta e limpa */
   acao?: AcaoDaSelecao;
   /** a outra coisa que dá para fazer com eles, contornada, antes da principal */
@@ -52,108 +144,61 @@ function BarraDeSelecao({
   const celular = useMediaQuery(theme.breakpoints.down('sm'));
 
   const barra = (
-    <Paper
-      elevation={8}
-      role="region"
-      aria-label={rotuloDaRegiao}
-      sx={{
-        pointerEvents: 'auto',
-        width: { xs: '100%', sm: 'auto' },
-        display: 'flex',
-        alignItems: 'center',
-        gap: { xs: 1, sm: 1.5 },
-        pl: { xs: 1.5, sm: 2 },
-        pr: 1,
-        py: 1,
-        borderRadius: 3,
-      }}
-    >
-      <Box
-        sx={{
-          flexShrink: 0,
-          minWidth: 28,
-          height: 28,
-          px: 1,
-          borderRadius: 2,
-          display: 'grid',
-          placeItems: 'center',
-          fontWeight: 700,
-          fontSize: '0.875rem',
-          color: 'primary.contrastText',
-          bgcolor: 'primary.main',
-        }}
-      >
-        {quantos}
-      </Box>
-      {/* no aperto o texto corta, e não empurra o botão para fora */}
-      <Typography noWrap sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
-        {quantos === 1 ? 'selecionado' : 'selecionados'}
+    <Box role="region" aria-label={rotuloDaRegiao} sx={styles.barra}>
+      <Box sx={styles.quantos}>{quantos}</Box>
+      {!!pessoas?.length && (
+        <AvatarGroup max={4} sx={styles.pessoas}>
+          {pessoas.map((pessoa) => (
+            <UserAvatar
+              key={pessoa.id}
+              name={pessoa.fullName}
+              photoUrl={pessoa.profilePhotoUrl}
+              disablePreview
+            />
+          ))}
+        </AvatarGroup>
+      )}
+      <Typography noWrap sx={styles.oQue}>
+        {oQue[quantos === 1 ? 0 : 1]}
       </Typography>
 
-      {(acao || acaoSecundaria) && (
-        <Divider
-          orientation="vertical"
-          flexItem
-          sx={{ display: { xs: 'none', sm: 'block' } }}
-        />
-      )}
       {acaoSecundaria && (
         <Button
           variant="outlined"
-          size="small"
+          size="large"
           startIcon={acaoSecundaria.icone}
           onClick={acaoSecundaria.onClick}
-          // o tema capitaliza botão: "Ratear E Trazer"
-          sx={{ flexShrink: 0, whiteSpace: 'nowrap', textTransform: 'none' }}
+          sx={{ ...styles.botao, ...styles.contorno }}
         >
           {celular ? acaoSecundaria.rotuloCurto : acaoSecundaria.rotulo}
         </Button>
       )}
       {acao && (
-        <>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={acao.icone}
-            onClick={acao.onClick}
-            // o tema capitaliza botão: "Ratear E Trazer"
-            sx={{ flexShrink: 0, whiteSpace: 'nowrap', textTransform: 'none' }}
-          >
-            {celular ? acao.rotuloCurto : acao.rotulo}
-          </Button>
-        </>
+        <Button
+          variant="contained"
+          size="large"
+          startIcon={acao.icone}
+          onClick={acao.onClick}
+          sx={styles.botao}
+        >
+          {celular ? acao.rotuloCurto : acao.rotulo}
+        </Button>
       )}
 
       <Tooltip title="Limpar seleção">
         <IconButton
-          size="small"
           onClick={onLimpar}
           aria-label="Limpar seleção"
-          sx={{ flexShrink: 0 }}
+          sx={styles.limpar}
         >
-          <Close fontSize="small" />
+          <Close sx={{ fontSize: 20 }} />
         </IconButton>
       </Tooltip>
-    </Paper>
+    </Box>
   );
 
   return (
-    // o contêiner fixo centraliza; a barra anima dentro dele (o `Slide` usa o
-    // `transform`, e centralizar com `translateX` brigaria com a animação)
-    <Box
-      sx={{
-        position: 'fixed',
-        zIndex: theme.zIndex.appBar + 1,
-        bottom: { xs: 16, sm: 24 },
-        left: 0,
-        right: 0,
-        px: 2,
-        display: 'flex',
-        justifyContent: 'center',
-        // a faixa vazia em volta não rouba clique da tabela
-        pointerEvents: 'none',
-      }}
-    >
+    <Box sx={styles.lugar}>
       <Slide in={quantos > 0} direction="up" mountOnEnter unmountOnExit>
         {barra}
       </Slide>

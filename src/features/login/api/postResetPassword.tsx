@@ -1,5 +1,5 @@
 import { MutationOptions, useMutation } from 'react-query';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { API_URL } from '../../../config/env';
 import { handleResponseThrowError } from '../../../utils/service';
 
@@ -13,7 +13,10 @@ const postResetPassword = (data: ResetPasswordParams) =>
   axios
     .post<{ message: string }>(`${API_URL}/auth/password/reset`, data)
     .then((response) => response.data)
-    .catch(handleResponseThrowError());
+    // a sessão vencida (401) vira aviso na primeira etapa, e não toast
+    .catch((error: AxiosError<any>) =>
+      handleResponseThrowError(undefined, error.response?.status !== 401)(error)
+    );
 
 type PostResetPasswordData = Awaited<ReturnType<typeof postResetPassword>>;
 

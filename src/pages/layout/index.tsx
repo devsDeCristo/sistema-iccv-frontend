@@ -10,33 +10,36 @@ import { apiClient } from '../../config/lib/axios/api-client';
 import { conectarPresenca, presenca } from '../../config/lib/presenca';
 import { hasSession } from '../../auth/session';
 import { NeveDeNatal } from '../../components/natal';
-
-/** Altura da barra do topo (src/components/appBar) */
-const ALTURA_APPBAR = 70;
+import { BarraDoTopoProvider } from '../../contexts/barraDoTopoContext';
 
 const styles = {
+  /**
+   * A tela inteira, e não um teto: quem rola é o conteúdo (`#layout-scroll`),
+   * com o menu e a barra parados.
+   *
+   * `dvh` porque, com a rolagem lá dentro, a barra do navegador do celular
+   * nunca recolhe: `100vh` já conta com ela recolhida e sobraria altura fora
+   * da área visível.
+   */
+  tela: {
+    width: '100%',
+    height: '100vh',
+    '@supports (height: 100dvh)': { height: '100dvh' },
+    overflow: 'hidden',
+    bgcolor: 'background.default',
+  },
+  // ancora a barra do topo quando ela fica por cima da página
+  coluna: { position: 'relative', flexGrow: 1, minWidth: 0, minHeight: 0 },
   boxOutlet: {
-    /**
-     * Altura fixa, e não só um teto: é esta caixa que rola, então ela precisa
-     * ocupar o que sobra da tela mesmo com pouco conteúdo — senão o fundo do
-     * documento aparece embaixo, como uma faixa clara no fim da página.
-     *
-     * `dvh` porque, com a rolagem aqui dentro, a barra do navegador do celular
-     * nunca recolhe: `100vh` já conta com ela recolhida e sobraria altura fora
-     * da área visível.
-     */
-    height: `calc(100vh - ${ALTURA_APPBAR}px)`,
-    '@supports (height: 100dvh)': {
-      height: `calc(100dvh - ${ALTURA_APPBAR}px)`,
-    },
+    // ocupa o que a barra deixa: ela cresce no celular com o seletor de igreja
+    flex: '1 1 0',
+    minHeight: 0,
     overflowY: 'auto',
     // o fundo é pintado aqui, e não só na página: página curta não deixa buraco
     bgcolor: 'background.default',
     // no iPhone a faixa do indicador de início fica por cima do conteúdo
     paddingBottom: 'env(safe-area-inset-bottom)',
-    flexGrow: 1,
     width: '100%',
-    gap: 2,
   },
 };
 
@@ -102,23 +105,25 @@ export const Layout = ({
   }, [pathname]);
 
   return (
-    <Stack sx={{ width: '100%', direction: 'column' }}>
+    <BarraDoTopoProvider>
       {/* o aceite dos termos vale para as três áreas logadas */}
       <TermsGate />
       <NeveDeNatal />
-      <MenuAppBar setOpenDrawer={setOpenDrawer} openDrawer={openDrawer} />
-      <Stack direction={'row'}>
+      <Stack direction="row" sx={styles.tela}>
         <SideBar
           openDrawer={openDrawer}
           setOpenDrawer={setOpenDrawer}
           isAdmin={isAdmin}
           area={area}
         />
-        <Box sx={styles.boxOutlet} id="layout-scroll">
-          <Outlet />
-        </Box>
+        <Stack sx={styles.coluna}>
+          <MenuAppBar setOpenDrawer={setOpenDrawer} openDrawer={openDrawer} />
+          <Box sx={styles.boxOutlet} id="layout-scroll">
+            <Outlet />
+          </Box>
+        </Stack>
       </Stack>
-    </Stack>
+    </BarraDoTopoProvider>
   );
 };
 
@@ -135,7 +140,7 @@ export const LayoutOpcional = () =>
   ) : (
     // a barra lê o `useUser`: o provedor fica, vazio
     <UserProvider>
-      <Stack sx={{ width: '100%' }}>
+      <Stack sx={styles.tela}>
         <NeveDeNatal />
         <MenuAppBar visitante openDrawer={false} setOpenDrawer={() => {}} />
         <Box sx={styles.boxOutlet} id="layout-scroll">

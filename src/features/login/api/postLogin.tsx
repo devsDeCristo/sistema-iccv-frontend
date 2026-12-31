@@ -22,11 +22,13 @@ const postLogin = (data: any) =>
       )();
       return response.data;
     })
-    // bloqueio (429) e "redefina a senha" viram aviso na própria tela, não toast
+    // bloqueio (429) e "redefina a senha" viram aviso na própria tela, e o CPF
+    // sem cadastro (404) é explicado no cadastro: nenhum deles sai em toast
     .catch((error: AxiosError<any>) =>
       handleResponseThrowError(
         undefined,
         error.response?.status !== 429 &&
+          error.response?.status !== 404 &&
           error.response?.data?.code !== 'REDEFINIR_SENHA'
       )(error)
     );

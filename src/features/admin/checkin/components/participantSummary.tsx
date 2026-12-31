@@ -1,18 +1,19 @@
-import { Box, Chip, Stack, Typography, useTheme } from '@mui/material';
-import { Bed, Groups, Badge as BadgeIcon } from '@mui/icons-material';
-import { UserAvatar } from '../../../../components/userAvatar';
+import { Box, Typography } from '@mui/material';
 import {
-  corDoStatusCheckin,
-  CHECKIN_STATUS_LABEL,
-  horaCurta,
-} from '../constants';
+  BadgeOutlined,
+  BedOutlined,
+  GroupsOutlined,
+} from '@mui/icons-material';
+import { UserAvatar } from '../../../../components/userAvatar';
+import { horaCurta } from '../constants';
 import { CheckinParticipant } from '../types';
-import CustomChip from '../../../../components/customChip';
+import { equipesEmTexto } from '../utils';
 
 interface ParticipantSummaryProps {
   participant: CheckinParticipant;
   /** Foto recém-tirada, ainda não salva, para o inscrito já se ver nela */
   previewPhotoUrl?: string | null;
+  fundo: string;
 }
 
 /** Mostra o CPF só com os dígitos do meio, o suficiente para conferência. */
@@ -23,116 +24,110 @@ function cpfParcial(cpf?: string | null) {
   return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`;
 }
 
-/**
- * Identificação de quem está sendo atendido, no alto do posto de foto.
- *
- * É grande porque esta é a faixa que o segundo monitor mostra ao inscrito: ele
- * confere o próprio nome e os próprios dados a mais de um braço de distância.
- */
+/** Quem está sendo atendido, no alto do posto de foto */
 function ParticipantSummary({
   participant,
   previewPhotoUrl,
+  fundo,
 }: ParticipantSummaryProps) {
-  const theme = useTheme();
+  const {
+    fullName,
+    profilePhotoUrl,
+    registrationNumber,
+    cpf,
+    groups,
+    badgeName,
+    bedroom,
+    badgeDeliveredAt,
+    badgeDeliveredBy,
+  } = participant;
+  const selos = [
+    { Icone: BadgeOutlined, texto: badgeName, nome: 'Crachá' },
+    { Icone: BedOutlined, texto: bedroom, nome: 'Quarto' },
+    {
+      Icone: GroupsOutlined,
+      texto: equipesEmTexto(participant),
+      nome: 'Equipe',
+    },
+  ].filter(({ texto }) => texto);
+
   return (
-    <Stack direction="row" spacing={3} alignItems="flex-start">
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
+        columnGap: 2,
+        rowGap: 1,
+        px: { xs: 1.5, sm: 2.5 },
+        py: 2,
+        background: fundo,
+      }}
+    >
       <UserAvatar
-        name={participant.fullName}
-        photoUrl={previewPhotoUrl || participant.profilePhotoUrl}
-        sx={{ width: 128, height: 128 }}
+        name={fullName}
+        photoUrl={previewPhotoUrl || profilePhotoUrl}
+        sx={{
+          gridRow: { sm: '1 / 3' },
+          width: { xs: 88, sm: 112 },
+          height: { xs: 88, sm: 112 },
+          fontSize: 30,
+          boxShadow: ({ palette }) => `0 0 0 5px ${palette.background.paper}`,
+        }}
       />
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography variant="h4" fontWeight={600} sx={{ lineHeight: 1.2 }}>
-          {participant.fullName}
-        </Typography>
-
-        <Stack
-          direction="row"
-          spacing={1}
-          alignItems="center"
-          flexWrap="wrap"
-          useFlexGap
-          sx={{ mt: 1 }}
+      <Box sx={{ alignSelf: { xs: 'center', sm: 'end' }, minWidth: 0 }}>
+        <Typography
+          component="h2"
+          sx={{
+            fontSize: { xs: 20, sm: 24 },
+            fontWeight: 600,
+            lineHeight: 1.12,
+            letterSpacing: '-.02em',
+            overflowWrap: 'anywhere',
+          }}
         >
-          <CustomChip
-            label={CHECKIN_STATUS_LABEL[participant.status]}
-            customColor={corDoStatusCheckin(theme)[participant.status]}
-          />
-          <Typography variant="body1" color="text.secondary">
-            Inscrição nº {participant.registrationNumber}
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            CPF {cpfParcial(participant.cpf)}
-          </Typography>
-        </Stack>
-
-        <Stack spacing={1} sx={{ mt: 1 }}>
-          {participant.badgeName && (
-            <Stack direction="row" spacing={1} alignItems="center">
-              <BadgeIcon color="action" />
-              <Typography variant="h6" fontWeight={400}>
-                Crachá: <b>{participant.badgeName}</b>
-              </Typography>
-            </Stack>
-          )}
-          {participant.bedroom && (
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Bed color="action" />
-              <Typography variant="h6" fontWeight={400}>
-                Quarto: <b>{participant.bedroom}</b>
-              </Typography>
-            </Stack>
-          )}
-          {participant.teams.length > 0 && (
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Groups color="action" />
-              <Typography variant="h6" fontWeight={400}>
-                Equipe:{' '}
-                <b>
-                  {participant.teams
-                    .map(
-                      (team) =>
-                        `${team.name}${team.role === 'LEADER' ? ' (líder)' : ''}`
-                    )
-                    .join(', ')}
-                </b>
-              </Typography>
-            </Stack>
-          )}
-          {participant.groups.length > 0 && (
-            <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-              {participant.groups.map((group) => (
-                <Chip key={group} variant="outlined" label={group} />
-              ))}
-            </Stack>
-          )}
-        </Stack>
-
-        {/* rastro de quem fez o quê: resolve discussão de balcão na hora */}
-        {participant.badgeDeliveredAt && (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ display: 'block', mt: 1 }}
-          >
-            Crachá entregue às {horaCurta(participant.badgeDeliveredAt)}
-            {participant.badgeDeliveredBy
-              ? ` por ${participant.badgeDeliveredBy}`
-              : ''}
-          </Typography>
-        )}
-        {participant.doneAt && (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ display: 'block' }}
-          >
-            Concluído às {horaCurta(participant.doneAt)}
-            {participant.doneBy ? ` por ${participant.doneBy}` : ''}
-          </Typography>
-        )}
+          {fullName}
+        </Typography>
+        <Typography sx={{ mt: 0.5, fontSize: 14, color: 'text.secondary' }}>
+          {[
+            `nº ${registrationNumber}`,
+            `CPF ${cpfParcial(cpf)}`,
+            ...groups,
+          ].join(', ')}
+          .{/* rastro de quem fez o quê: resolve discussão de balcão na hora */}
+          {badgeDeliveredAt &&
+            ` Crachá entregue${badgeDeliveredBy ? ` por ${badgeDeliveredBy}` : ''} às ${horaCurta(badgeDeliveredAt)}.`}
+        </Typography>
       </Box>
-    </Stack>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 1,
+          gridColumn: { xs: '1 / -1', sm: 2 },
+        }}
+      >
+        {selos.map(({ Icone, texto, nome }) => (
+          <Box
+            key={nome}
+            title={nome}
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 1,
+              minHeight: 32,
+              px: 1.25,
+              borderRadius: 2,
+              fontSize: 14,
+              fontWeight: 500,
+              backgroundColor: 'background.paper',
+            }}
+          >
+            <Icone sx={{ fontSize: 18, color: 'primary.main' }} />
+            {texto}
+          </Box>
+        ))}
+      </Box>
+    </Box>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -6,16 +6,15 @@ import {
   ButtonBase,
   FormControlLabel,
   Stack,
-  Step,
-  StepButton,
-  StepLabel,
-  Stepper,
   Switch,
+  Tab,
+  Tabs,
   Typography,
   useTheme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import {
+  Check,
   CheckCircle,
   CreditCard,
   Lock,
@@ -28,6 +27,7 @@ import {
 import { semAutopreencher } from '../../shared/semAutopreencher';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { ProviderLogo } from './providerLogo';
+import { Cupom, LinhaImpressa } from './cupom';
 import { WebhookUrls } from './webhookUrls';
 import { PROVIDER_EM_TESTE, PROVIDER_WEBHOOK_SETUP } from '../constants';
 import { Input } from '../../../../components/input';
@@ -35,6 +35,7 @@ import { SelectField } from '../../../../components/selectField';
 import { useSavePaymentProvider } from '../api/paymentProviderActions';
 import { useWebhookDraft } from '../api/getPaymentProviders';
 import { gravarTaxas, lerTaxas, taxaValida, taxasConhecidas } from '../taxas';
+import { formatCurrency } from '../../../../utils';
 import { useRole } from '../../../../hooks/useRole';
 import {
   CredentialField,
@@ -118,6 +119,62 @@ const problemaNoCodigo = (codigo: string) => {
 /** BR Code inteiro: começa em `000201` e fecha com o CRC (`6304` + 4 hex) */
 const pareceBrCode = (codigo: string) =>
   /^000201.*6304[0-9A-Fa-f]{4}$/.test(codigo.trim());
+
+const Ajuda = ({ children }: { children: ReactNode }) => (
+  <Typography sx={{ fontSize: 13, lineHeight: 1.4, color: 'text.secondary' }}>
+    {children}
+  </Typography>
+);
+
+/** Uma chave do formulário, em cartão; ligada, abre o que ela pede embaixo */
+function Chave({
+  titulo,
+  ajuda,
+  ligada,
+  onMudar,
+  children,
+}: {
+  titulo: string;
+  ajuda?: ReactNode;
+  ligada: boolean;
+  onMudar: (ligada: boolean) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '12px' }}>
+      <FormControlLabel
+        labelPlacement="start"
+        sx={{
+          m: 0,
+          px: 1.75,
+          py: 1.25,
+          gap: 2,
+          width: '100%',
+          justifyContent: 'space-between',
+        }}
+        control={
+          <Switch
+            checked={ligada}
+            onChange={(evento) => onMudar(evento.target.checked)}
+          />
+        }
+        label={
+          <>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+              {titulo}
+            </Typography>
+            {ajuda && <Ajuda>{ajuda}</Ajuda>}
+          </>
+        }
+      />
+      {ligada && children && (
+        <Stack gap={1.5} sx={{ px: 1.75, pt: 0.5, pb: 1.75 }}>
+          {children}
+        </Stack>
+      )}
+    </Box>
+  );
+}
 
 /**
  * Formulário de credenciais, desenhado a partir do que o backend declara.
@@ -249,24 +306,6 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
   const editando = integracao.configured;
   const credenciaisIncompletas = faltando.length > 0;
   const campoDoPixEstatico = integracao.fields.find((c) => c.staticPix);
-
-  const styles = {
-    // aviso de uma linha não precisa do respiro de um bloco de texto
-    aviso: { py: 0.25, alignItems: 'center' },
-    chaves: {
-      border: `1px solid ${theme.palette.divider}`,
-      borderRadius: 2,
-      px: 1.5,
-    },
-    chave: {
-      ml: 0,
-      mr: 0,
-      width: '100%',
-      justifyContent: 'space-between',
-      py: 0.25,
-      '& + &': { borderTop: `1px solid ${theme.palette.divider}` },
-    },
-  };
 
   const definir = (chave: string, valor: string) =>
     setValores((atual) => ({ ...atual, [chave]: valor }));
@@ -433,14 +472,10 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
 
     return (
       <Box key={campo.key}>
-        <Typography variant="body2" fontWeight={600}>
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
           {campo.label}
         </Typography>
-        {campo.help && (
-          <Typography variant="caption" color="text.secondary">
-            {campo.help}
-          </Typography>
-        )}
+        {campo.help && <Ajuda>{campo.help}</Ajuda>}
 
         {/*
           Blocos com ícone em vez de caixas soltas numa linha: a forma marcada
@@ -451,7 +486,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
           sx={{
             mt: 1,
             display: 'grid',
-            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
+            gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
             gap: 1,
           }}
         >
@@ -475,14 +510,15 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                   gap: 0.75,
                   // folga dos lados para o rótulo longo ("Cartão ou conta
                   // PayPal") não encostar na borda nem no ✓ do canto
-                  py: 1.5,
-                  px: 3,
-                  borderRadius: 2,
+                  minHeight: 76,
+                  py: 1,
+                  px: 2.75,
+                  borderRadius: '10px',
                   border: `1px solid ${
-                    marcada ? theme.palette.primary.main : theme.palette.divider
+                    marcada ? theme.palette.primary.main : theme.palette.border
                   }`,
                   bgcolor: marcada
-                    ? alpha(theme.palette.primary.main, 0.08)
+                    ? alpha(theme.palette.secondary.main, 0.14)
                     : 'transparent',
                   color: marcada ? 'text.primary' : 'text.secondary',
                   transition: 'border-color .15s, background-color .15s',
@@ -508,14 +544,16 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 <Icone
                   sx={{
                     fontSize: 22,
-                    color: marcada ? 'primary.main' : 'text.disabled',
+                    color: marcada ? 'primary.main' : 'text.secondary',
                   }}
                 />
                 <Typography
-                  variant="body2"
-                  fontWeight={marcada ? 600 : 400}
-                  textAlign="center"
-                  lineHeight={1.3}
+                  sx={{
+                    fontSize: 13,
+                    fontWeight: marcada ? 600 : 400,
+                    textAlign: 'center',
+                    lineHeight: 1.3,
+                  }}
                 >
                   {campo.methodLabels?.[forma] ??
                     PAYMENT_METHOD_LABEL[forma] ??
@@ -533,7 +571,6 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
     <SelectField
       key={campo.key}
       label={campo.label}
-      size="small"
       value={valores[campo.key] ?? ''}
       onChange={(valor) => definir(campo.key, valor)}
       disabled={!comCredito}
@@ -581,92 +618,100 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
       );
     };
 
-    return (
-      <Box key={campo.key} sx={styles.chaves}>
-        <FormControlLabel
-          labelPlacement="start"
-          sx={styles.chave}
-          control={
-            <Switch
-              checked={ligado}
-              onChange={(evento) => ligar(evento.target.checked)}
-            />
-          }
-          label={
-            <Box sx={{ py: 0.5, pr: 1 }}>
-              <Typography variant="body2">{campo.label}</Typography>
-              {campo.help && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  display="block"
-                >
-                  {campo.help}
-                </Typography>
-              )}
-            </Box>
-          }
-        />
+    const noCheckout = visiveis.filter((forma) => forma !== 'PIX');
+    /** Quanto o inscrito paga para a igreja receber R$ 100,00, a conta do servidor */
+    const comTaxa = (formas: string[]) =>
+      formas.every((forma) => taxaValida(taxas[forma] ?? ''))
+        ? formatCurrency(
+            Math.round(
+              10000 /
+                (1 - Math.max(...formas.map((f) => Number(taxas[f]))) / 100)
+            ) / 100
+          )
+        : '—';
 
-        {ligado && (
-          <Box sx={{ py: 1.5 }}>
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: {
-                  xs: 'repeat(2, 1fr)',
-                  sm: `repeat(${Math.min(visiveis.length, 4)}, 1fr)`,
-                },
-                gap: 1.5,
-              }}
-            >
-              {visiveis.map((forma) => {
-                const texto = taxas[forma] ?? '';
-                return (
-                  <Input
-                    key={forma}
-                    label={rotulo(forma)}
-                    size="small"
-                    value={texto.replace('.', ',')}
-                    onChange={(evento) =>
-                      definir(
-                        campo.key,
-                        gravarTaxas({
-                          ...taxas,
-                          [forma]: evento.target.value
-                            .replace(/[^\d,.]/g, '')
-                            .replace(',', '.'),
-                        })
-                      )
-                    }
-                    error={!taxaValida(texto)}
-                    errorMessage={
-                      taxaValida(texto) ? undefined : 'De 0 a 99,99'
-                    }
-                    inputProps={{ inputMode: 'decimal' }}
-                    InputProps={{
-                      endAdornment: (
-                        <Typography color="text.secondary">%</Typography>
-                      ),
-                    }}
-                  />
-                );
-              })}
-            </Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              display="block"
-              mt={1}
-            >
-              Preenchido com a taxa de recebimento na hora; ajuste para a do seu
-              plano. No checkout, cartão e boleto dividem o mesmo valor, e vale
-              a maior taxa entre as formas de lá. A taxa fixa por transação,
-              quando houver, não entra.
-            </Typography>
-          </Box>
-        )}
-      </Box>
+    return (
+      <Chave
+        key={campo.key}
+        titulo={campo.label}
+        ajuda={campo.help}
+        ligada={ligado}
+        onMudar={ligar}
+      >
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+            gap: 1.5,
+          }}
+        >
+          {visiveis.map((forma) => {
+            const texto = taxas[forma] ?? '';
+            return (
+              <Input
+                key={forma}
+                label={rotulo(forma)}
+                value={texto.replace('.', ',')}
+                onChange={(evento) =>
+                  definir(
+                    campo.key,
+                    gravarTaxas({
+                      ...taxas,
+                      [forma]: evento.target.value
+                        .replace(/[^\d,.]/g, '')
+                        .replace(',', '.'),
+                    })
+                  )
+                }
+                error={!taxaValida(texto)}
+                errorMessage={taxaValida(texto) ? undefined : 'De 0 a 99,99'}
+                inputProps={{ inputMode: 'decimal' }}
+                InputProps={{
+                  endAdornment: (
+                    <Typography color="text.secondary">%</Typography>
+                  ),
+                }}
+              />
+            );
+          })}
+        </Box>
+        <Box sx={{ alignSelf: 'center', width: 'min(340px, 100%)' }}>
+          <Cupom
+            corte="top"
+            titulo="Inscrição de R$ 100,00"
+            linhas={[
+              ...(visiveis.includes('PIX')
+                ? [{ nome: rotulo('PIX'), valor: comTaxa(['PIX']) }]
+                : []),
+              ...(noCheckout.length
+                ? [
+                    {
+                      nome: noCheckout
+                        .map(rotulo)
+                        .join(', ')
+                        .replace(/, ([^,]*)$/, ' e $1'),
+                      valor: comTaxa(noCheckout),
+                    },
+                  ]
+                : []),
+            ]}
+            rodape={
+              <ul>
+                <LinhaImpressa
+                  nome="A igreja recebe"
+                  valor={formatCurrency(100)}
+                />
+              </ul>
+            }
+          />
+        </Box>
+        <Ajuda>
+          Preenchido com a taxa de recebimento na hora; ajuste para a do seu
+          plano. No checkout, cartão e boleto dividem o mesmo valor, e vale a
+          maior taxa entre as formas de lá. A taxa fixa por transação, quando
+          houver, não entra.
+        </Ajuda>
+      </Chave>
     );
   };
 
@@ -678,93 +723,51 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
     const codigo = valores[campo.key] ?? '';
 
     return (
-      <Box key={campo.key} sx={styles.chaves}>
-        <FormControlLabel
-          labelPlacement="start"
-          sx={styles.chave}
-          control={
-            <Switch
-              checked={comPixEstatico}
-              onChange={(evento) => ligar(evento.target.checked)}
-            />
+      <Chave
+        key={campo.key}
+        titulo="Usar Pix estático"
+        ajuda={`Quem escolher Pix vê o QR Code da chave Pix da igreja, já com o valor da inscrição, sem passar pelo ${integracao.label}.`}
+        ligada={comPixEstatico}
+        onMudar={ligar}
+      >
+        <Alert severity="warning" sx={{ alignItems: 'center' }}>
+          O Pix estático <strong>não é verificado automaticamente</strong> e{' '}
+          <strong>não dá baixa</strong>: confira o extrato da conta e marque
+          cada pagamento como pago em Pagamentos.
+        </Alert>
+        <Input
+          label={campo.label}
+          value={codigo}
+          onChange={(evento) =>
+            definir(campo.key, limparBrCode(evento.target.value))
           }
-          label={
-            <Box sx={{ py: 0.5, pr: 1 }}>
-              <Typography variant="body2">Usar Pix estático</Typography>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                display="block"
-              >
-                Quem escolher Pix vê o QR Code da chave Pix da igreja, já com o
-                valor da inscrição, sem passar pelo {integracao.label}.
-              </Typography>
-            </Box>
+          {...semAutopreencher(false)}
+          multiline
+          minRows={2}
+          placeholder="00020126…"
+          sx={{ width: '100%' }}
+          // Vermelho só com código colado que não fecha, ou depois de
+          // tentar salvar: vazio, logo ao ligar a chave, é só o começo
+          error={codigo.trim() ? !pareceBrCode(codigo) : tentouSalvar}
+          errorMessage={
+            !codigo.trim()
+              ? tentouSalvar
+                ? 'Cole o código para salvar.'
+                : campo.help
+              : (problemaNoCodigo(codigo) ?? campo.help)
           }
         />
-        {comPixEstatico && (
-          <Stack spacing={1.5} sx={{ pb: 1.5, pt: 0.5 }}>
-            <Alert severity="warning" sx={{ alignItems: 'center' }}>
-              O Pix estático <strong>não é verificado automaticamente</strong> e{' '}
-              <strong>não dá baixa</strong>: confira o extrato da conta e marque
-              cada pagamento como pago em Pagamentos.
-            </Alert>
-            <Input
-              label={campo.label}
-              value={codigo}
-              onChange={(evento) =>
-                definir(campo.key, limparBrCode(evento.target.value))
-              }
-              {...semAutopreencher(false)}
-              size="small"
-              multiline
-              minRows={2}
-              placeholder="00020126…"
-              sx={{ width: '100%' }}
-              // Vermelho só com código colado que não fecha, ou depois de
-              // tentar salvar: vazio, logo ao ligar a chave, é só o começo
-              error={codigo.trim() ? !pareceBrCode(codigo) : tentouSalvar}
-              errorMessage={
-                !codigo.trim()
-                  ? tentouSalvar
-                    ? 'Cole o código para salvar.'
-                    : campo.help
-                  : (problemaNoCodigo(codigo) ?? campo.help)
-              }
-            />
-          </Stack>
-        )}
-      </Box>
+      </Chave>
     );
   };
 
   const renderChave = (campo: CredentialField) => (
-    <FormControlLabel
+    <Chave
       key={campo.key}
-      labelPlacement="start"
-      sx={styles.chave}
-      control={
-        <Switch
-          checked={valores[campo.key] === 'true'}
-          onChange={(evento) =>
-            definir(campo.key, evento.target.checked ? 'true' : '')
-          }
-        />
-      }
-      label={
-        <Box sx={{ py: 0.5, pr: 1 }}>
-          <Typography variant="body2">{campo.label}</Typography>
-          {campo.help && (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              display="block"
-            >
-              {campo.help}
-            </Typography>
-          )}
-        </Box>
-      }
+      titulo={campo.label}
+      ajuda={campo.help}
+      ligada={valores[campo.key] === 'true'}
+      onMudar={(sim) => definir(campo.key, sim ? 'true' : '')}
     />
   );
 
@@ -773,11 +776,10 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
       open={!!integracao}
       onClose={onClose}
       disableClose={isLoading}
-      // 700px em todos os gateways: no `sm` (600) as formas e o repasse
-      // apertavam; no celular continua a folha de baixo
+      // no `sm` (600) as formas e o repasse apertavam
       maxWidth={false}
-      fullWidth
-      sx={{ '& .MuiDialog-paper': { maxWidth: 700 } }}
+      sx={{ '& .MuiDialog-paper': { maxWidth: 640 } }}
+      fullHeight
       title={
         <Stack direction="row" spacing={1.5} alignItems="center">
           <ProviderLogo provider={integracao.provider} size={32} />
@@ -795,23 +797,31 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 etapa === 'Credenciais' &&
                 credenciaisIncompletas)) && (
               <Typography
-                variant="caption"
-                color="error"
-                sx={{ mr: 'auto', alignSelf: 'center', minWidth: 0 }}
+                role="alert"
+                sx={{
+                  flex: '1 1 0',
+                  alignSelf: 'center',
+                  minWidth: 0,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  lineHeight: 1.35,
+                  color: 'error.main',
+                }}
               >
                 {problema.texto}
               </Typography>
             )}
           <Button
+            size="large"
             onClick={passo === 0 ? onClose : () => setPasso(passo - 1)}
             disabled={isLoading}
-            color="inherit"
           >
             {passo === 0 ? 'Cancelar' : 'Voltar'}
           </Button>
 
           {!ultimo && (
             <Button
+              size="large"
               variant={editando ? 'outlined' : 'contained'}
               onClick={() => setPasso(passo + 1)}
               // só segue das credenciais com o obrigatório preenchido
@@ -827,6 +837,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
               obriga a percorrer as etapas. Travado só sem mudança nenhuma */}
           {(editando || ultimo) && (
             <Button
+              size="large"
               variant="contained"
               onClick={tentarSalvar}
               disabled={isLoading || semMudanca}
@@ -839,26 +850,67 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
       }
     >
       <Stack spacing={2}>
-        <Stepper activeStep={passo} nonLinear={editando} alternativeLabel>
-          {PASSOS.map((rotulo, indice) => (
-            <Step key={rotulo} completed={!editando && indice < passo}>
-              <StepButton
-                disabled={!editando && indice > passo}
-                onClick={() => setPasso(indice)}
-              >
-                <StepLabel
-                  error={
-                    rotulo === 'Credenciais' &&
-                    credenciaisIncompletas &&
-                    passo > indice
-                  }
-                >
-                  {rotulo}
-                </StepLabel>
-              </StepButton>
-            </Step>
-          ))}
-        </Stepper>
+        <Tabs
+          value={passo}
+          onChange={(_, indice) => setPasso(indice)}
+          variant="fullWidth"
+          sx={{
+            mt: -1,
+            borderBottom: 1,
+            borderColor: 'divider',
+            '& .MuiTab-root': {
+              justifyContent: 'flex-start',
+              minHeight: 44,
+              px: 0.5,
+              fontSize: 14,
+              textTransform: 'none',
+            },
+          }}
+        >
+          {PASSOS.map((rotulo, indice) => {
+            const feita =
+              indice < passo && !(indice === 0 && credenciaisIncompletas);
+            const comErro = indice < passo && !feita;
+            const cor = feita
+              ? 'success.main'
+              : comErro
+                ? 'error.main'
+                : 'currentColor';
+            return (
+              <Tab
+                key={rotulo}
+                label={rotulo}
+                iconPosition="start"
+                // na criação o caminho é em ordem
+                disabled={!editando && indice > passo && credenciaisIncompletas}
+                icon={
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: 24,
+                      height: 24,
+                      mr: 1,
+                      borderRadius: '50%',
+                      border: '2px solid',
+                      borderColor: cor,
+                      color: cor,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      '.Mui-selected &': {
+                        color: 'background.paper',
+                        bgcolor: 'primary.main',
+                      },
+                    }}
+                  >
+                    {feita ? <Check sx={{ fontSize: 14 }} /> : indice + 1}
+                  </Box>
+                }
+              />
+            );
+          })}
+        </Tabs>
 
         {/* altura mínima: sem ela o modal muda de tamanho a cada etapa e
             "pula" na tela */}
@@ -870,7 +922,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 ainda dá para fechar e ficar no gateway que já está rodando.
               */}
               {emTeste && (
-                <Alert severity="warning" sx={styles.aviso}>
+                <Alert severity="warning">
                   Integração recente: confira no painel dela se os primeiros
                   pagamentos deram baixa sozinhos.
                 </Alert>
@@ -894,7 +946,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 />
               ) : (
                 modo === 'SANDBOX' && (
-                  <Alert severity="warning" sx={styles.aviso}>
+                  <Alert severity="warning">
                     Em <strong>sandbox</strong>: pagamento de teste, o dinheiro
                     não entra. Só o dev altera.
                   </Alert>
@@ -911,7 +963,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 (webhooks.length > 0 ? (
                   <WebhookUrls integracao={{ ...integracao, webhooks }} />
                 ) : (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
                     Gerando o endereço de notificação…
                   </Typography>
                 ))}
@@ -941,12 +993,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                       type={campo.secret ? 'password' : 'text'}
                       // sem isto o navegador punha o login salvo (CPF e senha) aqui
                       {...semAutopreencher(campo.secret)}
-                      size="small"
                       placeholder={salvo ? '••••••••••••' : campo.placeholder}
-                      // Com rótulo, o MUI só mostra o placeholder em foco: sem
-                      // o rótulo fixo no alto, as bolinhas não apareciam e o
-                      // campo parecia vazio
-                      InputLabelProps={salvo ? { shrink: true } : undefined}
                       // as bolinhas em tom de texto, não no cinza claro do
                       // placeholder comum: é o que está valendo
                       sx={{
@@ -968,11 +1015,15 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 })}
 
               <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  fontSize: 13,
+                  color: 'text.secondary',
+                }}
               >
-                <Lock sx={{ fontSize: 13 }} />
+                <Lock sx={{ fontSize: 16 }} />
                 Credenciais são gravadas cifradas e não voltam para a tela.
               </Typography>
             </>
@@ -1005,7 +1056,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 logo abaixo.
               */}
               {!camposDePagamento.some((campo) => campo.installmentsMax) && (
-                <Alert severity="info" sx={styles.aviso}>
+                <Alert severity="info">
                   O número de parcelas não pode ser definido por aqui: configure
                   na conta da {integracao.label}.
                 </Alert>
@@ -1014,7 +1065,7 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
               {!camposDePagamento.some(
                 (campo) => campo.methods || campo.toggle
               ) && (
-                <Alert severity="info" sx={styles.aviso}>
+                <Alert severity="info">
                   As formas de pagamento seguem o que está ativo na conta da{' '}
                   {integracao.label}.
                 </Alert>
@@ -1027,38 +1078,15 @@ function ProviderForm({ churchId, integracao, onClose }: Props) {
                 gateway declarar (`toggle`; hoje nenhum) — desligada, a chave
                 não vai no corpo, e o servidor entende como desligada.
               */}
-              <Box sx={styles.chaves}>
-                <FormControlLabel
-                  labelPlacement="start"
-                  sx={styles.chave}
-                  control={
-                    <Switch
-                      checked={ligado}
-                      onChange={(evento) => setLigado(evento.target.checked)}
-                    />
-                  }
-                  label={
-                    <Box sx={{ py: 0.5, pr: 1 }}>
-                      <Typography variant="body2">
-                        Definir como forma de pagamento ativa
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        display="block"
-                      >
-                        As novas inscrições passam a ser cobradas por aqui. Só
-                        uma integração fica ativa por vez: a que estiver ativa
-                        hoje é desligada, mas as cobranças já abertas nela
-                        continuam recebendo baixa.
-                      </Typography>
-                    </Box>
-                  }
-                />
-                {camposDePagamento
-                  .filter((campo) => campo.toggle)
-                  .map(renderChave)}
-              </Box>
+              <Chave
+                titulo="Definir como forma de pagamento ativa"
+                ajuda="As novas inscrições passam a ser cobradas por aqui. Só uma integração fica ativa por vez: a que estiver ativa hoje é desligada, mas as cobranças já abertas nela continuam recebendo baixa."
+                ligada={ligado}
+                onMudar={setLigado}
+              />
+              {camposDePagamento
+                .filter((campo) => campo.toggle)
+                .map(renderChave)}
             </>
           )}
         </Stack>

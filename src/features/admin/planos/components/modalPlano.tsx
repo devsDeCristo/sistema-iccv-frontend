@@ -2,15 +2,21 @@ import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
-  Checkbox,
   FormControlLabel,
   Stack,
   Switch,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material';
 
+import { CartaoDeEscolha } from '../../../../components/cartaoDeEscolha';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
+import {
+  CHAVE_DO_MODULO,
+  corDoModulo,
+  ICONE_DO_MODULO,
+} from '../../../../constants/identidadeDosModulos';
 import { MODULOS, ModuloDaIgreja } from '../../../../constants/modulos';
 import { Plano, useSalvarPlano } from '../api';
 import { formatCurrency } from '../../../../utils';
@@ -30,6 +36,7 @@ interface Props {
  * abaixo dos módulos.
  */
 function ModalPlano({ open, plano, onClose }: Props) {
+  const theme = useTheme();
   const salvar = useSalvarPlano();
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -94,11 +101,12 @@ function ModalPlano({ open, plano, onClose }: Props) {
       title={plano ? 'Editar plano' : 'Novo plano'}
       actions={
         <>
-          <Button onClick={onClose} disabled={salvar.isLoading} color="inherit">
+          <Button size="large" onClick={onClose} disabled={salvar.isLoading}>
             Cancelar
           </Button>
           <Button
             variant="contained"
+            size="large"
             onClick={enviar}
             disabled={salvar.isLoading}
           >
@@ -110,7 +118,6 @@ function ModalPlano({ open, plano, onClose }: Props) {
       <Stack spacing={2.5}>
         <TextField
           autoFocus
-          size="small"
           label="Nome"
           placeholder="Ex.: Completo, Básico"
           value={nome}
@@ -122,9 +129,8 @@ function ModalPlano({ open, plano, onClose }: Props) {
           helperText={erroDoNome}
           inputProps={{ maxLength: 60 }}
         />
-        <Stack direction="row" spacing={2} alignItems="flex-start">
+        <Stack direction="row" gap={2} alignItems="flex-start">
           <TextField
-            size="small"
             label="Valor mensal"
             sx={{ flex: 1 }}
             disabled={gratuito}
@@ -145,7 +151,8 @@ function ModalPlano({ open, plano, onClose }: Props) {
             }
           />
           <FormControlLabel
-            sx={{ mr: 0, mt: 0.25, flexShrink: 0 }}
+            // na altura do campo, e não do rótulo em cima dele
+            sx={{ mr: 0, mt: 3, minHeight: { xs: 44, lg: 40 }, flexShrink: 0 }}
             control={
               <Switch
                 checked={gratuito}
@@ -159,7 +166,6 @@ function ModalPlano({ open, plano, onClose }: Props) {
           />
         </Stack>
         <TextField
-          size="small"
           label="Descrição (opcional)"
           value={descricao}
           onChange={(e) => setDescricao(e.target.value)}
@@ -172,36 +178,49 @@ function ModalPlano({ open, plano, onClose }: Props) {
           <Typography fontWeight={600} fontSize={14}>
             Módulos que o plano libera
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography
+            sx={{ fontSize: 13, lineHeight: 1.4, color: 'text.secondary' }}
+          >
             {emUso
               ? `Vale na hora para ${emUso} ${
                   emUso === 1 ? 'igreja' : 'igrejas'
                 } deste plano. O que sai do plano some do painel delas; nada é apagado.`
               : 'O que não estiver marcado some do painel das igrejas do plano.'}
           </Typography>
-          <Stack sx={{ mt: 1 }}>
-            {MODULOS.map((modulo) => (
-              <FormControlLabel
-                key={modulo.value}
-                sx={{ alignItems: 'flex-start', mr: 0, py: 0.25 }}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={modulos.includes(modulo.value)}
-                    onChange={() => alternar(modulo.value)}
-                    sx={{ pt: 0.5 }}
-                  />
-                }
-                label={
-                  <Box sx={{ pt: 0.5 }}>
-                    <Typography fontSize={14}>{modulo.label}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {modulo.ajuda}
-                    </Typography>
-                  </Box>
-                }
-              />
-            ))}
+          <Stack
+            role="group"
+            aria-label="Módulos que o plano libera"
+            spacing={0.5}
+            sx={{ mt: 1 }}
+          >
+            {MODULOS.map((modulo) => {
+              const chave = CHAVE_DO_MODULO[modulo.value];
+              const Icone = ICONE_DO_MODULO[chave];
+              const marcado = modulos.includes(modulo.value);
+              return (
+                <CartaoDeEscolha
+                  key={modulo.value}
+                  varias
+                  marcado={marcado}
+                  onEscolher={() => alternar(modulo.value)}
+                  cor={corDoModulo(theme, chave)}
+                  figura={
+                    <Icone
+                      umaCor={!marcado}
+                      sx={{
+                        fontSize: 28,
+                        color: 'text.secondary',
+                        opacity: marcado ? 1 : 0.6,
+                        transition: 'transform .3s cubic-bezier(.3,1.7,.5,1)',
+                        transform: marcado ? 'none' : 'scale(.9)',
+                      }}
+                    />
+                  }
+                  titulo={modulo.label}
+                  apoio={modulo.ajuda}
+                />
+              );
+            })}
           </Stack>
         </Box>
       </Stack>

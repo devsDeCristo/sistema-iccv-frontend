@@ -19,9 +19,22 @@ Arquivos: `src/routes/index.tsx`, `src/pages/layout/index.tsx`, `src/components/
 
 ## Layout (`src/pages/layout/index.tsx`)
 
-- Empilha, nessa ordem: `TermsGate` (aceite de termos, ver `docs/termos-de-uso.md`), barra do topo (`MenuAppBar`), e a linha régua lateral + conteúdo (`Outlet`).
-- A área de conteúdo tem altura fixa (`100dvh` menos a altura da barra do topo) e rola por conta própria — é ela, e não a página inteira, que tem barra de rolagem.
+- A régua lateral vai do alto ao pé da tela, com a marca no topo; ao lado dela, uma coluna com a barra do topo (`MenuAppBar`) e o conteúdo (`Outlet`). Por cima, `TermsGate` (aceite de termos, ver `docs/termos-de-uso.md`).
+- A coluna ocupa a tela (`100dvh`) e quem rola é o conteúdo (`#layout-scroll`), com o menu e a barra parados. A altura dele é o que a barra deixa: no celular ela cresce com o seletor de igreja.
 - O usuário devolvido pelo `authLoader`/`authLoaderAdmin` alimenta o `UserProvider` (contexto usado pela barra do topo e pela régua).
+
+## Cores, letra e carregamento
+
+- **Cores:** todas em `src/themes/cores.ts` (`CORES`, claro e escuro), de onde
+  `myTheme` monta o tema. O botão cheio (`contained`) é laranja (`ACAO`) em todo
+  o sistema: use-o só na ação principal de cada área; as outras são de contorno.
+- **Letra:** Outfit no sistema inteiro; Playfair Display em itálico só na
+  palavra de destaque.
+- **Carregamento** (`src/components/loading`): `Loading` (o símbolo com a frase
+  "Buscando ...") e `SimboloCarregando` (só o símbolo, com `umaCor` dentro de
+  botão). As peças da coroa mudam de forma, só com CSS (`simbolo.css`).
+- **Esqueletos:** uma onda de luz só para a tela inteira (`MuiSkeleton` no
+  tema). Com "reduzir movimento", ficam parados.
 
 ## Barra de rolagem
 
@@ -29,7 +42,9 @@ Uma só para o sistema inteiro, no tema (`MuiCssBaseline` em `src/themes/index.t
 
 ## Barra do topo (`src/components/appBar`)
 
-- **Marca** (logo + "ICCV Eventos"): clicável, leva para `/admin/inicio` (em rota de admin) ou `/home`.
+- **Aparência:** da cor da página, sem faixa escura. Na tela grande tem 76px e o conteúdo some por baixo dela num fio esmaecido; no celular, 60px e uma linha embaixo.
+- **Marca** (`src/components/marca`): na barra só no celular e para o visitante; na tela grande fica no topo da régua. Clicável, leva para `/admin/inicio` (em rota de admin) ou `/home`. É um desenho só (`src/assets/purim.svg`), com as letras na linha da base da coroa: não remontar com a coroa e um texto ao lado.
+- **Seletor de igreja:** à esquerda na tela grande, numa faixa abaixo da linha no celular. A página o desenha ali por um portal (`src/contexts/barraDoTopoContext.tsx`) — ver "Seletor de igreja".
 - **Botão de menu** (☰): só aparece em telas menores que `lg`, abre a gaveta da régua lateral.
 - **Sininho** de notificações, com o número de não lidas — ver [notificacoes.md](notificacoes.md).
 - **Alternância de tema** claro/escuro.
@@ -38,16 +53,14 @@ Uma só para o sistema inteiro, no tema (`MuiCssBaseline` em `src/themes/index.t
   - **Troca de área:** são três — Usuário (`/home`), Administrador (`/admin/inicio`) e Configurações (`/configuracoes`, que redireciona para a primeira tela liberada) — e o menu mostra sempre as duas em que a pessoa não está. A área sai da rota (`useLocation`): `/configuracoes…` é Configurações, `/admin…` é Administrador, o resto é Usuário. Só para quem tem `canAccessAdminArea`; os outros não trocam de área. Antes um efeito lia `window.location`, e nas Configurações (fora de `/admin`) o menu não oferecia a volta para o painel.
   - A marca leva ao início do painel também nas Configurações.
   - **Sair**.
-- **Visitante** (`visitante`): na página pública do evento, sem login (`LayoutOpcional`), a barra mostra só a marca, o botão de tema e o "Entrar". O "Entrar" é uma pílula no degradê azul-violeta do sistema (`AZUL_VIVO` → `VIOLETA_VIVO`, o mesmo do "Inscreva-se"), à direita da pastilha do tema: guarda a página atual (`rememberRoute`) e abre o modal de login ali mesmo (`ModalDeEntrar`, o mesmo do "Inscreva-se" da página do evento), com o título "Entre na sua conta". Depois de entrar, a pessoa volta ao mesmo evento, já com a sessão. Fechar o modal descarta a página guardada (`takeRememberedRoute`). O tema fica na mesma pastilha de vidro, com respiro igual nos quatro lados, sem a folga à esquerda que a base reserva para o sininho. Os dois se alinham com o conteúdo da página do evento (`LARGURA_DA_PAGINA_DO_EVENTO`), e não com as bordas da tela. O botão de menu, o sininho e a conta são de quem tem sessão, e a marca não leva à home, que pediria login.
-- Sininho, tema e avatar ficam numa pastilha de vidro: fundo e fio brancos bem
-  leves (8% e 14%), para a moldura não pesar mais que os ícones. O avatar
-  encosta na ponta direita e a ponta esquerda tem mais folga. Os vãos entre os
-  três são iguais (o avatar tem menos respiro e uma margem que compensa), e os
-  ícones têm 22px.
+- **Visitante** (`visitante`): na página pública do evento, sem login (`LayoutOpcional`), a barra mostra só a marca, o botão de tema e o "Entrar". O "Entrar" é um botão de contorno, à direita do tema: guarda a página atual (`rememberRoute`) e abre o modal de login ali mesmo (`ModalDeEntrar`, o mesmo do "Inscreva-se" da página do evento), com o título "Entre na sua conta". Depois de entrar, a pessoa volta ao mesmo evento, já com a sessão. Fechar o modal descarta a página guardada (`takeRememberedRoute`). A marca e os botões se alinham com o conteúdo da página do evento (`LARGURA_DA_PAGINA_DO_EVENTO`), e não com as bordas da tela. O botão de menu, o sininho e a conta são de quem tem sessão, e a marca não leva à home, que pediria login.
+- **Por cima da capa:** uma página que começa por uma capa de ponta a ponta chama `useBarraNaCapa(true)` (`src/contexts/barraDoTopoContext.tsx`). A barra passa a ficar por cima do conteúdo, transparente e com os ícones brancos no topo, e ganha o fundo de sempre assim que a página rola. A página reserva a altura da barra (76px na tela grande, 60px no celular). Hoje só a página do evento usa.
+- Sininho e tema são botões de 44px com ícone de 22px. O avatar fica dentro de
+  um anel com as cores da marca.
 - **Movimento:** o sino balança no hover e quando chega aviso novo (o número de
   não lidas sobe — não a cada consulta); o ícone de tema inclina no hover e, ao
-  trocar, o novo entra girando (no carregamento da página, não); o avatar cresce
-  um pouco no hover. Com "reduzir movimento" ligado no sistema
+  trocar, o novo entra girando (no carregamento da página, não); o anel do
+  avatar gira devagar. Com "reduzir movimento" ligado no sistema
   (`prefers-reduced-motion`), nada disso acontece.
 
 Arquivo: `src/components/appBar/index.tsx`.
@@ -76,13 +89,13 @@ A decoração anima o tempo todo, então ela tem que ser barata em celular fraco
 
 Medido no Chrome do computador, com uma página de teste com a barra e a neve:
 
-| | Antes | Depois |
-|---|---|---|
-| Quadros por segundo | 42 | 100 (o mesmo que sem decoração) |
-| Pior quadro | 41 ms | 11 ms |
-| Desenho do festão no DOM | ~430 KB | 0 (vira imagem) |
-| Lâmpadas animando (full HD) | 80 | 38 |
-| Processador, aparelho 6× mais lento | — | ~44 ms/s (~4%) |
+|                                     | Antes   | Depois                          |
+| ----------------------------------- | ------- | ------------------------------- |
+| Quadros por segundo                 | 42      | 100 (o mesmo que sem decoração) |
+| Pior quadro                         | 41 ms   | 11 ms                           |
+| Desenho do festão no DOM            | ~430 KB | 0 (vira imagem)                 |
+| Lâmpadas animando (full HD)         | 80      | 38                              |
+| Processador, aparelho 6× mais lento | —       | ~44 ms/s (~4%)                  |
 
 O que sobra de custo é quase todo da neve (~18 ms/s no computador).
 
@@ -90,31 +103,35 @@ O que sobra de custo é quase todo da neve (~18 ms/s no computador).
 
 - **Identidade do módulo (`modulo`):** nas telas principais de Membros,
   Eventos, Notícias e Tesouraria (administrativa, eventos e congregações), o
-  `Header` recebe `modulo` e vira um cabeçalho próprio: o ícone do módulo num
-  quadrado tingido na cor dele — o mesmo dos cards da home —, ao lado de
-  título (24px, 700) e descrição num bloco fechado, a descrição colada no
-  título, menor (14px) e na cor do módulo; a ação (o seletor de igreja) na
-  mesma linha, à direita — no celular ela desce para baixo do bloco, porque
-  ao lado dele a descrição quebrava em quatro linhas. O ícone e a cor vêm de
+  `Header` recebe `modulo` e vira a faixa do módulo, tingida na cor dele: o
+  ícone num quadrado — o mesmo dos cards da home —, título (30px, 700) e
+  descrição (16px, na cor do módulo) num bloco fechado, e o ícone de novo,
+  grande e esmaecido, no fundo. A ação fica na mesma linha, à direita; no
+  celular desce para baixo do bloco. Os ícones são desenhos exclusivos
+  (`src/components/iconeDoModulo`), de três peças que se cruzam como as da
+  coroa; usam-se como um ícone do MUI, e `umaCor` os pinta na cor do texto em
+  volta. O ícone e a cor vêm de
   `src/constants/identidadeDosModulos.ts` (`ICONE_DO_MODULO`, `corDoModulo`),
   os mesmos dos cards da home. Eventos ganhou a descrição "Inscrições,
   equipes, quartos, check-in e pagamentos". As telas internas (uma tesouraria
   de evento ou congregação, os não alocados) seguem com o cabeçalho comum.
 - **Cores do módulo:** cada módulo tem três cores, no claro e no escuro
-  (`CORES_DO_MODULO` em `src/constants/identidadeDosModulos.ts`): Membros
+  (`CORES_DO_MODULO` em `src/constants/coresDosModulos.ts`): Membros
   "Tabernáculo" (púrpura), Eventos "Águas tranquilas" (verde-água), Notícias
   "Céus" (azul-céu), Tesouraria "Trigo" (dourado), Solicitações "Videira"
-  (framboesa) e Oportunidades "Mãos à obra" (laranja). As rotas de cada módulo
+  (framboesa) e Oportunidades "Mãos à obra" (laranja). As áreas da
+  administração também têm as suas, com ícone: Usuários (azul-aço), Igrejas
+  (verde-oliva), Planos (anil), Configurações (madeira), Controle de acesso
+  (ardósia) e Perfil (vinho). As rotas de cada módulo
   passam por `TemaDoModulo` (`src/components/temaDoModulo`), que troca só as
   cores do tema (`myTheme(colorMode, cores)`); raio, sombra, fonte e
-  espaçamento são os de sempre. Primária: botões cheio e de contorno, foco
-  dos campos, links. Secundária: a cor do módulo (`corDoModulo`), no quadrado
+  espaçamento são os de sempre, e o botão principal segue laranja. Primária:
+  botões de contorno, foco dos campos, links. Secundária: a cor do módulo (`corDoModulo`), no quadrado
   do ícone, no card da home e na descrição do cabeçalho. Terciária
-  (`palette.tertiary`): pontos, selos e gráficos, nunca texto. Na barra
+  (`palette.tertiary`): pontos, selos e gráficos, nunca texto. Na régua
   lateral, o item aceso usa a primária do módulo aberto (`moduloDaRota` acha o
   módulo pelo caminho), para a pessoa ver em que módulo está; o resto da
-  barra, o topo, a home, o perfil, as configurações e a área do participante
-  seguem com as cores da plataforma, assim como as cores de estado (erro,
+  barra, o topo e a home seguem com as cores da plataforma, assim como as cores de estado (erro,
   aviso, sucesso e os chips). Os nomes dos módulos não mudaram.
 - **Linha do título:** seta de voltar (`buttonBack`), título e, à direita, a ação da página (`children`). No celular a ação desce para baixo do título.
 - **`description`:** texto embaixo do título (aceita elemento, não só texto).
@@ -124,16 +141,14 @@ O que sobra de custo é quase todo da neve (~18 ms/s no computador).
 
 ### Respiro da página (`src/components/pageStyle`)
 
-`PageStyle` tem 32px de respiro em volta e aceita `sx` por cima. A página do evento usa `pt: 2` (16px no topo), para cabeçalho e abas subirem.
+`PageStyle` tem 32px de respiro em volta (8px no topo do computador: a barra já dá o espaço) e aceita `sx` por cima. A página do evento usa `pt: 2` (16px no topo), para cabeçalho e abas subirem.
 
 ## Abas (`src/components/navTabs`)
 
-As réguas de abas do sistema são todas o `NavTabs` (pílula: a aba ativa é
-marcada pelo fundo, sem sublinhado). Cada opção tem `value`, `label` e,
-opcionais, `icon` (à esquerda do rótulo) e `contagem`: um número num chip
-depois do rótulo, na cor da primária na aba ativa (a do módulo aberto) e
-discreto nas outras. Usado com ícone e contagem em Solicitações; Membros ainda
-põe o número no rótulo ("Pedidos (3)").
+As réguas de abas do sistema são todas o `NavTabs`: um trilho tingido na cor
+do módulo, com a aba ativa numa pílula clara. Cada opção tem `value`, `label`
+e, opcionais, `icon` (à esquerda do rótulo) e `contagem`, um número numa
+bolinha depois do rótulo.
 
 `apoio` (opcional): um chip embaixo do rótulo, no mesmo estilo do da `contagem`. Com `progresso` (0 a 1), o chip vira medidor: o fundo enche até a fração, com borda fina, e a cor passa a amarelo a partir de 80% e vermelho quando cheio. As abas de grupo da
 lista de inscritos usam para mostrar inscritos/vagas. Some no modo
@@ -148,6 +163,8 @@ Inativos / Com alerta). Toda opção precisa de ícone.
 ## Cards de resumo (`src/components/statusCards`)
 
 A régua de cards no topo das listagens (Início, Usuários, Eventos, as abas do evento, Logs) é um componente só, `StatusCards`.
+
+No Purim, a tela principal de cada módulo trocou os quatro cards por um **resumo próprio dentro da faixa** (`resumo` do `Header`): a fita das famílias em Membros, os crachás em Usuários. `StatusCards` fica para as telas que não têm um desenho próprio.
 
 - **Cores dentro de um módulo:** variações das cores do módulo, pela ordem do card — primária, secundária, terciária e, do quarto em diante, a primária e a terciária 30% mais claras (30% mais fechadas no escuro, onde as cores do módulo já são claras). A cor que a tela passa (`color`) não vale ali. Antes cada tela pintava com as cores dos chips de status (sucesso, alerta, pendente…), e a régua saía com cores sem relação com o módulo nem entre si. O módulo vem do contexto `ModuloAtual` (`src/components/temaDoModulo/moduloAtual.ts`), que o `TemaDoModulo` preenche — o tema só carrega as cores, não diz qual módulo é. Fora dos módulos (Início, Usuários, Logs) vale a `color` de cada card.
 - **Cards de problema dentro de um módulo:** quem vem com a cor de cancelado (`chips.canceled`) fica vermelho, e quem vem com a de atenção (`chips.alert`), laranja — mas tirados das cores do módulo (`noMatiz`): a primária (no vermelho) e a secundária (no laranja) levadas para o matiz 356° e 28°, com a saturação e a luz delas. A luz fica numa faixa (36–48% no claro, 62–72% no escuro) e a saturação em 65% no mínimo, para o resultado ainda se ler como vermelho ou laranja. Assim o aviso continua, e da família do módulo — Membros sai num vermelho e num laranja diferentes dos de Tesouraria.
@@ -169,11 +186,23 @@ Os **selects de filtro** dessas barras levam o **funil** no começo — o mesmo 
 
 ## Barra de seleção (`src/components/barraDeSelecao`)
 
-Barra dos itens marcados numa tabela, usada em Usuários (editar permissão) e Eventos (mudar status). Flutua no pé da tela enquanto há algo marcado: a quantidade, uma ação (`acao`: `rotulo`, `rotuloCurto` para o celular, `icone`, `onClick`) e o X que limpa a seleção. Sem `acao`, para quem não pode agir, ela só conta e limpa.
+Barra dos itens marcados numa tabela, usada em Usuários (editar permissão) e Eventos (mudar status). Escura nos dois temas, flutua no pé da tela enquanto há algo marcado: a quantidade (com o nome do que é, `oQue`: "pessoas", "eventos"), os rostos (`pessoas`), uma ação (`acao`: `rotulo`, `rotuloCurto` para o celular, `icone`, `onClick`) e o X que limpa a seleção. Sem `acao`, para quem não pode agir, ela só conta e limpa.
 
 - **Celular:** ocupa a largura, o botão usa o `rotuloCurto` e o texto "selecionados" corta antes de quebrar.
 - **Não cobre a tabela no fim:** quem usa dá ao card da tabela margem embaixo enquanto há seleção — a altura da barra e a distância dela do fundo, mais 8px de folga, descontado o respiro do `PageStyle` (`{ xs: 5.5, sm: 6.5 }`). A página rola o bastante para tabela e paginação saírem de trás dela.
 - **Leitor de tela:** é uma região com nome (`rotuloDaRegiao`, ex. "Usuários selecionados").
+
+## Peças de lista e de escolha
+
+Usadas em Membros e feitas para as outras telas; use estas antes de criar outra:
+
+- `campoDeBusca`: a busca, com lupa, "limpar" e o rótulo só para o leitor de tela.
+- `filtroEmBotoes`: poucas opções de filtro, todas à vista.
+- `cartaoDeEscolha`: uma opção em cartão, com figura e explicação. Escolhe uma; com `varias`, marca várias.
+- `paginacao`: o rodapé de listas que não são `DataGrid` ("Linhas por página").
+- `estadoVazio`: a lista sem nada, com o desenho do módulo e o próximo passo.
+- `seloDePerfil`: Admin, Tesouraria… com o ícone do perfil.
+- `ConfirmModal` com `perigo`: o botão vermelho do que não volta atrás.
 
 ## Seletor de intervalo (`src/components/seletorDeIntervalo`)
 
@@ -204,8 +233,10 @@ Botão das barras de busca e ações das abas do evento (Filtros, Exportar, PDF 
 Todo campo com contorno (TextField, Select, Autocomplete, datas) tem o mesmo
 visual, definido uma vez no tema (`MuiOutlinedInput` em `src/themes/index.tsx`):
 
+- **Rótulo:** em cima do campo, e não na borda. Só a entrada e o cadastro usam a borda, com `className="rotulo-na-borda"`.
+- **Altura:** 40px no computador; 44px e letra 16 no toque, para o iPhone não dar zoom.
 - **Fundo:** `background.input`. O campo se destaca do Paper pelo tom, não por sombra.
-- **Borda:** `divider` parado, `border` no hover, e a cor primária no foco, sem engrossar (engrossar empurra o texto um pixel e o campo "pula").
+- **Borda:** `border`, e a cor primária no foco, sem engrossar (engrossar empurra o texto um pixel e o campo "pula").
 - **Raio:** 8px.
 - **Erro e desabilitado:** ficam com o padrão do MUI.
 
@@ -289,10 +320,8 @@ o tema e o layout dos modais por um estilo global (`GlobalStyles`, montado no
 ## Menus e listas flutuantes (tema)
 
 `MuiPopover` em `src/themes/index.tsx`: o que flutua sobre a página — menu de
-três pontos, opções do select — é uma camada acima dos cards. No tema claro
-ganha fundo branco, contorno fino e sombra funda; com o Paper padrão (#F8F8F8
-e a sombra leve de superfície) ele se confundia com o fundo (#F0F1F4). No
-escuro fica como estava: o tom do Paper já destaca.
+três pontos, opções do select — é uma camada acima dos cards: raio de 12px,
+contorno fino e sombra funda (`sombraFlutuante`), nos dois temas.
 
 `MuiMenuItem`: ao passar o mouse, o ícone do item (`ListItemIcon`) cresce,
 inclina de leve e brilha na própria cor (`drop-shadow` em `currentColor`, a
@@ -303,21 +332,19 @@ sistema, fica só o brilho.
 
 - Um só conteúdo de menu (`ConteudoNav`) para os dois formatos: fixa ao lado do conteúdo em telas `lg+`, dentro de uma gaveta (`Drawer`) nas menores.
 - O item ativo é o que corresponde exatamente à rota atual (ou prefixo dela).
-- **Grupos com filhos** (Tesouraria; Disparadores › WhatsApp nas configurações) **abrem e fecham**: a linha do grupo é um botão (`aria-expanded`) com uma seta à direita que gira ao abrir, e os filhos entram com `Collapse`. O clique no grupo não navega — a rota dele só redirecionaria para o primeiro filho — e, na gaveta do celular, não fecha a gaveta. **Começam recolhidos**, menos o da tela aberta (senão o item ativo ficaria escondido); abrir e fechar à mão vale até recarregar a página. O grupo só acende quando está **fechado** com a tela aberta dentro dele, para dizer onde a pessoa está; aberto, quem acende é o filho, e nunca as duas linhas juntas. Na régua recolhida (só ícones) não há seta: o ícone do grupo abre e fecha, e os filhos aparecem na mesma coluna.
+- **Grupos com filhos** (Tesouraria; Disparadores › WhatsApp nas configurações) **abrem e fecham**: a linha do grupo é um botão (`aria-expanded`) com uma seta à direita que gira ao abrir, e os filhos entram com `Collapse`. O clique no grupo não navega — a rota dele só redirecionaria para o primeiro filho — e, na gaveta do celular, não fecha a gaveta. **Começam recolhidos**, menos o da tela aberta (senão o item ativo ficaria escondido); abrir e fechar à mão vale até recarregar a página. O grupo só acende quando está **fechado** com a tela aberta dentro dele, para dizer onde a pessoa está; aberto, quem acende é o filho, e nunca as duas linhas juntas. Na régua recolhida o ícone do grupo abre e fecha, e os filhos aparecem na mesma coluna. Aberta, um fio liga o grupo aos filhos, que não têm ícone.
+- **Aparência:** 252px (286px na gaveta), com um degradê lilás em cima e laranja e dourado embaixo, que não rola com os itens. O item aceso tem fundo e nome na cor do módulo dele, ou no roxo da marca fora dos módulos.
 - A régua não tem "Sair": ele fica só no menu da conta (avatar) da barra do topo.
 
 ### Recolher a régua
 
 A régua fixa da tela grande pode ser recolhida, nas três áreas (admin, usuário
-e configurações), por um ícone (`IconButton`, sem borda) no topo. Aberta, o
-ícone é `MenuOpen` ("Recolher menu"), preso no canto da régua a 10px do topo e
-da direita; recolhida, é o `Menu` ("Expandir menu"), centralizado no lugar do
-traço.
+e configurações), por um botão redondo preso na borda dela, meio para fora
+("Recolher menu"/"Expandir menu").
 
-- **Recolhida (65px):** só os ícones. O nome aparece numa dica ao passar o
-  mouse (com "(em breve)" nos módulos anunciados). Os títulos das seções viram
-  um traço curto e as etiquetas somem. Os canais (Disparadores › WhatsApp)
-  ficam na mesma coluna, sem recuo.
+- **Recolhida (104px):** o ícone com o nome embaixo; o nome inteiro aparece numa
+  dica ao passar o mouse (com "(em breve)" nos módulos anunciados). Os títulos
+  das seções viram um traço curto e as etiquetas somem.
 - **Lembrada entre visitas:** a escolha fica no navegador, por usuário
   (`useFiltroSalvo('sidebar:recolhida')`).
 - **Celular:** a gaveta não muda. Ela já abre e fecha, e não mostra o botão.
@@ -339,9 +366,9 @@ alguma linha para o perfil (`ConteudoNav` recebe uma lista de `secoes`).
 | Módulos       | Eventos                           | todos os quatro perfis do painel, e o tesoureiro(a) e o admin de evento (a mesma lista, só com os eventos deles)                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Módulos       | Notícias                          | `isAdminRole` — tesouraria não publica                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Módulos       | Membros                           | `isAdminRole` (dev, super admin, admin), e só para consulta a tesouraria, o tesoureiro(a) e o admin de evento (este também abre o cadastro para editar); primeiro item da seção, acima de Eventos; ver `docs/membros.md`                                                                                                                                                                                                                                                                                             |
-| Módulos       | Tesouraria                        | todos os perfis do painel; grupo com três filhos: Administrativa (abas Conciliação, Dízimos e Lançamentos), Eventos e Congregações (as duas com "Novo"; a congregação tem Conciliação e Lançamentos e é só de admin e tesouraria — `docs/tesouraria-congregacoes.md`); o grupo abre na Administrativa — ver `docs/tesouraria.md`. Nas linhas de filho, que são recuadas, as etiquetas "Novo!" e "Em breve" saem menores (`Etiqueta pequena`): no tamanho cheio, "Em breve" cortava "Congregações"                    |
+| Módulos       | Tesouraria                        | todos os perfis do painel; grupo com três filhos: Administrativa (abas Conciliação, Dízimos e Lançamentos), Eventos e Congregações (as duas com "Novo"; a congregação tem Conciliação e Lançamentos e é só de admin e tesouraria — `docs/tesouraria-congregacoes.md`); o grupo abre na Administrativa — ver `docs/tesouraria.md`. Nas linhas de filho, que são recuadas, as etiquetas "Novo!" e "Em breve" são as mesmas das outras linhas                                                                           |
 | Módulos       | Tesouraria › Eventos (tesoureiro) | quem é **apenas** tesoureiro(a) de evento (sem perfil em igreja) vê os **mesmos itens** do sistema, recortados: Membros (consulta), Eventos e, se é completo em algum evento, o grupo Tesouraria só com o filho Eventos (o grupo abre nele). Sem Início, Meus planos e Patrimônio, que são da igreja; o logo leva a Eventos. Nada de seção ou rótulo próprio. Vale igual para quem é só **admin de evento** (`soPorEvento`): Membros e Eventos, sem a Tesouraria. Ver `docs/tesouraria.md` e `docs/admin-eventos.md` |
-| Módulos       | Patrimônio, Loja                  | todos os perfis do painel — **em breve**: etiqueta "EM BREVE" em laranja, linha apagada e sem navegação (ainda não há tela)                                                                                                                                                                                                                                                                                                                                                                                          |
+| Módulos       | Patrimônio, Loja                  | todos os perfis do painel — **em breve**: etiqueta "em breve", linha apagada e sem navegação (ainda não há tela)                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Manutenção    | Registro de Atividades            | `isSuperAdmin` (dev, super admin)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Manutenção    | Controle de Acesso                | `isDev` apenas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Manutenção    | Registro de Login                 | `isDev` apenas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -350,8 +377,8 @@ Módulo novo do sistema entra em `itensModulos`, e não no grupo Administrador.
 
 **Plano da igreja:** os itens de módulo (Eventos, Notícias, Tesouraria — Membros não é módulo, toda igreja tem; e em Configurações, Pagamentos → Eventos, Disparadores → Notícias, Integrações → Tesouraria) só aparecem se alguma igreja da pessoa tem o módulo no plano (`MODULO_DO_LINK` + `useModulos`); dev e super admin veem todos. Módulo novo que entra no plano ganha uma linha em `MODULO_DO_LINK` — ver `docs/planos.md`.
 
-**Etiquetas da linha:** "NOVO!" (`novo`), com degradê azul e violeta, estreia
-uma tela. "EM BREVE" (`emBreve`), com degradê laranja e âmbar, anuncia um
+**Etiquetas da linha:** "novo" (`novo`), na cor do módulo, estreia
+uma tela. "em breve" (`emBreve`), apagada, anuncia um
 módulo que ainda não existe: a linha não é link, não reage ao hover e o nome
 fica com a cor de desabilitado. Quando a tela existir, troque `emBreve` por
 `novo` e aponte o `link` para a rota.
@@ -367,7 +394,7 @@ No topo, sem grupo, **Voltar ao painel** (todos). Embaixo, um grupo por módulo 
 | Tesouraria | Integrações             | `isAdminRole` ou tesouraria, com Tesouraria no plano             |
 | Sistema    | Termos de Uso           | `isSuperAdmin` — valem para a plataforma inteira, não por igreja |
 
-Seção sem título (`titulo: ''`) não monta a linha de título; só a primeira monta, porque é dela o botão de recolher. Entre um grupo e outro da régua (em todas as áreas) o espaço é de 12px.
+Seção sem título (`titulo: ''`) não monta a linha de título.
 
 **Usuário (`usuario`)**
 
@@ -391,17 +418,13 @@ Arquivos: `src/constants/roles.ts`, `src/hooks/useRole.tsx`, `src/components/req
 
 ### Seletor de igreja (multitenant)
 
-Toda tela de uma feature que é por igreja tem o seletor de igreja **no canto
-superior direito**, como `children` do `Header` ("Igreja selecionada" + o
-alternador). É o mesmo lugar e o mesmo desenho em todas as telas, para
-ninguém procurar a igreja de um jeito em cada uma. Nunca se deduz "a primeira
-igreja" para super admin ou dev.
-
-- **No celular:** nas telas sem `modulo` o seletor fica na mesma linha do
-  título (`Header` com `acaoAoLado`); no cabeçalho de módulo ele desce para
-  baixo do bloco de título (ver "Cabeçalho das páginas"). O rótulo "Igreja selecionada" some; o ícone de igreja e a
-  caixa já dizem o que é. Nome longo de igreja corta com reticências. Vale
-  também para o seletor das Configurações, que é o mesmo `ChurchScopeBar`.
+Toda tela de uma feature que é por igreja tem o seletor de igreja **na barra
+do topo**: à esquerda na tela grande e numa faixa abaixo da linha no celular.
+É o mesmo lugar e o mesmo desenho em todas as telas, para ninguém procurar a
+igreja de um jeito em cada uma. A página continua dona dele (o `ChurchScopeBar`
+como `children` do `Header`), e ele se desenha na barra por um portal
+(`useBarraDoTopo`). Com uma igreja só vira rótulo: o nome dela, sem seta nem
+clique. Nunca se deduz "a primeira igreja" para super admin ou dev.
 
 - **Sempre uma igreja:** as telas dos módulos (Eventos, Notícias, Membros,
   Tesouraria, Configurações) usam `useIgrejaSelecionada` + `ChurchScopeBar`.
@@ -460,15 +483,14 @@ Cada grupo tem `shouldRevalidate` restrito a mudança de caminho, para o loader 
 
 ## Ícone da aba e cartão do link compartilhado
 
-Ficam no `index.html`: o ícone da aba é `public/favicon.svg` (o mesmo `logo-ic.svg` do sistema, índigo no navegador claro e branco no escuro) e o cartão que
-WhatsApp, Telegram e afins montam ao colar o link vem das tags `og:*` (título,
-descrição e `og:image` com `https://eventos.iccidadeverde.com/og-iccv-eventos.png`: cartão
-1200×630, fundo índigo da marca (`#1C0F4D`), logo branco e "ICCV Eventos", como
-na barra do sistema).
+Ficam no `index.html`: o ícone da aba é `public/favicon.svg` (a coroa do Purim,
+com as cores dela na aba clara e na escura) e o cartão que WhatsApp, Telegram e
+afins montam ao colar o link vem das tags `og:*` (título, descrição e
+`og:image` com `https://eventos.iccidadeverde.com/og-purim.png`: 1200×630).
 Os robôs não executam JavaScript e exigem URL absoluta na imagem — por isso
 isso não pode ser montado pelo React. Sem as tags o robô escolhia sozinho uma
 imagem, e saía a borboleta antiga (`public/borboleta.png`, hoje sem uso). Para
-trocar a imagem do cartão, troque `public/og-iccv-eventos.png` (mantenha
+trocar a imagem do cartão, troque `public/og-purim.png` (mantenha
 1200×630) ou a URL no `index.html`. Quem já colou o link antes pode ver o cartão antigo por um tempo:
 o app de mensagens guarda o preview em cache.
 

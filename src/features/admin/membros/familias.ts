@@ -1,21 +1,21 @@
 import { alpha } from '@mui/material';
 
 /**
- * As famílias juntas numa tabela de membros — a de Membros e a de Dizimistas
- * usam o mesmo desenho: as linhas de uma família em sequência, uma faixa da
- * cor dela à esquerda e um fundo leve.
+ * As famílias juntas. Em Membros cada uma é um bloco (`BlocoDaFamilia`); na
+ * tabela de Dizimistas, as linhas dela vão em sequência, com uma faixa da cor à
+ * esquerda e um fundo leve.
  */
 
 /** Cores das famílias: distintas entre si e legíveis nos dois temas */
 export const CORES_DAS_FAMILIAS = [
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#EC4899',
   '#8B5CF6',
-  '#06B6D4',
-  '#EF4444',
-  '#84CC16',
+  '#F26B4A',
+  '#22A89D',
+  '#EDAA3B',
+  '#E0608F',
+  '#4A90D9',
+  '#7AA83A',
+  '#B07A4E',
 ];
 
 /** O lugar da pessoa no bloco da família, para desenhar o bloco */
@@ -68,6 +68,18 @@ export function emBlocos<T extends ComFamilia>(itens: T[]): EmFamilia<T>[] {
     ...linhas,
     ...sem.map((item) => ({ ...item, posicao: null, cor: null })),
   ];
+}
+
+/** As famílias pelo nome, cada uma com a cor dela, que não muda ao filtrar */
+export function comCores<T extends { id: string; name: string }>(
+  familias: T[]
+): (T & { cor: string })[] {
+  return [...familias]
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    .map((familia, i) => ({
+      ...familia,
+      cor: CORES_DAS_FAMILIAS[i % CORES_DAS_FAMILIAS.length],
+    }));
 }
 
 /** A primeira linha da família, onde vai o nome dela */

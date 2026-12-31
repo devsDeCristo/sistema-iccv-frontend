@@ -1,3 +1,4 @@
+import { ComponentType } from 'react';
 import { ArrowBack } from '@mui/icons-material';
 import { alpha, Box, IconButton, Typography, useTheme } from '@mui/material';
 import {
@@ -5,6 +6,7 @@ import {
   ICONE_DO_MODULO,
   corDoModulo,
 } from '../../constants/identidadeDosModulos';
+import { IconeDoModuloProps } from '../iconeDoModulo';
 import { useNavigate } from 'react-router-dom';
 
 interface HeaderProps {
@@ -31,11 +33,36 @@ interface HeaderProps {
    * identidade do card dele na home.
    */
   modulo?: ChaveDoModulo;
+  /** Outro ícone no lugar do ícone do módulo (os ingressos, nas inscrições) */
+  Icone?: ComponentType<IconeDoModuloProps>;
   /**
    * Colado no fim do nome, na mesma linha da última palavra (o lápis de
    * editar o evento). Só no `compacto`.
    */
   aoLadoDoTitulo?: React.ReactNode;
+  /**
+   * O resumo do módulo dentro da faixa, entre o título e a ação (a fita das
+   * famílias, os crachás dos usuários). Só no cabeçalho de módulo.
+   */
+  resumo?: React.ReactNode;
+  /** Na tela média, o resumo ocupa a linha toda embaixo do título e da ação */
+  resumoEmbaixo?: boolean;
+  /** Desenho do módulo por cima do quadrado do ícone (as ondas de Notícias) */
+  sobreOIcone?: React.ReactNode;
+  /** Outro lugar para o ícone grande do fundo, da tela média para cima */
+  lugarDaMarcaDagua?: { left?: number; right?: number };
+  /**
+   * Um desenho próprio no fundo, no lugar do ícone grande (a cidade das
+   * igrejas). Ele mesmo cuida do lugar e da transparência.
+   */
+  fundo?: React.ReactNode;
+  /** Em cima do título, na mesma coluna (o voltar para a lista). Só no de módulo */
+  acimaDoTitulo?: React.ReactNode;
+  /**
+   * Ação de mais de um botão: abaixo do `lg` ela desce inteira para a linha de
+   * baixo, e o título não se espreme. Só no cabeçalho de módulo.
+   */
+  acaoEmbaixo?: boolean;
   children?: React.ReactNode;
 }
 
@@ -47,13 +74,21 @@ function Header({
   compacto = false,
   acaoAoLado = false,
   modulo,
+  Icone,
   aoLadoDoTitulo,
+  resumo,
+  resumoEmbaixo = false,
+  sobreOIcone,
+  lugarDaMarcaDagua,
+  fundo,
+  acimaDoTitulo,
+  acaoEmbaixo = false,
   children,
 }: HeaderProps) {
   const navigate = useNavigate();
   const theme = useTheme();
   const corModulo = modulo ? corDoModulo(theme, modulo) : undefined;
-  const IconeDoModulo = modulo ? ICONE_DO_MODULO[modulo] : undefined;
+  const IconeDoModulo = modulo ? (Icone ?? ICONE_DO_MODULO[modulo]) : undefined;
   function GoPage() {
     if (pageBack) {
       navigate(pageBack);
@@ -136,58 +171,116 @@ function Header({
   );
 
   /**
-   * A tela principal de um módulo tem cabeçalho próprio: o ícone dele num
-   * quadrado tingido — o mesmo dos cards da home —, ao lado de título e
-   * descrição num bloco fechado, a descrição colada no título, menor e na cor
-   * do módulo. A ação (o seletor de igreja) fica na mesma linha, à direita.
+   * A tela principal de um módulo abre com a faixa dele: tingida na cor do
+   * módulo, com o ícone num quadrado — o mesmo dos cards da home —, título e
+   * descrição num bloco fechado e o ícone de novo, grande e esmaecido, no
+   * fundo. A ação fica na mesma linha, à direita.
    */
   if (IconeDoModulo && corModulo && !compacto) {
     return (
       <Box sx={style.boxContainer}>
         <Box
           sx={{
+            position: 'relative',
+            isolation: 'isolate',
             display: 'flex',
-            // no celular a ação (o seletor de igreja) desce para baixo do
-            // bloco: ao lado dele a descrição quebrava em quatro linhas
-            flexDirection: { xs: 'column', sm: 'row' },
-            alignItems: { xs: 'flex-start', sm: 'center' },
+            // no celular a ação desce para baixo do bloco: ao lado dele a
+            // descrição quebrava em quatro linhas
+            flexDirection: {
+              xs: 'column',
+              sm: acaoEmbaixo ? 'column' : 'row',
+              lg: 'row',
+            },
+            alignItems: {
+              xs: 'stretch',
+              sm: acaoEmbaixo ? 'stretch' : 'center',
+              lg: 'center',
+            },
             justifyContent: 'space-between',
-            gap: { xs: 1.5, sm: 2 },
+            // com resumo, na tela média ele e a ação descem para a outra linha
+            flexWrap: { sm: resumo ? 'wrap' : 'nowrap', lg: 'nowrap' },
+            gap: { xs: 1.5, sm: 2, lg: 3 },
             minWidth: 0,
+            minHeight: { sm: 108 },
+            px: { xs: 2, sm: 3 },
+            py: { xs: 1.75, sm: 2 },
+            borderRadius: '14px',
+            border: '1px solid',
+            borderColor: alpha(corModulo, 0.26),
+            // sobre a cor da página: há página com desenho no fundo
+            backgroundColor: 'background.default',
+            backgroundImage: `linear-gradient(${alpha(corModulo, 0.11)}, ${alpha(corModulo, 0.11)})`,
           }}
         >
+          <Box
+            aria-hidden
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: -1,
+              overflow: 'hidden',
+              borderRadius: '13px',
+              color: corModulo,
+              ...(!fundo && {
+                opacity: 0.13,
+                '& svg': {
+                  position: 'absolute',
+                  top: { xs: -46, sm: -22 },
+                  right: {
+                    xs: -20,
+                    sm: lugarDaMarcaDagua
+                      ? (lugarDaMarcaDagua.right ?? 'auto')
+                      : resumo || children
+                        ? 'auto'
+                        : 24,
+                  },
+                  left: {
+                    sm: lugarDaMarcaDagua
+                      ? (lugarDaMarcaDagua.left ?? 'auto')
+                      : resumo || children
+                        ? 250
+                        : 'auto',
+                  },
+                  fontSize: 190,
+                },
+              }),
+            }}
+          >
+            {fundo ?? <IconeDoModulo umaCor />}
+          </Box>
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: { xs: 1.25, sm: 1.5 },
+              gap: { xs: 1.5, sm: 2 },
               minWidth: 0,
             }}
           >
             {voltar}
-            {/* o mesmo ícone dos cards da home: quadrado tingido na cor do
-                módulo, ao lado do bloco de título e descrição */}
             <Box
               aria-hidden
               sx={{
+                position: 'relative',
                 display: 'grid',
                 placeItems: 'center',
                 flexShrink: 0,
-                width: { xs: 42, sm: 48 },
-                height: { xs: 42, sm: 48 },
-                borderRadius: 2.5,
-                color: corModulo,
-                bgcolor: alpha(corModulo, 0.16),
-                '& svg': { fontSize: { xs: 22, sm: 26 } },
+                width: { xs: 48, sm: 62 },
+                height: { xs: 48, sm: 62 },
+                borderRadius: { xs: '13px', sm: '15px' },
+                backgroundColor: 'background.paper',
+                backgroundImage: `linear-gradient(${alpha(corModulo, 0.17)}, ${alpha(corModulo, 0.17)})`,
+                '& svg': { fontSize: { xs: 28, sm: 36 } },
               }}
             >
               <IconeDoModulo />
+              {sobreOIcone}
             </Box>
             <Box sx={{ minWidth: 0 }}>
+              {acimaDoTitulo}
               <Typography
                 component="h1"
                 sx={{
-                  fontSize: { xs: 21, sm: 24 },
+                  fontSize: { xs: 20, sm: 30 },
                   fontWeight: 700,
                   letterSpacing: '-0.02em',
                   lineHeight: 1.15,
@@ -201,11 +294,9 @@ function Header({
                 <Typography
                   component="div"
                   sx={{
-                    mt: 0.25,
-                    fontSize: { xs: 13, sm: 14 },
-                    fontWeight: 500,
+                    fontSize: { xs: 14, sm: 16 },
                     lineHeight: 1.35,
-                    color: corModulo,
+                    color: 'primary.main',
                   }}
                 >
                   {description}
@@ -213,6 +304,20 @@ function Header({
               ) : null}
             </Box>
           </Box>
+          {resumo && (
+            <Box
+              sx={{
+                ml: { lg: 'auto' },
+                minWidth: 0,
+                ...(resumoEmbaixo && {
+                  order: { sm: 1, lg: 0 },
+                  flex: { sm: '1 0 100%', lg: 'none' },
+                }),
+              }}
+            >
+              {resumo}
+            </Box>
+          )}
           {children}
         </Box>
       </Box>

@@ -1,53 +1,55 @@
-import { alpha, useTheme } from '@mui/material';
+import { alpha, Theme, useTheme } from '@mui/material';
 
-import { sombraDeCartao } from '../../../components/listPageStyles';
+/** Raio do furo do picote */
+const RAIO_DO_FURO = 11;
+const RAIO_DO_CANTO = 14;
 
-/** Raio do furo do picote, o mesmo do ingresso no cartão de Minhas Inscrições */
-const RAIO_DO_FURO = 10;
+/** De que lado de uma metade do ingresso fica o picote */
+type LadoDoPicote = 'cima' | 'baixo' | 'esquerda' | 'direita';
 
 /**
- * O ingresso dos modais de pagamento, no mesmo desenho dos cartões de Minhas
- * Inscrições (`cards.tsx`): corpo e canhoto separados pelo picote, com os
- * furos recortados de verdade — cada metade perde um quarto de círculo nos
- * cantos do lado do picote, e a sombra em `drop-shadow` contorna a meia-lua.
+ * Os furos do picote são recortes de verdade: cada metade perde um quarto de
+ * círculo nos dois cantos do lado do picote, e os das duas formam a meia-lua.
+ * Bolinha pintada na cor do fundo não serve: atrás pode estar uma janela, a
+ * página ou outro ingresso.
+ */
+export function furos(lado: LadoDoPicote, raio = RAIO_DO_FURO) {
+  const deitado = lado === 'cima' || lado === 'baixo';
+  const altura = lado === 'cima' ? '0' : '100%';
+  const largura = lado === 'esquerda' ? '0' : '100%';
+  const recorte = (x: string, y: string) =>
+    `radial-gradient(circle at ${x} ${y}, transparent ${raio}px, #000 ${raio + 0.5}px)`;
+  const mascara = deitado
+    ? `${recorte('0', altura)} left / 51% 100% no-repeat, ${recorte('100%', altura)} right / 51% 100% no-repeat`
+    : `${recorte(largura, '0')} top / 100% 51% no-repeat, ${recorte(largura, '100%')} bottom / 100% 51% no-repeat`;
+  return { WebkitMask: mascara, mask: mascara };
+}
+
+/** Em `drop-shadow`, que segue o recorte; a de caixa passaria reto nos furos */
+export const sombraDoIngresso = (theme: Theme) =>
+  theme.palette.mode === 'dark'
+    ? 'drop-shadow(0 0 .8px rgba(255, 255, 255, .4)) drop-shadow(0 7px 12px rgba(0, 0, 0, .45))'
+    : 'drop-shadow(0 0 .7px rgba(50, 30, 55, .6)) drop-shadow(0 7px 12px rgba(40, 24, 50, .12))';
+
+export const linhaDoPicote = (theme: Theme) =>
+  `2px dashed ${theme.palette.border}`;
+
+/**
+ * O cartão de ingresso dos modais de pagamento e de vouchers, deitado: corpo
+ * (`principal`) e `canhoto` separados pelo picote.
  *
- * Deitado (`principal` + `canhoto`) para a lista do que pagar; em pé
- * (`corpoEmPe` + `canhotoEmPe`) para as opções lado a lado.
- *
- * @param destaque a cor do evento: o selo do canhoto
+ * @param destaque a cor do evento, no selo e no que está marcado
  */
 export function useEstiloDeIngresso(destaque: string) {
   const theme = useTheme();
-  const raio = Number(theme.shape.borderRadius) * 3;
-
-  // No claro o ingresso branco sumia no fundo claro do modal: o picote fica
-  // mais forte e ganha um contorno fino — em `drop-shadow`, que segue o
-  // recorte dos furos, onde uma borda de caixa passaria reto
-  const claro = theme.palette.mode === 'light';
-  const linhaDoPicote = `2px dashed ${alpha(theme.palette.text.primary, claro ? 0.3 : 0.18)}`;
-  const contorno = claro ? 'drop-shadow(0 0 0.75px rgba(16,24,40,.45)) ' : '';
-
-  const recorte = (x: string, y: string) =>
-    `radial-gradient(circle at ${x} ${y}, transparent ${RAIO_DO_FURO}px, #000 ${RAIO_DO_FURO + 0.5}px)`;
-  /** Cada metade perde os furos do lado do picote: corte em cima/embaixo ou esquerda/direita */
-  const mascara = (
-    a: [string, string],
-    b: [string, string],
-    divisao: 'alto-baixo' | 'esquerda-direita' = 'alto-baixo'
-  ) => {
-    const [ladoA, ladoB, tamanho] =
-      divisao === 'alto-baixo'
-        ? ['top', 'bottom', '100% 51%']
-        : ['left', 'right', '51% 100%'];
-    return `${recorte(...a)} ${ladoA} / ${tamanho} no-repeat, ${recorte(...b)} ${ladoB} / ${tamanho} no-repeat`;
+  const { paper } = theme.palette.background;
+  // no mesmo tom da janela o ingresso sumiria
+  const papel = {
+    backgroundColor: `color-mix(in srgb, ${theme.palette.text.secondary} 4%, ${paper})`,
   };
-  const comMascara = (valor: string) => ({ WebkitMask: valor, mask: valor });
-
-  // O papel do ingresso é o tom secundário de superfície (o dos cards), e
-  // não o `paper` do modal: no mesmo tom do fundo ele sumia. Marcado ou não,
-  // o tom é o mesmo dos outros cards — quem diz que está marcado é o selo do
-  // canhoto (✓ cheio na cor do evento).
-  const papel = { backgroundColor: theme.palette.background.paperSecondary };
+  const marcado = (parte: number) => ({
+    backgroundColor: `color-mix(in srgb, ${destaque} ${parte}%, ${paper})`,
+  });
 
   const styles = {
     ingresso: {
@@ -55,65 +57,47 @@ export function useEstiloDeIngresso(destaque: string) {
       width: '100%',
       alignItems: 'stretch',
       textAlign: 'left' as const,
-      filter: `${contorno}${sombraDeCartao(theme)}`,
-      transition: theme.transitions.create('transform', { duration: 160 }),
-      '&:hover': { transform: 'translateY(-1px)' },
+      filter: sombraDoIngresso(theme),
+      transition: 'translate .2s',
+      '&:hover': { translate: '0 -2px' },
+      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
     },
     principal: {
       flex: 1,
       minWidth: 0,
-      p: 1.75,
-      borderRadius: `${raio}px 0 0 ${raio}px`,
-      // furos nos cantos da direita
-      ...comMascara(mascara(['100%', '0'], ['100%', '100%'])),
+      px: 1.75,
+      py: 1.25,
+      borderRadius: `${RAIO_DO_CANTO}px 0 0 ${RAIO_DO_CANTO}px`,
+      ...furos('direita'),
     },
     canhoto: {
-      width: { xs: 96, sm: 120 },
+      width: { xs: 96, sm: 112 },
       flexShrink: 0,
       display: 'flex',
       flexDirection: 'column' as const,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 0.75,
-      p: 1.5,
-      borderLeft: linhaDoPicote,
-      borderRadius: `0 ${raio}px ${raio}px 0`,
-      // furos nos cantos da esquerda
-      ...comMascara(mascara(['0', '0'], ['0', '100%'])),
-    },
-    // o ingresso em pé: corpo em cima, canhoto embaixo do picote
-    emPe: { flexDirection: 'column' as const },
-    corpoEmPe: {
-      flex: 1,
-      p: 2,
-      borderRadius: `${raio}px ${raio}px 0 0`,
-      // furos nos cantos de baixo
-      ...comMascara(
-        mascara(['0', '100%'], ['100%', '100%'], 'esquerda-direita')
-      ),
-    },
-    canhotoEmPe: {
-      display: 'flex',
-      flexDirection: 'column' as const,
-      alignItems: 'center',
-      px: 2,
+      gap: 0.5,
+      px: 1,
       py: 1.25,
-      borderTop: linhaDoPicote,
-      borderRadius: `0 0 ${raio}px ${raio}px`,
-      // furos nos cantos de cima
-      ...comMascara(mascara(['0', '0'], ['100%', '0'], 'esquerda-direita')),
+      borderLeft: linhaDoPicote(theme),
+      borderRadius: `0 ${RAIO_DO_CANTO}px ${RAIO_DO_CANTO}px 0`,
+      transition: 'background-color .25s',
+      ...furos('esquerda'),
     },
     selo: {
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       borderRadius: '50%',
       display: 'grid',
       placeItems: 'center',
       color: destaque,
       backgroundColor: alpha(destaque, 0.12),
-      transition: 'background-color .15s, color .15s',
+      transition: 'background-color .2s, scale .3s cubic-bezier(.3,1.7,.5,1)',
     },
+    corpoMarcado: marcado(7),
+    canhotoMarcado: marcado(20),
   };
 
-  return { raio, claro, papel, styles };
+  return { raio: RAIO_DO_CANTO, papel, styles };
 }

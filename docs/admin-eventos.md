@@ -7,28 +7,26 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
 
 ## Lista de eventos (`/admin/eventos`)
 
-- **Cards de resumo:** total, ativos, inativos, em teste e "em andamento"
-  (eventos cuja data cobre hoje, dia inteiro nas duas pontas). Os números vêm da
-  mesma consulta da tabela, sem chamada extra. Cores: variações das do módulo
-  (ver `StatusCards` em `docs/layout-e-navegacao.md`); Inativos no vermelho do
-  módulo e Em teste no laranja.
-  Seguem a igreja do seletor (canto superior direito), com o mesmo recorte
-  da lista; numa igreja escolhida, o total diz "Nesta igreja".
-- **Filtros:** busca por nome e dois filtros de **várias opções** (componente
-  `FiltroMultiplo`), salvos no navegador entre visitas. Não existe a opção
-  "Todos": nada marcado é o mesmo que todos, e todos marcados também — nos dois casos o
-  campo mostra "Todos"; com opções
-  marcadas ele mostra uma **chip pequena** (22px, fonte 12) para cada uma, na
-  ordem das opções. O campo cresce com os chips (largura mínima, não fixa) e,
-  se não couberem, os chips quebram para a linha de baixo. O de **Status** (Ativos,
-  Inativos, Em teste) abre com Ativos marcado; o de **Período** (Em andamento,
-  Próximos, Encerrados) abre sem nada marcado. O período usa
-  `faseDoEvento` (`utils/eventStatus.ts`), a mesma conta de "em andamento" —
-  o dia inteiro, do primeiro ao último, conta como acontecendo. Os dois se
-  combinam (E entre os filtros, OU entre as opções de um mesmo filtro). O
-  status antigo, salvo como texto de uma opção só, é descartado e o filtro
-  volta ao padrão (chave nova: `eventos:status:multiplo`). Os cards do topo
-  não seguem estes filtros.
+- **Duas visões:** ingressos (o padrão) e tabela, no botão ao lado dos
+  filtros. A escolha fica salva no navegador (`eventos:visao`). As duas são o
+  mesmo `DataGrid`: busca, colunas, filtros, marcados e exportação são os
+  mesmos, e nos ingressos as linhas viram uma grade (`CartaoDoEvento`).
+- **Ordem:** o que acontece agora, os próximos (do mais perto ao mais longe) e
+  os encerrados (do mais recente ao mais antigo). Na tabela, o cabeçalho
+  ordena por outra coluna.
+- **Filtros (`FiltrosDaLista`):** busca por nome e dois filtros de **várias
+  opções**, em botões com a contagem de cada uma, salvos no navegador entre
+  visitas. **Status** (Ativos, Em teste, Inativos) abre com Ativos marcado;
+  **Período** (Agora, Próximos, Encerrados) abre sem nada marcado. Nada
+  marcado, ou tudo marcado, é o mesmo que todos. O período usa `faseDoEvento`
+  (`utils/eventStatus.ts`): o dia inteiro, do primeiro ao último, conta como
+  acontecendo. Entre os dois filtros vale E; entre as opções de um, OU. As
+  contagens são da igreja inteira e não seguem os filtros.
+- **Linha da contagem (`BarraDaLista`):** "Marcar todos" (nos ingressos),
+  quantos eventos aparecem e os botões do DataGrid: Colunas, Filtros,
+  Densidade e Exportar. Com mais de 25 eventos a lista ganha páginas.
+- **Vazia, carregando e erro:** cada um tem a sua tela; no erro há "Tentar de
+  novo", e na busca sem resultado, o botão de limpar os filtros.
 - **Igreja:** sempre uma, escolhida no seletor do canto superior direito
   (`useIgrejaSelecionada` + `ChurchScopeBar`), com a mesma escolha dos outros
   módulos — entram as igrejas de admin, de tesouraria e as dos eventos de que
@@ -36,44 +34,41 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
   nenhuma escolhida, a tela pede a escolha. A lista é exatamente a do admin
   daquela igreja: sem coluna de igreja, também para o super admin. Igreja sem
   Eventos no plano mostra o aviso de fora do plano (`docs/layout-e-navegacao.md`).
-- **Ordem das colunas:** Tipo (chip Cursilho/Retiro/Outro preenchido na
-  secundária do módulo, com o ícone do tipo — `ICONE_DO_TIPO`, o mesmo do
-  cartão do passo 1 — e o rótulo de `EVENT_TYPE_LABELS`) vem antes do Nome, logo
-  depois da caixa de seleção: é por ele que se bate o olho na lista.
-- **Período:** início e fim numa coluna só, em duas linhas ("04/02/2027" e,
-  embaixo, "até 07/02/2027"); evento de um dia mostra só a data. O valor da
-  coluna é a data de início, e não o texto, para a ordenação ir por data (por
-  texto, 01/12 viria antes de 31/01). Na exportação sai "04/02/2027 a
-  07/02/2027".
-- **Colunas de números:**
-  - **Vagas:** inscritos e lista de espera numa coluna só, em duas linhas —
-    "191/200 inscritos" e, embaixo, "24 em espera".
-  - **Módulos:** um por linha, até três, **só os ligados** no evento
-    (`moduloAtivo`): "31 quartos", "8 equipes", "3 transportes". Módulo
-    desligado não tem aba no painel, e um "0 quartos" sugeriria que falta
-    cadastrar. Sem nenhum ligado, "Nenhum". As linhas ficam coladas para três
-    módulos não passarem da altura da coluna Vagas.
-  - A linha da tabela tem altura pelo conteúdo (`getRowHeight: 'auto'`). Na
-    exportação, as duas colunas saem em texto corrido ("191/200 inscritos, 24
-    em espera"; "31 quartos, 8 equipes, 3 transportes").
+- **O ingresso:** capa (sem ela, a cor do evento), tipo, fase ("Acontecendo
+  agora", "Faltam 12 dias", "Encerrado"), nome, período, local, inscritos com
+  a barra das vagas, lista de espera, os módulos ligados e, no canhoto, o
+  status e o menu.
+- **As colunas da tabela:** Evento (capa, nome e tipo), Período, Local,
+  Inscritos, Estrutura, Status e o menu. A coluna Tipo existe escondida, para
+  filtrar e exportar. No celular ficam Evento, Status e o menu.
+  - **Período:** o valor é a data de início, e não o texto, para a ordenação
+    ir por data. Na exportação sai "04/02/2027 a 07/02/2027".
+  - **Local:** o `data.localName` do evento.
+  - **Estrutura:** quartos, equipes e transportes, **só os ligados** no evento
+    (`estruturaDoEvento`): um "0 quartos" de módulo desligado sugeriria que
+    falta cadastrar.
+  - Na exportação, Inscritos e Estrutura saem em texto corrido ("191/200
+    inscritos, 24 em espera"; "31 quartos, 8 equipes").
 - **Seleção e status em massa:** caixa de seleção por linha, no mesmo padrão
   da lista de usuários (marcar só pela caixa; busca e filtro não desmarcam;
   contagem na barra, não no rodapé da tabela).
   - **Barra flutuante** (`BarraDeSelecao`, a mesma de usuários): quantidade,
-    "Mudar status" (só para admin; no celular, "Status") e o X que limpa.
+    "Exportar" (só os marcados), "Mudar status" (só para admin; no celular,
+    "Status") e o X que limpa.
   - **Modal "Mudar status"** (`ModalStatusEmMassa`): Ativo, Teste ou Inativo,
     em cartões com o que cada um muda para quem se inscreve. Chama
     `PUT /events/status`.
   - **Resultado:** tudo certo vira toast e a seleção limpa. Evento de igreja
     que a pessoa não administra volta listado com o motivo; ao fechar, só
     esses continuam marcados.
-- **Ações por linha**, num menu de três pontos:
+- **Ações do evento** (`MenuDoEvento`), num menu de três pontos:
   - **Acessar:** vai para o painel de inscritos do evento.
   - **Editar:** só aparece para quem administra a igreja do evento, administra
     este evento ou é super admin.
   - **Clonar:** só para quem administra a igreja do evento ou é super admin
     (o admin só deste evento edita, mas não cria evento). Abre uma janela que
-    pede o nome (vem "<nome> (cópia)") e o período do evento novo; o botão só
+    pede o nome (vem "<nome> (cópia)") e o período do evento novo, com o
+    ingresso de como ele vai ficar; o botão só
     libera com os dois preenchidos. O evento novo nasce **inativo**, com as
     configurações do original e sem inscrições, lista de espera, pagamentos nem
     equipe do evento (admins e tesoureiros — entrar nela manda e-mail),
@@ -89,9 +84,9 @@ inscrição por grupo também (`docs/inscricao-em-grupos.md`).
   - **Página oficial:** a página pública do evento, em nova aba.
   - **Excluir:** só aparece para o perfil de desenvolvimento (`isDev`); por
     último, longe das outras.
-- **Novo evento:** botão "Novo Evento", visível para admin, leva ao cadastro.
+- **Novo evento:** botão "Novo evento", visível para admin, leva ao cadastro.
 
-Arquivos: `src/pages/admin/events/index.tsx`, `src/features/admin/events/components/list.tsx`, `src/features/admin/events/components/cardsStatus.tsx`, `src/features/admin/events/utils/eventStatus.ts`, `src/features/admin/events/components/modalStatusEmMassa.tsx`, `src/features/admin/events/api/putStatusEmMassa.ts`, `src/features/admin/events/components/modalClonarEvento.tsx`, `src/features/admin/events/api/postClonarEvento.ts`, `src/features/admin/events/components/modalRelatorioDeInscricoes.tsx`.
+Arquivos: `src/pages/admin/events/index.tsx` e, em `src/features/admin/events/`: `components/list.tsx`, `cartaoDoEvento.tsx`, `pecasDaLista.tsx`, `filtrosDaLista.tsx`, `barraDaLista.tsx`, `menuDoEvento.tsx`, `modalStatusEmMassa.tsx`, `modalClonarEvento.tsx`, `modalRelatorioDeInscricoes.tsx`, `utils/naLista.ts`, `utils/eventStatus.ts`, `api/putStatusEmMassa.ts` e `api/postClonarEvento.ts`.
 
 ## Status do evento
 
@@ -109,35 +104,32 @@ Arquivo: `src/features/admin/events/components/formGeneralInfo.tsx`.
 ## Cadastro (`/admin/eventos/cadastro`)
 
 Assistente em 9 passos, cada um com seu próprio `react-hook-form` e validação
-Zod; só avança quem passa no `trigger()` do passo atual. Passos: Categoria do
-evento, Informações gerais, Data e Local, Módulos, Logo e capa, Termos,
-Configurações de inscrição, Produtos, Organização.
+Zod: Categoria, Dados, Data e local, Módulos, Imagens, Termos, Inscrições,
+Produtos e Organização (`STEPS`). Nada vai para o servidor antes do "Criar
+evento", no último.
 
-**Botão Próximo/Finalizar só liberado quando dá para seguir:** as pendências
-do passo aberto são calculadas a cada mudança com o mesmo schema Zod do
-`trigger()` (`pendenciasDoFormulario`, em
-`src/features/admin/events/pendencias.ts`), mais a igreja obrigatória do passo
-2 para quem precisa escolher. Com pendência, o botão fica desabilitado e um
-aviso acima dele (`AvisoDePendencias`) lista o que falta, com o caminho do
-campo ("Produtos › Produto 1 (Camiseta) › Variantes: Adicione pelo menos uma
-variante"). Antes, o botão ficava ativo e o clique falhava calado quando o erro
-estava num campo fora da vista — o caso do produto sem variante, cujo erro mora
-dentro do card do produto. No último passo valem as pendências de
-Configurações de inscrição e de Produtos, que o Finalizar confere de novo. Não
-se usa o `isValid` do react-hook-form: ele só é calculado depois que o
-formulário muda, e travava o passo opcional vazio.
+**A moldura** (`MolduraDoCadastro`, em `components/cadastro/`) é a mesma do
+cadastro e da edição: a faixa do módulo, a barra de passos, o passo aberto num
+cartão, os botões presos no pé da tela e, ao lado, **o ingresso do evento**
+(`PreviaDoIngresso`), que se monta com o que já foi preenchido. Abaixo de `lg`
+o ingresso abre numa janela por "Ver ingresso"; abaixo de `md` a barra vira
+"Passo 1 de 9" com um segmento por passo.
 
-**A régua dos passos (`StepProgress`, `src/components/step`):** no desktop, uma
-coluna de largura igual por passo, o ícone no centro e a linha ligando um ícone
-ao outro — todas do mesmo tamanho, qualquer que seja o rótulo; o rótulo fica
-centralizado embaixo e quebra em duas linhas se precisar ("Configurações de
-inscrição"). Até 13/10/2026 cada passo media o próprio rótulo, e com nove passos
-as linhas saíam de tamanhos diferentes. Abaixo de 810px (celular e tablet em
-pé; `COMPACTA` no componente) não há círculos: com nove passos eles não cabiam
-(a régua compacta antiga somava ~470px e cortava do passo 5 em diante). Fica
-"Passo 1 de 9" com o nome do passo (reticências se não couber) e uma barra em
-segmentos, um por passo, feitos e atual na cor do módulo. Cada segmento é um
-botão que leva ao passo, com área de toque maior que a barra.
+- **Ir e voltar:** a barra leva a qualquer passo já visitado; para a frente, só
+  com o passo aberto em ordem. O passo pronto ganha um check; o visitado que
+  ficou com erro, um "!".
+- **Botão só liberado quando dá para seguir:** as pendências são calculadas a
+  cada mudança com o mesmo schema Zod do passo (`pendenciasDoFormulario`), mais
+  a igreja obrigatória do passo 2 para quem precisa escolher. Com pendência, o
+  botão trava e o pé da tela diz o que falta ("Falta o nome do evento"); clicar
+  no aviso leva ao passo, com o campo marcado e o cartão do grupo ou do produto
+  aberto. No último passo valem as pendências de todos. Não se usa o `isValid`
+  do react-hook-form: ele só é calculado depois que o formulário muda, e
+  travava o passo opcional vazio.
+- **Sair:** "Cancelar" pergunta antes de descartar, e o navegador avisa ao
+  fechar ou recarregar (`useAvisoAoSair`).
+- **Evento criado:** no lugar do formulário fica o ingresso pronto, com "Abrir
+  o evento", "Ver todos os eventos" e "Criar outro".
 
 - **Categoria do evento (passo 1):** `CURSILHO`, `RETIRO` ou `OUTRO`. Define os
   grupos e regras padrão que vêm pré-preenchidos no passo de configurações de
@@ -146,23 +138,19 @@ botão que leva ao passo, com área de toque maior que a barra.
   nenhum — o admin cria do zero. Trocar a categoria depois de escolhida reseta
   esses padrões.
   - **Cartões:** três lado a lado (um embaixo do outro no celular), cada um com
-    ícone, nome, descrição e, no rodapé, "Já vem com" e os nomes dos grupos
-    (chips preenchidos na cor secundária do módulo) —
+    uma cena, nome, descrição e, no rodapé, "Já vem com" e os nomes dos grupos,
     lidos de `GRUPOS_DO_TIPO`, a mesma constante do passo de grupos, para o
-    cartão não prometer o que o passo não traz ("Nenhum grupo pronto" no
-    Outro). O marcado ganha contorno de 2px e fundo na cor do módulo, ícone
-    cheio e o check; o contorno é sombra por dentro, e marcar não empurra o
-    conteúdo. No hover o cartão sobe 2px (menos com "reduzir movimento").
+    cartão não prometer o que o passo não traz ("Nenhum grupo pronto" no Outro).
   - **Acessibilidade:** é um `radiogroup`; cada cartão é um `radio` com
     `aria-checked`, alcançável pelo Tab, com contorno visível no foco.
-- **Informações gerais (passo 2):**
+- **Dados (passo 2):**
   - **Igreja do evento:** só aparece para quem tem escolha — super admin (que
     não tem igreja própria) ou quem administra mais de uma. Quem administra uma
-    só não vê o campo; o servidor usa a igreja do próprio perfil.
-  - **Nome** (obrigatório, até 200 caracteres), **status**, **ocultar vagas**
+    só vê o nome da igreja; o servidor usa a do próprio perfil.
+  - **Nome** (obrigatório, até 100 caracteres), **status** (três cartões), **ocultar vagas**
     (esconde a contagem de vagas restantes na página do evento), **descrição
     curta** (até 100) e **descrição detalhada** (editor rico).
-- **Data e Local (passo 3):** uma seção só, "Data e local". Na primeira linha,
+- **Data e local (passo 3):** uma seção só, "Data e local". Na primeira linha,
   o "Período do evento" (início e fim num campo só: `SeletorDeIntervalo` com
   `semHora`, só dias, as duas datas obrigatórias, gravadas no começo do dia
   como no DatePicker de antes) ao lado do nome do local, na mesma grade do
@@ -187,18 +175,19 @@ botão que leva ao passo, com área de toque maior que a barra.
   - **Certificado de participação** (`CartaoCertificado`), o último cartão:
     nasce desligado. Ligado, abre a carga horária (opcional) e **quem assina**
     — até duas pessoas, com nome, cargo e a imagem da assinatura (opcional, PNG
-    ou JPG, reduzida no navegador para no máximo 600×200; aparece sobre fundo
-    branco, como no papel). Desligado, quem assina nem aparece, e não trava o
+    ou JPG, reduzida no navegador para no máximo 600×200), com uma prévia do
+    certificado ao lado. Desligado, quem assina nem aparece, e não trava o
     envio. Vai no campo `certificate` do envio do evento (JSON, como produtos
     e equipe), fora de `data`, que é público. Na edição a configuração vem de
     `GET /events/:id/certificate`; sem ela carregada, o campo nem vai, e o
     servidor não mexe. Os certificados saem na aba Presença e certificados
     (`docs/admin-inscritos.md`).
-- **Logo e capa (passo 5):**
-  - Uma prévia simula o cabeçalho real da página do evento (capa com o mesmo
-    filtro e véu, logo, nome e selo de categoria), nas proporções de tela cheia
-    e de celular.
-  - Logo e capa aceitam arraste ou seleção de arquivo, até 5MB, apenas imagem.
+- **Imagens (passo 5):**
+  - Uma prévia (`PreviaDaPagina`) simula o topo da página do evento com as
+    mesmas cores e a mesma capa dela, no computador e no celular.
+  - Logo e capa aceitam arraste ou seleção de arquivo, até 5MB, apenas imagem
+    (`CaixaDeArquivo`, a mesma do termo). Tirar a que já está salva não a apaga
+    no servidor: sem outra no lugar, a salva continua.
   - A logo pode ser recortada na hora (`LogoCropDialog`): retângulo (16:9) ou
     quadrado, com zoom e arraste, exportando PNG (para preservar fundo
     transparente) reduzido a no máximo 900px no lado maior. O recorte só lê os
@@ -221,12 +210,12 @@ botão que leva ao passo, com área de toque maior que a barra.
     ligado; o título do campo acompanha). Evento antigo abre com 16. Mudar
     com inscritos já feitos reclassifica quem passou a precisar (ou deixou de
     precisar) do termo — regra no servidor, `ic-backend/docs/inscricoes.md`.
-- **Configurações de inscrição (passo 7):** grupos, regras e janela de
+- **Inscrições (passo 7):** grupos, regras e janela de
   inscrição de cada grupo — documentado em `docs/inscricao-em-grupos.md`.
 - **Produtos (passo 8):** loja do evento e produtos vendidos junto com a
   inscrição — documentado em `docs/loja-do-evento.md`. Passo opcional: lista
   vazia passa direto.
-- **Organização** (último passo, opcional — é ele que finaliza): os **admins do
+- **Organização** (último passo, opcional; é ele que cria o evento): os **admins do
   evento** e os **tesoureiros(as)** (básico ou completo). Qualquer usuário do
   sistema, membro da igreja ou não: o seletor mostra os membros da igreja de
   cara (busca local, sem acento) e, com o CPF completo ou nome e sobrenome,
@@ -234,7 +223,7 @@ botão que leva ao passo, com área de toque maior que a barra.
   **só aqui** (e na edição) que se dá e tira admin de evento; os tesoureiros
   também se alocam pela Tesouraria. Qualquer perfil entra (o vínculo só soma,
   e vale o maior), e a API não recusa por perfil. `FormEquipe` e `equipeParaEnvio`
-  em `components/formEquipe.tsx`; vai em `adminIds` e `tesoureiros`.
+  (`equipe.ts`); vai em `adminIds` e `tesoureiros`.
 
 Ao finalizar, o formulário reúne os dados de todos os passos num único envio
 (`POST /events`), junto dos arquivos (logo, capa, termo).
@@ -243,22 +232,29 @@ Arquivos: `src/pages/admin/events/register/index.tsx`, `src/features/admin/event
 
 ## Edição (`/admin/eventos/:id/editar`)
 
-Mesmos formulários do cadastro, exceto a Categoria do evento (fixa depois de
-criado) e reorganizados em abas (`NavTabs`) em vez de passos sequenciais: dá
-para pular direto para qualquer aba. Ao salvar, todas as abas são validadas de
-uma vez (`Promise.all` de `trigger()` em cada formulário). O "Salvar
-alterações" segue a mesma regra do cadastro: fica desabilitado enquanto alguma
-aba tiver pendência, e o aviso acima dele lista todas, com o nome da aba na
-frente ("Produtos › Produto 1 › Nome: Campo obrigatório"), porque o erro pode
-estar numa aba que não está aberta.
+A mesma tela do cadastro, já preenchida: os mesmos passos, na mesma moldura, com
+todos abertos (no celular, uma lista leva a qualquer um). A Categoria aparece só
+para leitura. Enquanto o evento não chega, a guarda da rota mostra
+`AbrindoEvento`.
 
-- **Igreja do evento:** o campo é reaproveitado dentro de Informações gerais,
+- **O que mudou:** `mudancasDoEvento` (`mudancas.ts`) compara o que está salvo
+  com o que está na tela e conta as mudanças em cada passo e no pé da tela.
+  "Conferir" abre a lista, com o antes, o depois, o que afeta outras pessoas
+  (preço, status, acesso) e o desfazer de cada uma. **Todo campo novo que a
+  edição enviar precisa entrar ali**: sem mudança, o "Salvar" fica travado.
+- **Salvar:** envia todos os passos de uma vez, então confere todos
+  (`Promise.all` de `trigger()`), e trava com pendência em qualquer um. Se
+  alguma mudança afeta outras pessoas, passa antes pela lista. Depois de salvar
+  a página continua aberta, recarregada do servidor, com "Tudo salvo".
+- **Sair com mudanças** ("Painel do evento", "Cancelar", fechar a aba) pergunta
+  antes.
+- **Igreja do evento:** o campo é reaproveitado dentro de Dados,
   mas nem sempre altera nada — o backend ignora o `churchId` vindo de quem não
   é super admin.
 - Registrados e em espera de cada regra de grupo (`registered`, `waitlisted`)
   são só leitura na tela e removidos do payload antes de enviar — são
   contadores do servidor, não campos editáveis.
-- **Aba Equipe:** a mesma do cadastro, preenchida com o que o detalhe do
+- **Organização:** a mesma do cadastro, preenchida com o que o detalhe do
   evento traz (`admins`, `treasurers`). Só aparece para quem administra a
   igreja do evento (e dev/super admin) — o admin de evento edita o resto, mas
   não a equipe, e o formulário dele nem manda os campos (a API recusaria).

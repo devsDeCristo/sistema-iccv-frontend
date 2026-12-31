@@ -1,34 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Autocomplete,
   Box,
   IconButton,
-  MenuItem,
   Stack,
   TextField,
   Tooltip,
   Typography,
-  alpha,
-  useTheme,
 } from '@mui/material';
 import { DeleteOutline } from '@mui/icons-material';
 import { useFormContext } from 'react-hook-form';
 
+import { FiltroEmBotoes } from '../../../../components/filtroEmBotoes';
 import { UserAvatar } from '../../../../components/userAvatar';
-import { formatCPF } from '../../../../utils';
+import { formatCPF, semAcento } from '../../../../utils';
 import {
   buscaValida,
   useBuscarPessoas,
   useGetMembros,
 } from '../../membros/api';
 import { EquipeFormType, PessoaDaEquipe } from '../types';
-
-/** "Conceição" → "conceicao": a busca nos membros ignora acento e caixa */
-const normalizar = (texto: string) =>
-  texto
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+import { Bloco, TituloDoPasso } from './cadastro/pecas';
 
 type Opcao = PessoaDaEquipe & { grupo: string };
 
@@ -64,7 +56,7 @@ function EscolherPessoa({
   );
 
   const opcoes = useMemo<Opcao[]>(() => {
-    const termo = normalizar(busca.trim());
+    const termo = semAcento(busca.trim());
     const digitos = busca.replace(/\D/g, '');
     const membros = lista?.membros ?? [];
     const daIgreja = new Set(membros.map((m) => m.id));
@@ -73,7 +65,7 @@ function EscolherPessoa({
         .filter(
           (m) =>
             !termo ||
-            normalizar(m.fullName).includes(termo) ||
+            semAcento(m.fullName).includes(termo) ||
             (digitos.length >= 3 && m.cpf.includes(digitos))
         )
         .map((m) => ({
@@ -90,7 +82,7 @@ function EscolherPessoa({
           fullName: p.fullName,
           profilePhotoUrl: p.profilePhotoUrl,
           detalhe: p.membroDe
-            ? `${p.cpf} · membro de ${p.membroDe.name}`
+            ? `${p.cpf}, membro de ${p.membroDe.name}`
             : p.cpf,
           grupo: 'Usuários do sistema',
         })),
@@ -124,7 +116,7 @@ function EscolherPessoa({
           ? 'Ninguém encontrado'
           : 'Nenhum membro com esse nome. Para outros usuários, digite o CPF completo ou nome e sobrenome'
       }
-      loadingText="Buscando…"
+      loadingText="Buscando..."
       renderOption={(props, o) => (
         <Box component="li" {...props} key={o.id}>
           <Stack direction="row" spacing={1.25} alignItems="center">
@@ -136,9 +128,9 @@ function EscolherPessoa({
             />
             <Box>
               <Typography fontSize={14}>{o.fullName}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                 {o.detalhe}
-                {escolhidos.includes(o.id) ? ' · já está na lista' : ''}
+                {escolhidos.includes(o.id) ? ', já está na lista' : ''}
               </Typography>
             </Box>
           </Stack>
@@ -156,234 +148,175 @@ function EscolherPessoa({
   );
 }
 
-/** Uma linha da lista: quem é, e o que dá para fazer com ela */
-function Linha({
-  pessoa,
-  children,
-  onRemover,
-  rotuloRemover,
-}: {
-  pessoa: PessoaDaEquipe;
-  children?: React.ReactNode;
-  onRemover: () => void;
-  rotuloRemover: string;
-}) {
-  return (
-    // no celular o que vem em `children` desce para a linha de baixo, e o
-    // nome não fica espremido
-    <Stack
-      direction="row"
-      columnGap={1.25}
-      rowGap={1}
-      alignItems="center"
-      flexWrap="wrap"
-    >
-      <UserAvatar
-        name={pessoa.fullName}
-        photoUrl={pessoa.profilePhotoUrl}
-        disablePreview
-        sx={{ width: 32, height: 32, fontSize: 13 }}
-      />
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography fontSize={14} fontWeight={600} noWrap>
-          {pessoa.fullName}
-        </Typography>
-        {pessoa.detalhe && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            noWrap
-            component="div"
-          >
-            {pessoa.detalhe}
-          </Typography>
-        )}
-      </Box>
-      {children && (
-        <Box
-          sx={{
-            order: { xs: 1, sm: 0 },
-            flexBasis: { xs: '100%', sm: 'auto' },
-            pl: { xs: 5.25, sm: 0 },
-          }}
-        >
-          {children}
-        </Box>
-      )}
-      <Tooltip title={rotuloRemover}>
-        <IconButton
-          size="small"
-          color="error"
-          aria-label={`${rotuloRemover}: ${pessoa.fullName}`}
-          onClick={onRemover}
-        >
-          <DeleteOutline fontSize="small" />
-        </IconButton>
-      </Tooltip>
-    </Stack>
-  );
-}
-
-/** Uma das duas colunas: título, o que o papel faz, a busca e a lista */
-function Secao({
+/** Um dos dois papéis: o que ele faz, a busca e quem já está nele */
+function Papel<P extends PessoaDaEquipe>({
   titulo,
-  descricao,
-  vazio,
-  children,
+  apoio,
+  adicionar,
+  tirar,
+  churchId,
+  pessoas,
+  nova,
+  onMudar,
+  lado,
 }: {
   titulo: string;
-  descricao: string;
-  vazio: boolean;
-  children: React.ReactNode;
+  apoio: string;
+  adicionar: string;
+  tirar: string;
+  churchId: string | null;
+  pessoas: P[];
+  /** Quem entra, com o que o papel pede além da pessoa */
+  nova: (pessoa: PessoaDaEquipe) => P;
+  onMudar: (pessoas: P[]) => void;
+  /** Ao lado do nome: Básico ou Completo */
+  lado?: (pessoa: P) => ReactNode;
 }) {
-  const theme = useTheme();
   return (
-    <Stack
-      spacing={1.5}
-      sx={{
-        flex: 1,
-        minWidth: 0,
-        p: 2,
-        borderRadius: 2,
-        border: `1px solid ${theme.palette.divider}`,
-        backgroundColor: alpha(theme.palette.text.primary, 0.02),
-      }}
-    >
-      <Box>
-        <Typography fontWeight={700} fontSize={15}>
-          {titulo}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {descricao}
-        </Typography>
-      </Box>
-      {children}
-      {vazio && (
-        <Typography variant="body2" color="text.disabled">
+    <Bloco titulo={titulo} apoio={apoio}>
+      <EscolherPessoa
+        churchId={churchId}
+        rotulo={adicionar}
+        escolhidos={pessoas.map(({ id }) => id)}
+        onEscolher={(pessoa) => onMudar([...pessoas, nova(pessoa)])}
+      />
+      {!pessoas.length && (
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           Ninguém ainda.
         </Typography>
       )}
-    </Stack>
+      {pessoas.map((pessoa) => (
+        <Box
+          key={pessoa.id}
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: 1.25,
+            rowGap: 0.5,
+            minHeight: 56,
+            py: 0.75,
+            pl: 1.5,
+            pr: 0.5,
+            borderRadius: '10px',
+            border: '1px solid',
+            borderColor: 'border',
+          }}
+        >
+          <UserAvatar
+            name={pessoa.fullName}
+            photoUrl={pessoa.profilePhotoUrl}
+            disablePreview
+            sx={{ width: 36, height: 36, fontSize: 14 }}
+          />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+              {pessoa.fullName}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {pessoa.detalhe}
+            </Typography>
+          </Box>
+          {/* no celular desce para baixo do nome, que não fica espremido */}
+          {lado && (
+            <Box
+              sx={{
+                order: { xs: 1, sm: 0, lg: 1, xl: 0 },
+                flexBasis: { xs: '100%', sm: 'auto', lg: '100%', xl: 'auto' },
+                pr: { xs: 1, sm: 0, lg: 1, xl: 0 },
+              }}
+            >
+              {lado(pessoa)}
+            </Box>
+          )}
+          <Tooltip title={tirar}>
+            <IconButton
+              color="error"
+              aria-label={`${tirar}: ${pessoa.fullName}`}
+              onClick={() =>
+                onMudar(pessoas.filter(({ id }) => id !== pessoa.id))
+              }
+            >
+              <DeleteOutline sx={{ fontSize: 20 }} />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      ))}
+    </Bloco>
   );
 }
 
 /**
- * Quem cuida deste evento sem ser admin da igreja: os admins do evento e os
- * tesoureiros(as). É aqui, no cadastro e na edição do evento, que se dá e se
- * tira esse acesso (a Tesouraria também aloca tesoureiros). Qualquer perfil
+ * Passo 9: quem cuida deste evento sem ser admin da igreja. É aqui que se dá e
+ * se tira esse acesso (a Tesouraria também aloca tesoureiros). Qualquer perfil
  * entra: o vínculo só soma, e vale o maior.
  */
 function FormEquipe({ churchId }: { churchId: string | null }) {
   const { watch, setValue } = useFormContext<EquipeFormType>();
   const admins = watch('admins') ?? [];
   const tesoureiros = watch('tesoureiros') ?? [];
-  const sujo = { shouldDirty: true };
+  const mudarTesoureiros = (pessoas: typeof tesoureiros) =>
+    setValue('tesoureiros', pessoas, { shouldDirty: true });
 
   return (
-    <Stack spacing={2} sx={{ mb: 1 }}>
-      <Typography variant="body2" color="text.secondary">
-        Pode ser qualquer usuário do sistema, membro da igreja ou não. O acesso
-        vale só para este evento.
-      </Typography>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-        <Secao
+    <>
+      <TituloDoPasso titulo="Quem organiza">
+        Passo opcional. Qualquer pessoa com cadastro, membro da igreja ou não; o
+        acesso vale só para este evento.
+      </TituloDoPasso>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            md: 'repeat(2, minmax(0, 1fr))',
+          },
+          gap: 2.5,
+          alignItems: 'start',
+        }}
+      >
+        <Papel
           titulo="Admins do evento"
-          descricao="Fazem tudo neste evento, menos apagar, e editam o perfil dos membros. Não veem a tesouraria."
-          vazio={!admins.length}
-        >
-          <EscolherPessoa
-            churchId={churchId}
-            rotulo="Adicionar admin"
-            escolhidos={admins.map((a) => a.id)}
-            onEscolher={(pessoa) =>
-              setValue('admins', [...admins, pessoa], sujo)
-            }
-          />
-          {admins.map((a) => (
-            <Linha
-              key={a.id}
-              pessoa={a}
-              rotuloRemover="Tirar de admin do evento"
-              onRemover={() =>
-                setValue(
-                  'admins',
-                  admins.filter((x) => x.id !== a.id),
-                  sujo
-                )
-              }
-            />
-          ))}
-        </Secao>
-
-        <Secao
+          apoio="Fazem tudo neste evento, menos apagar, e editam o perfil dos membros. Não veem a tesouraria."
+          adicionar="Adicionar admin"
+          tirar="Tirar de admin do evento"
+          churchId={churchId}
+          pessoas={admins}
+          nova={(pessoa) => pessoa}
+          onMudar={(pessoas) =>
+            setValue('admins', pessoas, { shouldDirty: true })
+          }
+        />
+        <Papel
           titulo="Tesoureiros(as) do evento"
-          descricao="Básico vê só a aba Tesouraria deste evento; completo vê também Tesouraria › Eventos, com os eventos dele."
-          vazio={!tesoureiros.length}
-        >
-          <EscolherPessoa
-            churchId={churchId}
-            rotulo="Adicionar tesoureiro(a)"
-            escolhidos={tesoureiros.map((t) => t.id)}
-            onEscolher={(pessoa) =>
-              setValue(
-                'tesoureiros',
-                [...tesoureiros, { ...pessoa, kind: 'BASICO' }],
-                sujo
-              )
-            }
-          />
-          {tesoureiros.map((t) => (
-            <Linha
-              key={t.id}
-              pessoa={t}
-              rotuloRemover="Tirar de tesoureiro(a)"
-              onRemover={() =>
-                setValue(
-                  'tesoureiros',
-                  tesoureiros.filter((x) => x.id !== t.id),
-                  sujo
+          apoio="Básico vê só a tesouraria deste evento. Completo vê também Tesouraria › Eventos, com os eventos dele."
+          adicionar="Adicionar tesoureiro(a)"
+          tirar="Tirar de tesoureiro(a)"
+          churchId={churchId}
+          pessoas={tesoureiros}
+          nova={(pessoa) => ({ ...pessoa, kind: 'BASICO' as const })}
+          onMudar={mudarTesoureiros}
+          lado={({ id, fullName, kind }) => (
+            <FiltroEmBotoes
+              rotulo={`Tipo de ${fullName}`}
+              valor={kind}
+              onChange={(novo) =>
+                mudarTesoureiros(
+                  tesoureiros.map((x) =>
+                    x.id === id ? { ...x, kind: novo } : x
+                  )
                 )
               }
-            >
-              <TextField
-                select
-                size="small"
-                label="Tipo"
-                value={t.kind}
-                onChange={(e) =>
-                  setValue(
-                    'tesoureiros',
-                    tesoureiros.map((x) =>
-                      x.id === t.id
-                        ? {
-                            ...x,
-                            kind: e.target.value as 'BASICO' | 'COMPLETO',
-                          }
-                        : x
-                    ),
-                    sujo
-                  )
-                }
-                sx={{ width: 130, flexShrink: 0 }}
-              >
-                <MenuItem value="BASICO">Básico</MenuItem>
-                <MenuItem value="COMPLETO">Completo</MenuItem>
-              </TextField>
-            </Linha>
-          ))}
-        </Secao>
-      </Stack>
-    </Stack>
+              opcoes={[
+                { valor: 'BASICO', rotulo: 'Básico' },
+                { valor: 'COMPLETO', rotulo: 'Completo' },
+              ]}
+            />
+          )}
+        />
+      </Box>
+    </>
   );
 }
 
-/** O que vai para a API: só os ids e o tipo */
-const equipeParaEnvio = (equipe: EquipeFormType) => ({
-  adminIds: equipe.admins.map((a) => a.id),
-  tesoureiros: equipe.tesoureiros.map((t) => ({
-    userId: t.id,
-    kind: t.kind,
-  })),
-});
-
-export { FormEquipe, equipeParaEnvio };
+export { FormEquipe };

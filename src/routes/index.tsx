@@ -9,6 +9,7 @@ import { RegisterUser } from '../pages/users/register';
 import { Terms } from '../pages/terms';
 import { VerificarCertificado } from '../pages/certificado';
 import { Profile } from '../pages/profile';
+import { TemaDoModulo } from '../components/temaDoModulo';
 
 import { RoutesHomeAdmin } from '../pages/admin/home/routes';
 import { RoutesUsersAdmin } from '../pages/admin/users/routes';
@@ -100,7 +101,9 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
           {RoutesSolicitacoes()}
           {RoutesOportunidades()}
           {/* perfil de quem está logado — admin e usuário entram pelo mesmo menu */}
-          <Route path="/perfil" element={<Profile />} />
+          <Route element={<TemaDoModulo modulo="perfil" />}>
+            <Route path="/perfil" element={<Profile />} />
+          </Route>
         </Route>
 
         {/* abre sem login: a sessão, se houver, só decide o layout */}

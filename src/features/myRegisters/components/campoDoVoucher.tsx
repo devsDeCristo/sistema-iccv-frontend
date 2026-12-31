@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Button, Link, Stack, TextField } from '@mui/material';
+import { Button, Stack, TextField } from '@mui/material';
+import { LocalOfferOutlined } from '@mui/icons-material';
+import { SimboloCarregando } from '../../../components/loading';
 import { useAplicarVoucher } from '../../admin/events/api/vouchers';
 
 /**
- * "Tenho um voucher de desconto": o link abre o campo, e o código vai para um
+ * "Tenho um voucher de desconto": o botão abre o campo, e o código vai para um
  * ingresso (o desconto mora na inscrição). Vale em qualquer configuração de
  * pagamento da igreja — no modal de pagamento e, onde a igreja não cobra pelo
  * site, no detalhe do ingresso.
@@ -27,19 +29,17 @@ function CampoDoVoucher({
 
   if (!aberto) {
     return (
-      <Link
-        component="button"
-        type="button"
-        variant="body2"
+      <Button
+        startIcon={<LocalOfferOutlined />}
         onClick={() => setAberto(true)}
-        sx={{ alignSelf: 'flex-start', pt: 1 }}
+        sx={{ ml: -1, mt: 0.5, fontSize: 14, minHeight: { xs: 44, lg: 36 } }}
       >
         Tenho um voucher de desconto
-      </Link>
+      </Button>
     );
   }
   return (
-    <Stack direction="row" spacing={1} sx={{ pt: 1 }}>
+    <Stack direction="row" gap={1} alignItems="flex-start" sx={{ pt: 1.5 }}>
       <TextField
         size="small"
         label="Código do voucher"
@@ -52,6 +52,9 @@ function CampoDoVoucher({
       <Button
         variant="outlined"
         disabled={!codigo.trim() || aplicar.isLoading}
+        startIcon={
+          aplicar.isLoading && <SimboloCarregando tamanho={20} umaCor />
+        }
         onClick={() =>
           aplicar.mutate(
             { code: codigo, roleRegistrationId: roleId },

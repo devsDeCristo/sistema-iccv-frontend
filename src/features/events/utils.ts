@@ -10,12 +10,12 @@ import { Event } from '../admin/events/types';
  */
 
 /**
- * Até onde a página do evento se abre: o texto do cartaz, o corpo e, para o
- * visitante, a barra do topo (logo e tema) usam a mesma, para ficarem
- * alinhados. Era 1200, e no monitor largo sobrava uma faixa vazia grande dos
- * dois lados.
+ * Até onde a página do evento se abre: o texto da capa, o corpo e, para o
+ * visitante, a barra do topo (marca, tema e Entrar) usam a mesma, para ficarem
+ * alinhados. A capa e as fitas vão até a borda da tela, então no monitor largo
+ * não sobra faixa vazia dos lados.
  */
-export const LARGURA_DA_PAGINA_DO_EVENTO = 1440;
+export const LARGURA_DA_PAGINA_DO_EVENTO = 1240;
 
 /**
  * Primeiro nome, já com a caixa arrumada: o cadastro vem em CAIXA ALTA com

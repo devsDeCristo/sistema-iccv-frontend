@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios';
 import { MutationOptions, useMutation } from 'react-query';
 import { apiClient } from '../../../../config/lib/axios/api-client';
 import {
@@ -16,7 +17,10 @@ const postCreateUser = (data: any) =>
       )();
       return response.data;
     })
-    .catch(handleResponseThrowError());
+    // CPF ou e-mail já em uso (409) aparece no próprio formulário, e não em toast
+    .catch((error: AxiosError<any>) =>
+      handleResponseThrowError(undefined, error.response?.status !== 409)(error)
+    );
 
 type PostCreateUserData = Awaited<ReturnType<typeof postCreateUser>>;
 

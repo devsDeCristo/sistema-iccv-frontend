@@ -4,11 +4,13 @@ const DEFAULT_MESSAGE = 'Campo obrigatório';
 
 export const LOGIN_SCHEMA = z.object({
   cpf: z
-    .string({
-      required_error: DEFAULT_MESSAGE,
-    })
-    .min(8, { message: 'CPF deve conter 11 digitos' }),
-  password: z.string(),
+    .string({ required_error: DEFAULT_MESSAGE })
+    .refine((value) => value.replace(/\D/g, '').length === 11, {
+      message: 'CPF deve conter 11 dígitos',
+    }),
+  password: z
+    .string({ required_error: DEFAULT_MESSAGE })
+    .min(1, { message: DEFAULT_MESSAGE }),
 });
 
 /** Etapa 1 da redefinição: o CPF chega com máscara e vale pelos 11 dígitos. */

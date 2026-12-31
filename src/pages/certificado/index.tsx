@@ -10,7 +10,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { HighlightOff, VerifiedOutlined } from '@mui/icons-material';
-import Logo from '../../assets/logo-ic.svg?react';
+import { Marca } from '../../components/marca';
 import { apiClient } from '../../config/lib/axios/api-client';
 
 type CertificadoVerificado = {
@@ -68,21 +68,7 @@ function VerificarCertificado() {
       }}
     >
       <Stack gap={3} alignItems="center" sx={{ width: '100%', maxWidth: 440 }}>
-        <Stack direction="row" alignItems="center" gap={1}>
-          <Logo
-            style={{
-              height: 34,
-              width: 'auto',
-              fill: theme.palette.text.primary,
-            }}
-          />
-          <Typography fontWeight={700} fontSize="1.05rem">
-            ICCV{' '}
-            <Box component="span" sx={{ fontWeight: 400 }}>
-              Eventos
-            </Box>
-          </Typography>
-        </Stack>
+        <Marca altura={32} />
 
         <Paper sx={{ p: 3, width: '100%' }}>
           {isLoading ? (
@@ -129,8 +115,7 @@ function VerificarCertificado() {
               ) : (
                 <Stack gap={1.5}>
                   <Typography variant="body2" color="text.secondary">
-                    Este certificado foi emitido pelo ICCV Eventos e é
-                    verdadeiro.
+                    Este certificado foi emitido pelo Purim e é verdadeiro.
                   </Typography>
                   {linha('Participante', data?.nome)}
                   {linha('Evento', data?.evento)}

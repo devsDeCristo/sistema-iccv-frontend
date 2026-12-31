@@ -1,187 +1,143 @@
-import { Box, Card, Typography } from '@mui/material';
+import { ReactNode } from 'react';
+import { Box, Paper, Typography, useTheme } from '@mui/material';
+import { BarChart } from '@mui/icons-material';
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
 import { UserAvatar } from '../../../../components/userAvatar';
 import { ROLE_LABELS } from '../../../../constants/roles';
+import { coresDosDados } from '../coresDosDados';
 import { DashboardInsights } from '../types';
-import {
-  BarrasRanking,
-  ColunasEmpilhadas,
-  ColunasNoTempo,
-  PontoNoTempo,
-} from './charts';
+import { BarrasRanking, Colunas, Vazio } from './charts';
 import { SecaoDaHome } from './secao';
 
-interface SystemInsightsProps {
-  insights: DashboardInsights;
-}
+const soma = (valores: number[]) => valores.reduce((a, b) => a + b, 0);
 
-const MESES = [
-  'jan',
-  'fev',
-  'mar',
-  'abr',
-  'mai',
-  'jun',
-  'jul',
-  'ago',
-  'set',
-  'out',
-  'nov',
-  'dez',
-];
-
-const MESES_LONGOS = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
-
-/**
- * "2026-09" -> eixo "set/26", tooltip "setembro de 2026".
- *
- * O ano vai no eixo porque a série tem doze meses e sempre atravessa a virada:
- * sem ele, "out" e "set" nas duas pontas parecem do mesmo ano.
- */
-function doMes(key: string): PontoNoTempo {
-  const [ano, mes] = key.split('-');
-  const indice = Number(mes) - 1;
+/** "2026-09": só janeiro leva o ano no eixo, porque a série atravessa a virada */
+const doMes = ({ key }: { key: string }) => {
+  const mes = dayjs(`${key}-01`).locale('pt-br');
   return {
-    key,
-    label: `${MESES[indice]}/${ano.slice(2)}`,
-    titulo: `${MESES_LONGOS[indice]} de ${ano}`,
-    total: 0,
+    eixo: mes.format(mes.month() === 0 ? 'MMM/YY' : 'MMM'),
+    titulo: mes.format('MMMM [de] YYYY'),
   };
-}
+};
 
-/** "2026-09-03" -> eixo "03/09", tooltip "03/09/2026" */
-function doDia(key: string): PontoNoTempo {
-  const [ano, mes, dia] = key.split('-');
-  return {
-    key,
-    label: `${dia}/${mes}`,
-    titulo: `${dia}/${mes}/${ano}`,
-    total: 0,
-  };
-}
+const doDia = ({ key }: { key: string }) => ({
+  eixo: dayjs(key).format('DD/MM'),
+  titulo: dayjs(key).format('DD/MM/YYYY'),
+});
 
-/** Um gráfico com título e uma frase que diz o que ele responde. */
+/** Um gráfico com título e uma frase que diz o que ele responde */
 function Painel({
   titulo,
   legenda,
   children,
-  larguraTotal,
 }: {
   titulo: string;
   legenda: string;
-  children: React.ReactNode;
-  /** Ocupa as duas colunas da grade em vez de dividir a linha */
-  larguraTotal?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <Card
-      elevation={0}
+    <Paper
+      component="section"
       sx={{
+        p: { xs: 1.5, sm: 2 },
         borderRadius: 3,
-        p: { xs: 2, sm: 2.5 },
-        // no celular a grade já é de uma coluna só, então isto só vale na larga
-        ...(larguraTotal && { gridColumn: { lg: '1 / -1' } }),
+        '&:last-child': { gridColumn: '1 / -1' },
       }}
     >
-      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{titulo}</Typography>
-      <Typography sx={{ mb: 2, fontSize: 12, color: 'text.secondary' }}>
+      <Typography component="h3" sx={{ fontSize: 16, fontWeight: 600 }}>
+        {titulo}
+      </Typography>
+      <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
         {legenda}
       </Typography>
       {children}
-    </Card>
+    </Paper>
   );
 }
 
 /**
- * Os indicadores do sistema — a home do dev.
- *
- * As perguntas aqui não são de um evento: são de operação. Se o movimento
- * cresce ou cai, em que dia o sistema apanhou, qual igreja carrega o peso,
- * quem está de fato mexendo no painel.
+ * Os indicadores do sistema — a home do dev. As perguntas aqui não são de um
+ * evento, são de operação: se o movimento cresce ou cai, qual igreja carrega o
+ * peso, quem está de fato mexendo no painel.
  */
-export function SystemInsights({ insights }: SystemInsightsProps) {
-  const meses = insights.registrationsByMonth.map((ponto) => ({
-    ...doMes(ponto.key),
-    total: ponto.total,
-  }));
+export function SystemInsights({ insights }: { insights: DashboardInsights }) {
+  const cores = coresDosDados(useTheme().palette.mode);
+  const { registrationsByMonth, activityByDay, loginsByDay } = insights;
 
-  const dias = insights.activityByDay.map((ponto) => ({
-    ...doDia(ponto.key),
-    total: ponto.total,
-  }));
-
-  const entradas = insights.loginsByDay.map((ponto) => ({
-    ...doDia(ponto.key),
-    success: ponto.success,
-    failure: ponto.failure,
-  }));
-
-  const totalNoAno = meses.reduce((soma, mes) => soma + mes.total, 0);
-  const totalNoPeriodo = dias.reduce((soma, dia) => soma + dia.total, 0);
-  const tentativas = entradas.reduce(
-    (soma, dia) => soma + dia.success + dia.failure,
-    0
-  );
-  const falhas = entradas.reduce((soma, dia) => soma + dia.failure, 0);
+  const inscricoes = registrationsByMonth.map(({ total }) => total);
+  const alteracoes = activityByDay.map(({ total }) => total);
+  const entraram = loginsByDay.map(({ success }) => success);
+  const falharam = loginsByDay.map(({ failure }) => failure);
+  const falhas = soma(falharam);
+  const tentativas = soma(entraram) + falhas;
 
   return (
-    <SecaoDaHome titulo="Indicadores do sistema">
+    <SecaoDaHome titulo="Indicadores do sistema" Icone={BarChart}>
       <Box
         sx={{
           display: 'grid',
-          gap: 2.5,
-          gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, 1fr)' },
-          /*
-            Cada painel com a própria altura. Esticados para igualar o vizinho,
-            um ranking de duas linhas ao lado de um de seis vira um cartão com
-            um palmo de vazio embaixo.
-          */
+          gap: 2,
+          // cada painel com a própria altura: esticado, o de duas linhas teria
+          // um palmo de vazio embaixo
           alignItems: 'start',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            md: 'repeat(2, minmax(0, 1fr))',
+          },
         }}
       >
         <Painel
           titulo="Inscrições por mês"
-          legenda={`${totalNoAno} inscrições nos últimos 12 meses`}
+          legenda={`${soma(inscricoes).toLocaleString('pt-BR')} inscrições nos últimos 12 meses`}
         >
-          <ColunasNoTempo pontos={meses} unidade="inscrições" />
+          <Colunas
+            tempo="Mês"
+            pontos={registrationsByMonth.map(doMes)}
+            series={[
+              { nome: 'Inscrições', cor: cores.roxo, valores: inscricoes },
+            ]}
+          />
         </Painel>
 
         <Painel
           titulo="Movimento do sistema"
-          legenda={`${totalNoPeriodo} escritas registradas em 14 dias`}
+          legenda={`${soma(alteracoes).toLocaleString('pt-BR')} alterações registradas em 14 dias`}
         >
-          <ColunasNoTempo pontos={dias} unidade="ações" />
+          <Colunas
+            tempo="Dia"
+            pontos={activityByDay.map(doDia)}
+            series={[
+              { nome: 'Alterações', cor: cores.roxo, valores: alteracoes },
+            ]}
+          />
         </Painel>
 
         <Painel
           titulo="Tentativas de entrada"
           legenda={
-            tentativas === 0
-              ? 'Nada registrado ainda — a contagem começa no primeiro login'
-              : `${tentativas} tentativa(s) em 14 dias · ${falhas} falha(s)`
+            tentativas
+              ? `${tentativas} ${tentativas === 1 ? 'tentativa' : 'tentativas'} em 14 dias, ${falhas} ${falhas === 1 ? 'falhou' : 'falharam'}`
+              : 'Nada registrado ainda'
           }
         >
-          <ColunasEmpilhadas
-            pontos={entradas}
-            vazio="Nenhuma tentativa registrada. O sistema passou a guardar login agora; o gráfico enche a partir da próxima entrada."
-          />
+          {tentativas ? (
+            <Colunas
+              tempo="Dia"
+              pontos={loginsByDay.map(doDia)}
+              series={[
+                { nome: 'Entrou', cor: cores.roxo, valores: entraram },
+                { nome: 'Falhou', cor: cores.coral, valores: falharam },
+              ]}
+            />
+          ) : (
+            <Vazio>A contagem começa na próxima entrada no sistema.</Vazio>
+          )}
         </Painel>
 
         <Painel
           titulo="Igrejas com mais eventos"
-          legenda="Eventos cadastrados, de todos os tempos"
+          legenda="Eventos cadastrados desde o início"
         >
           <BarrasRanking
             unidade="eventos"
@@ -190,24 +146,19 @@ export function SystemInsights({ insights }: SystemInsightsProps) {
               key: igreja.id,
               label: igreja.name,
               value: igreja.events,
-              detalhe: `${igreja.registrations} inscrições no total`,
+              detalhe: `${igreja.registrations.toLocaleString('pt-BR')} inscrições`,
             }))}
           />
         </Painel>
 
         <Painel
-          larguraTotal
           titulo="Quem mais movimenta o painel"
-          /*
-            "Movimenta" e não "acessa", de propósito: o sistema não registra
-            login nem último acesso em lugar nenhum. O que dá para contar são
-            as escritas do log — criar, alterar, remover.
-          */
-          legenda={`Ações registradas nos últimos ${insights.windowDays} dias — o sistema não registra acessos, só escritas`}
+          // o registro guarda criar, alterar e remover, não os acessos
+          legenda={`Alterações registradas nos últimos ${insights.windowDays} dias; só abrir telas não conta`}
         >
           <BarrasRanking
-            unidade="ações"
-            vazio="Nenhuma ação registrada no período."
+            unidade="alterações"
+            vazio="Nenhuma alteração registrada no período."
             linhas={insights.topActors.map((pessoa) => ({
               key: pessoa.id,
               label: pessoa.name,
@@ -218,7 +169,7 @@ export function SystemInsights({ insights }: SystemInsightsProps) {
                 <UserAvatar
                   name={pessoa.name}
                   photoUrl={pessoa.photoUrl}
-                  sx={{ width: 32, height: 32, flexShrink: 0 }}
+                  sx={{ width: 36, height: 36, fontSize: 13 }}
                 />
               ),
             }))}

@@ -176,14 +176,11 @@ export function buildGroups(
 
   return Array.from(buckets.entries())
     .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
-    .map(([key, groupUsers]) => {
-      const leader = leaderByTeam?.get(key);
-
-      return {
-        title: leader ? `${key} — Líder: ${leader}` : key,
-        users: sortUsers(groupUsers, sort, leadersFirst),
-      };
-    });
+    .map(([key, groupUsers]) => ({
+      title: key,
+      leader: leaderByTeam?.get(key),
+      users: sortUsers(groupUsers, sort, leadersFirst),
+    }));
 }
 
 /** Matriz cabeçalho + linhas, usada por CSV e XLSX */

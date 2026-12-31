@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Backdrop,
   Box,
-  CircularProgress,
   Button,
   ButtonBase,
   Stack,
@@ -21,6 +20,7 @@ import {
   ehPagamentoForaDoSite,
   usePostCreateCheckoutEvent,
 } from '../../admin/events/api/postCreateCheckoutEvent';
+import { SimboloCarregando } from '../../../components/loading';
 import { ResponsiveModal } from '../../../components/responsiveModal';
 import {
   EscolhaDePagamento,
@@ -29,11 +29,13 @@ import {
   irParaOCheckout,
 } from '../../events/components/escolhaDaForma';
 import { useEstiloDeIngresso } from '../../events/components/ingresso';
+import { tonsDoEvento } from '../../events/identidadeDoEvento';
 import { TaxaDeServico, avisoDaTaxa } from '../../events/taxaDeServico';
 import CustomChip from '../../../components/customChip';
 import { PaymentProductItem } from '../../admin/events/types';
 import { descreverItem } from '../../admin/events/products';
 import { formatCurrency } from '../../../utils';
+import { textoSobre } from '../../oportunidades/corDaImagem';
 import { CampoDoVoucher } from './campoDoVoucher';
 
 interface ItemDePagamento {
@@ -102,7 +104,7 @@ export function ModalPayment({
   taxaDeServico,
 }: ModalPaymentProps) {
   const theme = useTheme();
-  const destaque = cor ?? theme.palette.primary.main;
+  const { cor: destaque } = tonsDoEvento(theme, cor);
 
   const itens = useMemo(() => payments ?? [], [payments]);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -221,12 +223,11 @@ export function ModalPayment({
           flexDirection: 'column',
           gap: 2,
           color: theme.palette.common.white,
-          backdropFilter: 'blur(3px)',
         }}
       >
-        <CircularProgress color="inherit" />
+        <SimboloCarregando tamanho={96} umaCor />
         <Box textAlign="center">
-          <Typography fontWeight={700} fontSize={18}>
+          <Typography fontWeight={600} fontSize={18}>
             Gerando pagamento…
           </Typography>
           <Typography variant="body2" sx={{ opacity: 0.85 }}>
@@ -242,26 +243,20 @@ export function ModalPayment({
         // gerando, trava; na pergunta, fechar é desistir dela
         disableClose={gerando && !escolha}
         maxWidth="sm"
-        title={
-          <Box>
-            <Typography fontWeight={700} fontSize={18}>
-              {escolha ? 'Como você quer pagar?' : 'O que você quer pagar?'}
-            </Typography>
-            {eventName && (
-              <Typography variant="body2" color="text.secondary">
-                {eventName}
-              </Typography>
-            )}
-          </Box>
-        }
+        title={escolha ? 'Como você quer pagar?' : 'O que você quer pagar?'}
+        subtitulo={eventName}
         actions={
           escolha ? (
-            <Button onClick={() => responder(null)} color="inherit">
+            <Button variant="outlined" onClick={() => responder(null)}>
               Voltar
             </Button>
           ) : (
             <>
-              <Button onClick={handleClose} disabled={gerando} color="inherit">
+              <Button
+                variant="outlined"
+                onClick={handleClose}
+                disabled={gerando}
+              >
                 Cancelar
               </Button>
               <Button
@@ -302,13 +297,13 @@ export function ModalPayment({
                 ...(item.diferenca
                   ? [{ texto: ingresso, valor: Number(item.amount) }]
                   : item.paymentId
-                  ? []
-                  : [
-                      {
-                        texto: `Ingresso${ingresso ? ` ${ingresso}` : ''}`,
-                        valor: item.price ?? undefined,
-                      },
-                    ]),
+                    ? []
+                    : [
+                        {
+                          texto: `Ingresso${ingresso ? ` ${ingresso}` : ''}`,
+                          valor: item.price ?? undefined,
+                        },
+                      ]),
                 ...(item.products ?? []).map((produto) => ({
                   texto: descreverItem(produto),
                   valor: produto.unitPrice * produto.quantity,
@@ -348,8 +343,14 @@ export function ModalPayment({
                   }}
                 >
                   {/* o corpo do ingresso: o que é e em que pé está */}
-                  <Box sx={{ ...styles.principal, ...papel }}>
-                    <Typography fontWeight={700}>
+                  <Box
+                    sx={{
+                      ...styles.principal,
+                      ...papel,
+                      ...(marcado && styles.corpoMarcado),
+                    }}
+                  >
+                    <Typography fontWeight={700} fontSize={16}>
                       {item.paymentId ? item.name : 'Inscrição'}
                     </Typography>
 
@@ -426,7 +427,7 @@ export function ModalPayment({
                               ? 'Troca de ingresso'
                               : 'Compra avulsa'
                           }
-                          customColor={theme.palette.info.main}
+                          customColor={theme.palette.chips.info}
                         />
                       )}
                       {forma &&
@@ -435,21 +436,34 @@ export function ModalPayment({
                           <CustomChip
                             size="small"
                             label={forma}
-                            customColor={theme.palette.info.main}
+                            customColor={theme.palette.chips.info}
                           />
                         )}
                     </Stack>
                   </Box>
 
                   {/* o canhoto, depois do picote: a marcação e o valor */}
-                  <Box sx={{ ...styles.canhoto, ...papel }}>
+                  <Box
+                    sx={{
+                      ...styles.canhoto,
+                      ...papel,
+                      ...(marcado && styles.canhotoMarcado),
+                    }}
+                  >
                     <Box
                       sx={{
                         ...styles.selo,
-                        ...(marcado && {
-                          color: theme.palette.getContrastText(destaque),
-                          backgroundColor: destaque,
-                        }),
+                        ...(marcado
+                          ? {
+                              color: textoSobre(destaque),
+                              backgroundColor: destaque,
+                            }
+                          : {
+                              color: 'text.secondary',
+                              backgroundColor: 'transparent',
+                              border: '2px solid',
+                              borderColor: 'text.disabled',
+                            }),
                       }}
                     >
                       {marcado ? (
@@ -461,7 +475,7 @@ export function ModalPayment({
                     {item.amount != null && (
                       <Typography
                         fontWeight={700}
-                        fontSize={15}
+                        fontSize={16}
                         sx={{ whiteSpace: 'nowrap' }}
                       >
                         {formatCurrency(Number(item.amount))}
@@ -502,7 +516,13 @@ export function ModalPayment({
                   </Typography>
                   {/* a taxa entra conforme a forma, escolhida em seguida */}
                   {avisoDaTaxa(taxaDeServico) && (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography
+                      sx={{
+                        fontSize: 13,
+                        color: 'text.secondary',
+                        maxWidth: 300,
+                      }}
+                    >
                       {avisoDaTaxa(taxaDeServico)}
                     </Typography>
                   )}

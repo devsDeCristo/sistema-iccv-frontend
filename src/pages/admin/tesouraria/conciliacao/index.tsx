@@ -1,40 +1,34 @@
 import { useMemo, useState } from 'react';
+import { Alert, Button } from '@mui/material';
 import {
-  Alert,
-  Button,
-  Paper,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import {
-  CheckCircle,
-  CompareArrows,
-  Link as LinkIcon,
-  Sync,
-  AccountBalance,
+  AccountBalanceOutlined,
+  CheckCircleOutline,
+  SyncAlt,
   EditNote,
+  Link as LinkIcon,
   MoneyOff,
+  Sync,
 } from '@mui/icons-material';
 import { format, startOfMonth } from 'date-fns';
 import { toast } from 'react-toastify';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
-import { StatusCards } from '../../../../components/statusCards';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 import {
   Intervalo,
   SeletorDeIntervalo,
 } from '../../../../components/seletorDeIntervalo';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../components/listPageStyles';
 import { formatCurrency } from '../../../../utils';
-import { ABAS_DA_ADMINISTRATIVA } from '../../../../features/admin/tesouraria/constants';
+import {
+  ABAS_DA_ADMINISTRATIVA,
+  FAIXA_DA_ADMINISTRATIVA,
+} from '../../../../features/admin/tesouraria/constants';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ResumoEmFaixa } from '../../../../features/admin/tesouraria/components/resumoEmFaixa';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
+import { EsqueletoDoDiff } from '../../../../features/admin/tesouraria/components/diff/esqueletoDoDiff';
+import { larguraDoPeriodo } from '../../../../features/admin/tesouraria/components/estilos';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetPluggy } from '../../../../features/settings/integrations/api';
 import {
@@ -62,7 +56,6 @@ const NENHUM: ParMarcado = { banco: null, manual: null };
  * nunca vai aparecer no extrato fica "não consta no banco".
  */
 function Conciliacao() {
-  const theme = useTheme();
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
 
@@ -80,7 +73,10 @@ function Conciliacao() {
   const [marcado, setMarcado] = useState<ParMarcado>(NENHUM);
   const { banco: bancoMarcado, manual: manualMarcado } = marcado;
 
-  const { data, isFetching } = useGetConciliacao(churchId, periodo);
+  const { data, isFetching, isError, refetch } = useGetConciliacao(
+    churchId,
+    periodo
+  );
   const { data: pluggy } = useGetPluggy(churchId);
   const importar = useImportarDoBanco();
   const conciliar = useConciliar();
@@ -95,6 +91,7 @@ function Conciliacao() {
     naoConsta.isLoading;
   const temBanco = !!pluggy?.integracao?.enabled;
   const resumo = data?.resumo;
+  const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
 
   const parear = (bancoId: string, manualId: string) =>
     churchId &&
@@ -132,15 +129,57 @@ function Conciliacao() {
 
   return (
     <PageStyle>
-      <Header
-        title="Tesouraria administrativa"
-        modulo="tesouraria"
-        description="Dízimos, ofertas e as contas do dia a dia da igreja"
-        acaoAoLado
+      <FaixaDaTesouraria
+        {...FAIXA_DA_ADMINISTRATIVA}
+        buscando={temIgreja && !data && !isError}
+        escopo={escopo}
+        oQueMuda="a conciliação"
+        acoes={
+          temIgreja && (
+            <>
+              {temBanco && (
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<Sync />}
+                  disabled={importar.isLoading}
+                  onClick={trazerDoBanco}
+                >
+                  {importar.isLoading ? 'Importando…' : 'Importar do banco'}
+                </Button>
+              )}
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<SyncAlt />}
+                disabled={!resumo?.sugeridos || ocupado}
+                onClick={conciliarTudo}
+              >
+                Conciliar sugestões
+                {resumo?.sugeridos ? ` (${resumo.sugeridos})` : ''}
+              </Button>
+            </>
+          )
+        }
+      />
+      <AbasDaTesouraria
+        abas={ABAS_DA_ADMINISTRATIVA}
+        atual="conciliacao"
+        texto={temIgreja && 'Marque um de cada lado para conciliar à mão.'}
       >
-        <ChurchScopeBar escopo={escopo} oQueMuda="a conciliação" />
-      </Header>
-      <AbasDaTesouraria abas={ABAS_DA_ADMINISTRATIVA} atual="conciliacao" />
+        {temIgreja && (
+          <SeletorDeIntervalo
+            compacto
+            value={intervalo}
+            onChange={(novo) => {
+              setIntervalo(novo);
+              setMarcado(NENHUM);
+            }}
+            semHora
+            sx={larguraDoPeriodo}
+          />
+        )}
+      </AbasDaTesouraria>
 
       {escopo.precisaEscolher ? (
         <Alert severity="info">
@@ -152,114 +191,50 @@ function Conciliacao() {
           Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por
           igreja.
         </Alert>
+      ) : isError && !data ? (
+        <ErroAoBuscar oQue="a conciliação" onTentar={() => refetch()} />
       ) : (
         <>
-          <StatusCards
-            isLoading={!data}
-            cards={[
+          <ResumoEmFaixa
+            carregando={!data}
+            itens={[
               {
-                title: 'Conciliados',
-                value: String(resumo?.conciliados ?? 0),
-                subtitle: 'Pares no período',
-                icon: <CheckCircle sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.success,
-                compact: true,
+                rotulo: 'Conciliados',
+                valor: String(resumo?.conciliados ?? 0),
+                apoio: 'Pares no período',
+                icone: <CheckCircleOutline />,
+                tom: 'certo',
               },
               {
-                title: 'Sugeridos',
-                value: String(resumo?.sugeridos ?? 0),
-                subtitle: 'Mesmo valor, datas próximas',
-                icon: <LinkIcon sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.info,
-                compact: true,
+                rotulo: 'Sugeridos',
+                valor: String(resumo?.sugeridos ?? 0),
+                apoio: 'Mesmo valor, datas próximas',
+                icone: <LinkIcon />,
+                tom: 'sugerido',
               },
               {
-                title: 'Só no banco',
-                value: String(resumo?.soBanco ?? 0),
-                subtitle: `Saldo ${formatCurrency(resumo?.valorSoBanco)}`,
-                icon: <AccountBalance sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.alert,
-                compact: true,
+                rotulo: 'Só no banco',
+                valor: String(resumo?.soBanco ?? 0),
+                apoio: `Saldo ${formatCurrency(resumo?.valorSoBanco)}`,
+                icone: <AccountBalanceOutlined />,
+                tom: 'atencao',
               },
               {
-                title: 'Só manual',
-                value: String(resumo?.soManual ?? 0),
-                subtitle: `Saldo ${formatCurrency(resumo?.valorSoManual)}`,
-                icon: <EditNote sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.alert,
-                compact: true,
+                rotulo: 'Só manual',
+                valor: String(resumo?.soManual ?? 0),
+                apoio: `Saldo ${formatCurrency(resumo?.valorSoManual)}`,
+                icone: <EditNote />,
+                tom: 'atencao',
               },
               {
-                title: 'Não consta no banco',
-                value: String(resumo?.naoConsta ?? 0),
-                subtitle: 'Manuais em espécie',
-                icon: <MoneyOff sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.pending,
-                compact: true,
+                rotulo: 'Não consta no banco',
+                valor: String(resumo?.naoConsta ?? 0),
+                apoio: 'Manuais em espécie',
+                icone: <MoneyOff />,
+                tom: 'neutro',
               },
             ]}
           />
-
-          <Paper
-            sx={{
-              ...superficieSx,
-              ...barraLarguraCheiaNoCelularSx,
-              p: 2,
-              mb: 2,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={2}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              <SeletorDeIntervalo
-                value={intervalo}
-                onChange={(novo) => {
-                  setIntervalo(novo);
-                  setMarcado(NENHUM);
-                }}
-                semHora
-                sx={{ width: 250 }}
-              />
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ flex: 1, minWidth: 160 }}
-              >
-                Marque um de cada lado para conciliar à mão.
-              </Typography>
-              {temBanco && (
-                <Button
-                  variant="outlined"
-                  startIcon={<Sync />}
-                  disabled={importar.isLoading}
-                  onClick={trazerDoBanco}
-                  sx={{
-                    textTransform: 'none',
-                    width: { xs: '100%', sm: 'auto' },
-                  }}
-                >
-                  {importar.isLoading ? 'Importando…' : 'Importar do banco'}
-                </Button>
-              )}
-              <Button
-                variant="contained"
-                startIcon={<CompareArrows />}
-                disabled={!resumo?.sugeridos || ocupado}
-                onClick={conciliarTudo}
-                sx={{
-                  textTransform: 'none',
-                  width: { xs: '100%', sm: 'auto' },
-                }}
-              >
-                Conciliar sugestões
-                {resumo?.sugeridos ? ` (${resumo.sugeridos})` : ''}
-              </Button>
-            </Stack>
-          </Paper>
 
           {!temBanco && pluggy && (
             <Alert severity="info" sx={{ mb: 2 }}>
@@ -268,13 +243,18 @@ function Conciliacao() {
             </Alert>
           )}
 
-          {data && !data.linhas.length ? (
-            <Alert severity="success" icon={<CheckCircle />}>
+          {!data ? (
+            <EsqueletoDoDiff
+              daqui={{ rotulo: 'Lançamentos manuais', icone: <EditNote /> }}
+              juntos="Banco e manuais"
+            />
+          ) : !data.linhas.length ? (
+            <Alert severity="success" icon={<CheckCircleOutline />}>
               Nenhum lançamento no período.
             </Alert>
           ) : (
             <DiffDaConciliacao
-              linhas={data?.linhas ?? []}
+              linhas={data.linhas}
               marcado={marcado}
               ocupado={ocupado || isFetching}
               onMarcar={(lado, l) =>
@@ -309,7 +289,7 @@ function Conciliacao() {
                 ? {
                     rotulo: 'Conciliar o par',
                     rotuloCurto: 'Conciliar',
-                    icone: <CompareArrows />,
+                    icone: <SyncAlt />,
                     onClick: () => parear(bancoMarcado.id, manualMarcado.id),
                   }
                 : undefined

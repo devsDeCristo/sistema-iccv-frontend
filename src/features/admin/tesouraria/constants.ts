@@ -82,6 +82,12 @@ export const MESES_CURTOS = [
 export const COR_ENTRADA = '#3cb043';
 export const COR_SAIDA = '#c81e28';
 
+/** O topo da administrativa é o mesmo nas três abas */
+export const FAIXA_DA_ADMINISTRATIVA = {
+  titulo: 'Tesouraria administrativa',
+  descricao: 'Dízimos, ofertas e as contas do dia a dia da igreja',
+};
+
 /**
  * As abas da tesouraria administrativa. Cada uma tem endereço próprio, e não
  * só estado da tela: dá para favoritar e mandar o link de "Dízimos" direto.

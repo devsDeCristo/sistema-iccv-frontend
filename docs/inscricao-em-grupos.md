@@ -49,6 +49,7 @@ Arquivo: `src/pages/events/details/index.tsx`.
 
 - **Inativo:** some, a não ser que a pessoa já esteja inscrita ou na espera nele.
 - **Agendado e encerrado:** aparecem, mas não podem ser escolhidos, com a etiqueta "Abre …" ou "Inscrições encerradas".
+- **Vindo de um ingresso da página do evento** (`?ingresso=<id do grupo>`): o grupo já vem marcado, se estiver aberto e a pessoa ainda não estiver nele.
 
 Arquivo: `src/features/admin/events/components/formSelectGroupRole.tsx`.
 

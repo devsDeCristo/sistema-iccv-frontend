@@ -1,40 +1,53 @@
 import {
-  alpha,
   Box,
-  Grid,
   IconButton,
   InputAdornment,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
-import { SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
-import { Input } from '../../../../components/input';
-import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { DateAndLocalFormType } from '../types';
 import { CancelOutlined, Clear, Place } from '@mui/icons-material';
+import { useFormContext } from 'react-hook-form';
 import GoogleMap from '../../../../components/mapWord';
-import { formatZipCode, removeMask } from '../../../../utils';
-import { EventStatus } from '../types';
+import { SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
 import { useBuscaCep } from '../../../../hooks/useBuscaCep';
-interface FormDateAndLocalProps {
-  status?: EventStatus;
-}
-function FormDateAndLocal({ status }: FormDateAndLocalProps) {
-  // data passada só é travada em evento aberto ao público; inativo e teste são
-  // rascunho, e nesses o admin precisa poder repetir uma data que já passou
-  const bloquearDatasPassadas = status === 'ACTIVE';
+import { formatZipCode, removeMask } from '../../../../utils';
+import { DateAndLocalFormType, EventStatus } from '../types';
+import { Campo } from './cadastro/campos';
+import { Bloco, TituloDoPasso } from './cadastro/pecas';
+
+const tresColunas = {
+  display: 'grid',
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) 108px',
+    md: 'repeat(3, minmax(0, 1fr))',
+  },
+  gap: 2,
+  // no celular, só a cidade e o número dividem a linha
+  '& > :not(.par)': { gridColumn: { xs: '1 / -1', md: 'auto' } },
+  '& > .largo': { gridColumn: { md: 'span 2' } },
+} as const;
+
+/** O endereço do mapa: o link colado ou o `src` do código de incorporação */
+const extractGoogleMapsSrc = (texto: string) =>
+  texto.startsWith('http')
+    ? texto
+    : (new DOMParser()
+        .parseFromString(texto, 'text/html')
+        .querySelector('iframe')
+        ?.getAttribute('src') ?? '');
+
+/** Passo 3: o período, o lugar e o mapa */
+function FormDateAndLocal({ status }: { status?: EventStatus }) {
   const {
-    control,
     setError,
     setValue,
     clearErrors,
+    watch,
     formState: { errors },
   } = useFormContext<DateAndLocalFormType>();
-  const linkMaps = useWatch({ control, name: 'linkMaps' });
-  const startDate = useWatch({ control, name: 'startDate' });
-  const endDate = useWatch({ control, name: 'endDate' });
-  const { buscar: buscarCep } = useBuscaCep();
+  const { linkMaps, startDate, endDate, zipCode } = watch();
+  const { buscar: buscarCep, buscando } = useBuscaCep();
+
   const fetchAddressByCep = async (cep: string) => {
     if (!cep) {
       clearErrors('zipCode');
@@ -61,268 +74,131 @@ function FormDateAndLocal({ status }: FormDateAndLocalProps) {
     setValue('city', resultado.endereco.city);
     setValue('state', resultado.endereco.state);
   };
-  const extractGoogleMapsSrc = (input?: string): string | null | undefined => {
-    if (!input) return null;
-
-    // Caso já seja um link direto
-    if (input.startsWith('http')) {
-      return input;
-    }
-
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(input, 'text/html');
-      const iframe = doc.querySelector('iframe');
-
-      return iframe?.getAttribute('src') ?? null;
-    } catch {
-      return null;
-    }
-  };
-  const theme = useTheme();
 
   return (
-    <Grid container spacing={1}>
-      <Grid item xs={12} md={12}>
-        <Typography variant="h6" fontSize={18}>
-          Data e local
-        </Typography>
-      </Grid>
-      {/* período e nome do local dividem a linha (com as duas datas num campo
-          só, o período sozinho deixava meia linha vazia), na mesma grade do
-          endereço: o período alinha com o CEP e o local com o Endereço */}
-      <Grid item xs={12} md={12}>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={4}>
-            {/* as duas datas num campo só: só dias, as duas obrigatórias */}
-            <SeletorDeIntervalo
-              label="Período do evento"
-              semHora
-              required
-              disablePast={bloquearDatasPassadas}
-              value={{ de: startDate ?? null, ate: endDate ?? null }}
-              onChange={({ de, ate }) => {
-                const opcoes = { shouldValidate: true, shouldDirty: true };
-                if (de) setValue('startDate', de, opcoes);
-                if (ate) setValue('endDate', ate, opcoes);
-              }}
-              error={!!(errors.startDate || errors.endDate)}
-              helperText={errors.startDate?.message ?? errors.endDate?.message}
-              sx={{ width: '100%' }}
-            />
-          </Grid>
-          <Grid item xs={12} md={8}>
-            <Controller
-              name="localName"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Nome do Local"
-                  value={value}
-                  onChange={onChange}
-                  error={!!errors.localName}
-                  errorMessage={errors.localName?.message}
-                />
-              )}
-            />
-          </Grid>
-        </Grid>
-      </Grid>{' '}
-      <Grid item xs={12} md={12}>
-        <Typography
-          variant="subtitle1"
-          // fontWeight={'500'}
-          // color="textSecondary"
-        >
-          Informações de endereço(opcional)
-        </Typography>
-      </Grid>{' '}
-      <Grid item xs={12} md={12}>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={4}>
-            <Controller
-              name="zipCode"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="CEP"
-                  placeholder="00000-000"
-                  value={formatZipCode(value)}
-                  onChange={(e) => {
-                    const cep = removeMask(e.target.value);
-                    onChange(cep);
-                    fetchAddressByCep(cep);
-                  }}
-                  error={!!errors.zipCode}
-                  errorMessage={errors.zipCode?.message}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={8}>
-            <Controller
-              name="address"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  spellCheck
-                  label="Endereço"
-                  value={value}
-                  onChange={onChange}
-                  error={!!errors.address}
-                  errorMessage={errors.address?.message}
-                  InputLabelProps={{ shrink: Boolean(value) }}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <Controller
-              name="city"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Cidade"
-                  value={value}
-                  onChange={onChange}
-                  error={!!errors.city}
-                  errorMessage={errors.city?.message}
-                  InputLabelProps={{ shrink: Boolean(value) }}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <Controller
-              name="neighborhood"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Bairro"
-                  value={value}
-                  onChange={onChange}
-                  error={!!errors.neighborhood}
-                  errorMessage={errors.neighborhood?.message}
-                  InputLabelProps={{ shrink: Boolean(value) }}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <Controller
-              name="number"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Número"
-                  value={value}
-                  onChange={onChange}
-                  error={!!errors.number}
-                  errorMessage={errors.number?.message}
-                  InputLabelProps={{ shrink: Boolean(value) }}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={12}>
-            <Controller
-              name="linkMaps"
-              control={control}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Link do Maps"
-                  value={value}
-                  onChange={(e) => {
-                    const extractedUrl = extractGoogleMapsSrc(e.target.value);
-                    onChange(extractedUrl);
-                  }}
-                  placeholder="Cole o link do Google Maps ou o código de incorporação (embed)"
-                  // error={
-                  //   !!errors.linkMaps ||
-                  //   (value && !value.includes('https://www.google.com/maps'))
-                  // }
-                  error={!!errors.linkMaps}
-                  errorMessage={errors.linkMaps?.message}
-                  {...(value
-                    ? {
-                        InputProps: {
-                          endAdornment: (
-                            <InputAdornment position="end">
-                              {errors.linkMaps ? (
-                                <CancelOutlined color="error" />
-                              ) : (
-                                <Tooltip title="Limpar">
-                                  <IconButton
-                                    // href={value}
-                                    // target="_blank"
-                                    sx={{ '&:hover': { color: 'error.main' } }}
-                                    onClick={() => {
-                                      onChange('');
-                                    }}
-                                  >
-                                    <Clear />
-                                  </IconButton>
-                                </Tooltip>
-                              )}
-                            </InputAdornment>
-                          ),
-                        },
-                      }
-                    : null)}
-                />
-              )}
-            />
-          </Grid>
-          <Grid item xs={12} md={12}>
-            {linkMaps ? (
-              <>
-                <GoogleMap linkMap={linkMaps} width={'100%'} />
-                <Typography variant="body2" color="textSecondary">
-                  Esse mapa é apenas uma pré-visualização. Interagir não irá
-                  alterar o link acima.
-                </Typography>
-              </>
-            ) : (
-              <Box
-                sx={{
-                  border: '1px solid',
-                  borderColor: alpha(theme.palette.text.secondary, 0.2),
-                  backgroundColor: alpha(theme.palette.text.secondary, 0.05),
-                  borderRadius: 1.5,
-                  height: { xs: 300, md: 200 },
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexDirection: 'column',
-                  gap: 1,
-                  padding: 4,
-                  textAlign: 'center',
-                }}
-              >
-                <Place
-                  sx={{ fontSize: 50, color: theme.palette.text.disabled }}
-                />
-                <Typography variant="body1" color="textPrimary">
-                  Insira o link do Google Maps para visualizar o mapa aqui.
-                </Typography>
-                <Typography variant="body2" color="textSecondary">
-                  Vá até o Google Maps, encontre o local desejado, clique em
-                  "Compartilhar" e depois na aba "Incorporar um mapa". Copie o
-                  código fornecido e cole no campo acima.
-                </Typography>
-              </Box>
-            )}
-          </Grid>
-        </Grid>
-      </Grid>
-    </Grid>
+    <>
+      <TituloDoPasso titulo="Data e local">
+        Quando começa, quando termina e como chegar.
+      </TituloDoPasso>
+
+      <Box sx={tresColunas}>
+        {/* data passada só é travada em evento aberto ao público: inativo e
+            teste são rascunho, e podem repetir uma data que já passou */}
+        <SeletorDeIntervalo
+          label="Período do evento"
+          semHora
+          disablePast={status === 'ACTIVE'}
+          value={{ de: startDate ?? null, ate: endDate ?? null }}
+          onChange={({ de, ate }) => {
+            const opcoes = { shouldValidate: true, shouldDirty: true };
+            if (de) setValue('startDate', de, opcoes);
+            if (ate) setValue('endDate', ate, opcoes);
+          }}
+          error={!!(errors.startDate || errors.endDate)}
+          helperText={errors.startDate?.message ?? errors.endDate?.message}
+          sx={{ width: '100%' }}
+        />
+        <Campo<DateAndLocalFormType>
+          className="largo"
+          name="localName"
+          label="Nome do local"
+          opcional
+          placeholder="Ex.: Sítio Boa Vista"
+        />
+      </Box>
+
+      <Bloco titulo="Endereço" nota="opcional">
+        <Box sx={tresColunas}>
+          <Campo<DateAndLocalFormType>
+            name="zipCode"
+            label="CEP"
+            contador={buscando && 'Buscando...'}
+            placeholder="00000-000"
+            inputProps={{ inputMode: 'numeric' }}
+            value={formatZipCode(zipCode)}
+            converte={(texto) => {
+              const cep = removeMask(texto);
+              fetchAddressByCep(cep);
+              return cep;
+            }}
+          />
+          <Campo<DateAndLocalFormType>
+            className="largo"
+            name="address"
+            label="Endereço"
+            spellCheck
+          />
+          <Campo<DateAndLocalFormType> name="neighborhood" label="Bairro" />
+          <Campo<DateAndLocalFormType>
+            className="par"
+            name="city"
+            label="Cidade"
+          />
+          <Campo<DateAndLocalFormType>
+            className="par"
+            name="number"
+            label="Número"
+          />
+        </Box>
+        <Campo<DateAndLocalFormType>
+          name="linkMaps"
+          label="Link do Google Maps"
+          placeholder="Cole o link ou o código de incorporação"
+          converte={extractGoogleMapsSrc}
+          InputProps={{
+            endAdornment: linkMaps && (
+              <InputAdornment position="end">
+                {errors.linkMaps && <CancelOutlined color="error" />}
+                <Tooltip title="Limpar">
+                  <IconButton
+                    aria-label="Limpar o link"
+                    onClick={() =>
+                      setValue('linkMaps', '', {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  >
+                    <Clear />
+                  </IconButton>
+                </Tooltip>
+              </InputAdornment>
+            ),
+          }}
+        />
+        {linkMaps ? (
+          <Box>
+            <GoogleMap linkMap={linkMaps} width="100%" height={200} />
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              Esse mapa é só uma prévia. Mexer nele não muda o link acima.
+            </Typography>
+          </Box>
+        ) : (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 1.5,
+              minHeight: 100,
+              px: 2,
+              py: 1.5,
+              borderRadius: '10px',
+              border: '2px dashed',
+              borderColor: 'border',
+              color: 'text.secondary',
+            }}
+          >
+            <Place />
+            <Typography sx={{ maxWidth: '36em', fontSize: 14 }}>
+              No Google Maps, abra o local, toque em{' '}
+              <strong>Compartilhar</strong> e em{' '}
+              <strong>Incorporar um mapa</strong>. Cole aqui e o mapa aparece.
+            </Typography>
+          </Box>
+        )}
+      </Bloco>
+    </>
   );
 }
 

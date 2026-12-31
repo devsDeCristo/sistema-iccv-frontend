@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
   Alert,
+  alpha,
   Box,
   IconButton,
   Stack,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import { Check, ContentCopy } from '@mui/icons-material';
 import { toast } from 'react-toastify';
@@ -32,7 +32,6 @@ interface Props {
  * navegador só joga o segredo no histórico.
  */
 function WebhookUrls({ integracao }: Props) {
-  const theme = useTheme();
   const [copiada, setCopiada] = useState<string | null>(null);
 
   if (!integracao.webhooks.length) return null;
@@ -51,29 +50,20 @@ function WebhookUrls({ integracao }: Props) {
     }
   };
 
-  const styles = {
-    linha: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 1,
-      p: 1,
-      borderRadius: 1,
-      border: `1px solid ${theme.palette.divider}`,
-      backgroundColor: theme.palette.background.default,
-    },
-    url: {
-      flex: 1,
-      minWidth: 0,
-      fontFamily: 'monospace',
-      fontSize: 12,
-      color: theme.palette.text.secondary,
-      wordBreak: 'break-all' as const,
-    },
-  };
-
   return (
-    <Stack spacing={1}>
-      <Typography variant="subtitle2" fontWeight={700}>
+    <Stack
+      gap={0.75}
+      sx={{
+        px: 1.75,
+        py: 1.5,
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: '12px',
+        bgcolor: ({ palette }) => alpha(palette.secondary.main, 0.07),
+        '& .MuiTypography-caption': { fontSize: 13 },
+      }}
+    >
+      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
         Cadastre no painel da {integracao.label}
       </Typography>
 
@@ -84,17 +74,41 @@ function WebhookUrls({ integracao }: Props) {
       )}
 
       {integracao.webhooks.map((webhook) => (
-        <Box key={webhook.key} sx={styles.linha}>
+        <Box
+          key={webhook.key}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            py: 1,
+            pl: 1.5,
+            pr: 0.5,
+            border: 1,
+            borderColor: 'border',
+            borderRadius: '8px',
+            bgcolor: 'background.paper',
+          }}
+        >
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="caption" color="text.secondary">
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               {webhook.label}
             </Typography>
-            <Typography sx={styles.url}>{webhook.url}</Typography>
+            <Typography
+              component="code"
+              sx={{
+                display: 'block',
+                fontFamily: 'monospace',
+                fontSize: 12,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {webhook.url}
+            </Typography>
           </Box>
 
           <Tooltip title={copiada === webhook.key ? 'Copiado' : 'Copiar'}>
             <IconButton
-              size="small"
+              aria-label={copiada === webhook.key ? 'Copiado' : 'Copiar'}
               onClick={() => copiar(webhook.url, webhook.key)}
             >
               {copiada === webhook.key ? (

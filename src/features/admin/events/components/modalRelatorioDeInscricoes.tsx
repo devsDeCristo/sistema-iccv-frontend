@@ -1,21 +1,17 @@
 import {
+  Box,
   Button,
   Checkbox,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
-  Stack,
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useGetEvents } from '../api/getEvents';
-import { EventDetails } from '../types';
+import { Event, EventDetails } from '../types';
 import { baixarPdfNaFila } from '../../../../utils/pdfNaFila';
-
-type EventoDoRelatorio = { id: string; name: string };
+import { Loading } from '../../../../components/loading';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
+import { EventoNaJanela } from './pecasDaLista';
 
 /**
  * Escolha dos grupos que entram no relatório de inscrições. Todos vêm
@@ -25,8 +21,8 @@ function ModalRelatorioDeInscricoes({
   evento,
   onFechar,
 }: {
-  /** evento escolhido; `null` fecha o diálogo */
-  evento: EventoDoRelatorio | null;
+  /** evento escolhido; `null` fecha a janela */
+  evento: Event | null;
   onFechar: () => void;
 }) {
   const { data, isLoading } = useGetEvents(
@@ -65,75 +61,86 @@ function ModalRelatorioDeInscricoes({
   };
 
   return (
-    <Dialog
+    <ResponsiveModal
       open={!!evento}
-      onClose={gerando ? undefined : onFechar}
-      fullWidth
-      maxWidth="xs"
-      PaperProps={{ sx: { borderRadius: 3 } }}
+      onClose={onFechar}
+      disableClose={gerando}
+      title="Relatório de inscrições"
+      maxWidth="sm"
+      actions={
+        <>
+          <Button size="large" onClick={onFechar} disabled={gerando}>
+            Cancelar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            onClick={gerar}
+            disabled={marcados.length === 0 || gerando}
+          >
+            {gerando ? 'Gerando…' : 'Gerar PDF'}
+          </Button>
+        </>
+      }
     >
-      <DialogTitle sx={{ fontWeight: 700, pb: 0.5 }}>
-        Relatório de inscrições
-      </DialogTitle>
-      <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Picos de inscrição e tempo até esgotar de cada grupo de{' '}
-          <strong>{evento?.name}</strong>. Escolha os grupos:
-        </Typography>
+      {evento && <EventoNaJanela event={evento} />}
+      <Typography sx={{ my: 1.5, fontSize: 14, color: 'text.secondary' }}>
+        O PDF mostra os picos de inscrição e o tempo até esgotar de cada grupo.
+      </Typography>
 
-        {isLoading ? (
-          <Stack alignItems="center" sx={{ py: 3 }}>
-            <CircularProgress size={24} />
-          </Stack>
-        ) : grupos.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            Este evento não tem grupos.
-          </Typography>
-        ) : (
-          <Stack>
+      {isLoading ? (
+        <Loading frase="Buscando os grupos" py={3} />
+      ) : grupos.length === 0 ? (
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          Este evento não tem grupos.
+        </Typography>
+      ) : (
+        <Box
+          role="group"
+          aria-label="Grupos do relatório"
+          sx={{
+            display: 'grid',
+            gap: 1,
+            gridTemplateColumns: { sm: 'repeat(2, minmax(0, 1fr))' },
+            '& .MuiFormControlLabel-root': {
+              m: 0,
+              minHeight: 44,
+              border: 1,
+              borderColor: 'border',
+              borderRadius: 2,
+            },
+            '& .MuiFormControlLabel-label': { fontSize: 14 },
+          }}
+        >
+          <FormControlLabel
+            label={<strong>Todos os grupos</strong>}
+            sx={{ gridColumn: '1 / -1' }}
+            control={
+              <Checkbox
+                checked={todos}
+                indeterminate={marcados.length > 0 && !todos}
+                onChange={() =>
+                  setMarcados(todos ? [] : grupos.map((g) => g.id!))
+                }
+              />
+            }
+          />
+          {grupos.map((grupo) => (
             <FormControlLabel
-              label={<strong>Todos</strong>}
+              key={grupo.id}
+              label={grupo.name}
               control={
                 <Checkbox
-                  checked={todos}
-                  indeterminate={marcados.length > 0 && !todos}
-                  onChange={() =>
-                    setMarcados(todos ? [] : grupos.map((g) => g.id!))
-                  }
+                  checked={marcados.includes(grupo.id!)}
+                  onChange={() => alternar(grupo.id!)}
                 />
               }
             />
-            {grupos.map((grupo) => (
-              <FormControlLabel
-                key={grupo.id}
-                label={grupo.name}
-                sx={{ ml: 2 }}
-                control={
-                  <Checkbox
-                    checked={marcados.includes(grupo.id!)}
-                    onChange={() => alternar(grupo.id!)}
-                  />
-                }
-              />
-            ))}
-          </Stack>
-        )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <Button color="inherit" onClick={onFechar} disabled={gerando}>
-          Cancelar
-        </Button>
-        <Button
-          variant="contained"
-          onClick={gerar}
-          disabled={marcados.length === 0 || gerando}
-        >
-          {gerando ? 'Gerando…' : 'Gerar PDF'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          ))}
+        </Box>
+      )}
+    </ResponsiveModal>
   );
 }
 
 export { ModalRelatorioDeInscricoes };
-export type { EventoDoRelatorio };

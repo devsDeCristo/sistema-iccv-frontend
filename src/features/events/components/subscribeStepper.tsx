@@ -1,116 +1,180 @@
-import { alpha, Box, Stack, Typography, useTheme } from '@mui/material';
-import { CheckRounded } from '@mui/icons-material';
-import { AZUL_VIVO, VIOLETA_VIVO } from '../../../themes';
+import { Box, ButtonBase, Theme, Typography, useTheme } from '@mui/material';
+import {
+  Check,
+  ConfirmationNumberOutlined,
+  GroupsOutlined,
+  LocalMallOutlined,
+} from '@mui/icons-material';
+import { CORES_DO_MODULO } from '../../../constants/coresDosModulos';
 
-/**
- * Onde a pessoa está dentro da inscrição.
- *
- * A tela tinha dois passos e não mostrava nenhum: dava para clicar em "Próximo"
- * sem saber quantos ainda viriam, e o botão "Finalizar" aparecia de surpresa.
- * A régua aqui responde as três perguntas de uma vez — o que já passou, onde
- * estou, o que falta.
- *
- * O passo atual é o único preenchido com o degradê do sistema; o que já passou
- * vira um certo na cor primária, e o que falta fica só de contorno. É a mesma
- * leitura de qualquer lista numerada: cheio é feito, vazio é futuro.
- */
-function SubscribeStepper({
-  passos,
-  atual,
-}: {
-  passos: string[];
+const ICONES = {
+  Grupos: GroupsOutlined,
+  Ingressos: ConfirmationNumberOutlined,
+  Produtos: LocalMallOutlined,
+};
+
+export type EtapaDaInscricao = keyof typeof ICONES;
+
+interface SubscribeStepperProps {
+  passos: EtapaDaInscricao[];
   /** 1-based, como os passos são contados no resto da tela */
   atual: number;
-}) {
+  /** Volta para uma etapa já feita; sem ela, as feitas não se clicam */
+  onVoltar?: () => void;
+}
+
+/** Os furinhos do picote entre uma etapa e outra */
+const furinho = (theme: Theme, emCima: boolean) => ({
+  content: '""',
+  position: 'absolute',
+  left: -7,
+  width: 12,
+  height: 6,
+  [emCima ? 'top' : 'bottom']: -1,
+  backgroundColor: theme.palette.background.default,
+  border: `1px solid ${theme.palette.divider}`,
+  [emCima ? 'borderTop' : 'borderBottom']: 0,
+  borderRadius: emCima ? '0 0 7px 7px' : '7px 7px 0 0',
+});
+
+/**
+ * Onde a pessoa está na inscrição: um ingresso picotado em etapas. No celular,
+ * só a etapa atual por extenso e uma barrinha para cada.
+ */
+function SubscribeStepper({ passos, atual, onVoltar }: SubscribeStepperProps) {
   const theme = useTheme();
+  const { primaria, secundaria } =
+    CORES_DO_MODULO.eventos[theme.palette.mode === 'dark' ? 'escuro' : 'claro'];
+  const papel = theme.palette.background.paper;
+  const suave = theme.palette.text.secondary;
+
+  const styles = {
+    caixa: {
+      borderRadius: '12px',
+      border: '1px solid',
+      borderColor: 'divider',
+      backgroundColor: papel,
+    },
+    noCelular: {
+      display: { xs: 'flex', sm: 'none' },
+      alignItems: 'center',
+      gap: 1.25,
+      px: 1.5,
+      pt: 1,
+      '& p': { fontSize: 13, color: suave },
+      '& strong': { fontSize: 16, fontWeight: 600 },
+    },
+    etapas: {
+      display: 'grid',
+      gridAutoFlow: 'column',
+      gridAutoColumns: 'minmax(0, 1fr)',
+      gap: { xs: 0.75, sm: 0 },
+      m: 0,
+      p: { xs: '8px 12px 12px', sm: 0 },
+      listStyle: 'none',
+    },
+    etapa: {
+      position: 'relative',
+      p: { sm: '5px' },
+      '& + &': {
+        borderLeft: { sm: `2px dashed ${theme.palette.border}` },
+        '&::before': {
+          ...furinho(theme, true),
+          display: { xs: 'none', sm: 'block' },
+        },
+        '&::after': {
+          ...furinho(theme, false),
+          display: { xs: 'none', sm: 'block' },
+        },
+      },
+    },
+    miolo: {
+      display: { xs: 'none', sm: 'flex' },
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 1.25,
+      width: '100%',
+      minHeight: 40,
+      px: 1,
+      borderRadius: '8px',
+      fontSize: 14,
+      fontWeight: 500,
+      color: suave,
+      transition: 'background-color .25s, color .25s',
+      '& svg': { fontSize: 22 },
+    },
+    feita: {
+      color: primaria,
+      '&:hover, &.Mui-focusVisible': {
+        backgroundColor: `color-mix(in srgb, ${secundaria} 12%, transparent)`,
+      },
+    },
+    agora: {
+      backgroundColor: `color-mix(in srgb, ${secundaria} 17%, ${papel})`,
+      color: 'text.primary',
+      fontWeight: 600,
+      '& svg': { color: primaria },
+    },
+    barrinha: {
+      display: { xs: 'block', sm: 'none' },
+      height: 7,
+      borderRadius: '7px',
+      transition: 'background-color .25s',
+    },
+  };
+
+  const depois = passos[atual];
 
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      sx={{ mb: 2.5, px: { xs: 0, sm: 0.5 } }}
-    >
-      {passos.map((passo, indice) => {
-        const numero = indice + 1;
-        const feito = numero < atual;
-        const agora = numero === atual;
-        const ultimo = numero === passos.length;
+    <Box component="nav" aria-label="Etapas da inscrição" sx={styles.caixa}>
+      <Box sx={styles.noCelular}>
+        <Typography>
+          {atual} de {passos.length}
+        </Typography>
+        <Typography component="strong">{passos[atual - 1]}</Typography>
+        <Typography sx={{ ml: 'auto' }}>
+          {depois ? `depois: ${depois.toLowerCase()}` : 'última etapa'}
+        </Typography>
+      </Box>
 
-        return (
-          <Stack
-            key={passo}
-            direction="row"
-            alignItems="center"
-            sx={{ flexGrow: ultimo ? 0 : 1, minWidth: 0 }}
-          >
-            <Stack
-              direction="row"
-              alignItems="center"
-              gap={1}
-              sx={{ minWidth: 0, flexShrink: 0 }}
+      <Box component="ol" sx={styles.etapas}>
+        {passos.map((passo, i) => {
+          const feita = i + 1 < atual;
+          const agora = i + 1 === atual;
+          const Icone = feita ? Check : ICONES[passo];
+          const clicavel = feita && !!onVoltar;
+          const corDaBarra = agora
+            ? primaria
+            : feita
+              ? `color-mix(in srgb, ${secundaria} 62%, ${papel})`
+              : `color-mix(in srgb, ${suave} 24%, transparent)`;
+
+          return (
+            <Box
+              component="li"
+              key={passo}
+              aria-current={agora ? 'step' : undefined}
+              sx={styles.etapa}
             >
-              <Box
+              <Box sx={{ ...styles.barrinha, backgroundColor: corDaBarra }} />
+              <ButtonBase
+                component={clicavel ? 'button' : 'div'}
+                disabled={!clicavel}
+                onClick={clicavel ? onVoltar : undefined}
                 sx={{
-                  width: 28,
-                  height: 28,
-                  flexShrink: 0,
-                  borderRadius: '50%',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: agora || feito ? '#fff' : 'text.secondary',
-                  border: agora || feito ? 'none' : '1px solid',
-                  borderColor: alpha(theme.palette.text.primary, 0.25),
-                  backgroundColor: feito
-                    ? theme.palette.primary.main
-                    : 'transparent',
-                  backgroundImage: agora
-                    ? `linear-gradient(120deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`
-                    : 'none',
-                  boxShadow: agora
-                    ? `0 6px 16px -8px ${alpha(AZUL_VIVO, 0.9)}`
-                    : 'none',
+                  ...styles.miolo,
+                  ...(feita && styles.feita),
+                  ...(agora && styles.agora),
                 }}
               >
-                {feito ? <CheckRounded sx={{ fontSize: 16 }} /> : numero}
-              </Box>
-
-              {/* no celular só o passo atual se apresenta por extenso: três
-                rótulos lado a lado não cabem sem virar reticências */}
-              <Typography
-                noWrap
-                sx={{
-                  fontSize: '0.8125rem',
-                  fontWeight: agora ? 700 : 500,
-                  color: agora ? 'text.primary' : 'text.secondary',
-                  display: {
-                    xs: agora ? 'block' : 'none',
-                    sm: 'block',
-                  },
-                }}
-              >
+                <Icone />
                 {passo}
-              </Typography>
-            </Stack>
-
-            {!ultimo && (
-              <Box
-                sx={{
-                  flexGrow: 1,
-                  height: 2,
-                  mx: 1.25,
-                  borderRadius: 999,
-                  backgroundColor: feito
-                    ? theme.palette.primary.main
-                    : alpha(theme.palette.text.primary, 0.14),
-                }}
-              />
-            )}
-          </Stack>
-        );
-      })}
-    </Stack>
+              </ButtonBase>
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
   );
 }
 

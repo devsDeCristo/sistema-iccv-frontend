@@ -11,10 +11,14 @@ function PageStyle({ children, sx }: PageProps) {
   const theme = useTheme();
   return (
     <Box
-      padding={4}
       width="100%"
       sx={[
-        { backgroundColor: theme.palette.background.default },
+        {
+          backgroundColor: theme.palette.background.default,
+          p: { xs: 2, sm: 3, lg: 4 },
+          // a barra do topo já afasta a página: a faixa do módulo fica perto
+          pt: { lg: 1 },
+        },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >

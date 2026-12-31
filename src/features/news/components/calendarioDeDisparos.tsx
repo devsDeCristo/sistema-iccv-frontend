@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
 import {
   alpha,
   Box,
-  Chip,
   Paper,
   Stack,
   Tooltip,
@@ -16,14 +14,10 @@ import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { ptBR } from 'date-fns/locale';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
+import CustomChip from '../../../components/customChip';
 import { superficieSx } from '../../../components/listPageStyles';
-import { useGetNewsCalendar } from '../api/getNewsCalendar';
-import { NewsCalendar } from '../types';
-
-/** Um disparo no calendário: feito (histórico) ou agendado (por vir) */
-type Disparo =
-  | ({ tipo: 'feito' } & NewsCalendar['feitos'][number])
-  | ({ tipo: 'agendado' } & NewsCalendar['agendados'][number]);
+import { chaveDoDia, Disparo } from '../useDisparos';
+import { quantos } from '../utils';
 
 const ORIGEM = {
   PUBLISH: 'Publicação',
@@ -31,63 +25,75 @@ const ORIGEM = {
   SCHEDULE: 'Agendado',
 };
 
-const chaveDoDia = (data: Date | string) => dayjs(data).format('YYYY-MM-DD');
-
-function Bolinha({ cor }: { cor: string }) {
-  return (
-    <Box
-      sx={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: cor }}
-    />
-  );
-}
-
-function Legenda({ cor, texto }: { cor: string; texto: string }) {
-  return (
-    <Stack direction="row" alignItems="center" gap={0.75}>
-      <Box
-        sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: cor }}
-      />
-      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-        {texto}
-      </Typography>
-    </Stack>
-  );
-}
+const PULO = {
+  '@keyframes pontoQuePula': { to: { transform: 'translateY(-3px)' } },
+  animation: 'pontoQuePula .7s infinite alternate',
+  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+};
 
 type DiaProps = PickersDayProps<Date> & {
-  disparosDoDia?: Map<string, Disparo[]>;
+  porDia?: Map<string, Disparo[]>;
+  /** A notícia embaixo do mouse na lista: os dias dela acendem */
+  emFoco?: string | null;
 };
 
 /**
  * O dia com uma bolinha por tipo de disparo: verde para o que já saiu, azul
  * para o que está agendado. A dica lista as notícias do dia.
  */
-function DiaDoCalendario({ disparosDoDia, ...props }: DiaProps) {
-  const theme = useTheme();
+function DiaDoCalendario({ porDia, emFoco, ...props }: DiaProps) {
+  const { palette } = useTheme();
   const disparos = props.outsideCurrentMonth
     ? undefined
-    : disparosDoDia?.get(chaveDoDia(props.day));
+    : porDia?.get(chaveDoDia(props.day));
+  const aceso = !!emFoco && !!disparos?.some((d) => d.news.id === emFoco);
 
-  const temFeito = disparos?.some((d) => d.tipo === 'feito');
-  const temAgendado = disparos?.some((d) => d.tipo === 'agendado');
+  const cores = [
+    disparos?.some((d) => d.tipo === 'feito') && palette.chips.success,
+    disparos?.some((d) => d.tipo === 'agendado') && palette.chips.info,
+  ].filter((cor): cor is string => !!cor);
 
   const dia = (
     <Box sx={{ position: 'relative' }}>
-      <PickersDay {...props} sx={disparos ? { fontWeight: 700 } : undefined} />
+      <PickersDay
+        {...props}
+        sx={{
+          pb: 0.5,
+          fontWeight: disparos ? 700 : 400,
+          ...(aceso &&
+            !props.selected && {
+              backgroundColor: alpha(palette.secondary.main, 0.22),
+            }),
+        }}
+      />
       {disparos && (
         <Stack
           direction="row"
-          gap={0.375}
+          gap="2px"
           sx={{
             position: 'absolute',
-            bottom: 3,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            bottom: 4,
+            left: 0,
+            right: 0,
+            justifyContent: 'center',
             pointerEvents: 'none',
           }}
         >
-          {temFeito && <Bolinha cor={theme.palette.chips.success} />}
-          {temAgendado && <Bolinha cor={theme.palette.chips.info} />}
+          {cores.map((cor) => (
+            <Box
+              key={cor}
+              sx={{
+                width: 5,
+                height: 5,
+                borderRadius: '50%',
+                backgroundColor: cor,
+                boxShadow: props.selected
+                  ? `0 0 0 1px ${palette.background.paper}`
+                  : 'none',
+                ...(aceso && PULO),
+              }}
+            />
+          ))}
         </Stack>
       )}
     </Box>
@@ -106,17 +112,17 @@ function DiaDoCalendario({ disparosDoDia, ...props }: DiaProps) {
 }
 
 function LinhaDoDisparo({ disparo }: { disparo: Disparo }) {
-  const theme = useTheme();
+  const { chips } = useTheme().palette;
 
   const situacao =
     disparo.tipo === 'agendado'
-      ? { texto: 'Agendado', cor: theme.palette.chips.info }
+      ? { texto: 'Agendado', cor: chips.info }
       : disparo.sent
         ? {
-            texto: `Enviado · ${disparo.sent} grupo(s)`,
-            cor: theme.palette.chips.success,
+            texto: `Enviado · ${quantos(disparo.sent, 'grupo', 'grupos')}`,
+            cor: chips.success,
           }
-        : { texto: 'Não saiu', cor: theme.palette.chips.canceled };
+        : { texto: 'Não saiu', cor: chips.canceled };
 
   const detalhe =
     disparo.tipo === 'agendado'
@@ -125,165 +131,205 @@ function LinhaDoDisparo({ disparo }: { disparo: Disparo }) {
         : 'Uma vez'
       : [
           ORIGEM[disparo.origin],
-          disparo.failed && `${disparo.failed} falha(s)`,
+          disparo.failed && quantos(disparo.failed, 'falha', 'falhas'),
           disparo.noLink && `${disparo.noLink} sem link`,
         ]
           .filter(Boolean)
           .join(' · ');
 
   return (
-    <Stack direction="row" alignItems="center" gap={1.5} sx={{ py: 1 }}>
+    <Box
+      component="li"
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: '44px minmax(0, 1fr)',
+        columnGap: 1,
+        py: 1,
+        '& + li': { borderTop: '1px solid', borderColor: 'divider' },
+      }}
+    >
       <Typography
+        component="time"
+        dateTime={disparo.at}
         sx={{
-          flexShrink: 0,
-          width: 44,
-          fontSize: '0.875rem',
+          fontSize: 14,
           fontWeight: 700,
           fontVariantNumeric: 'tabular-nums',
         }}
       >
         {dayjs(disparo.at).format('HH:mm')}
       </Typography>
-
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography noWrap sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
-          {disparo.news.title}
-        </Typography>
+      <Box sx={{ minWidth: 0 }}>
         <Typography
           noWrap
-          sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
+          title={disparo.news.title}
+          sx={{ fontSize: 14, fontWeight: 600 }}
         >
-          {detalhe}
+          {disparo.news.title}
         </Typography>
+        <Stack
+          direction="row"
+          alignItems="center"
+          flexWrap="wrap"
+          columnGap={1}
+          rowGap={0.5}
+          sx={{ mt: 0.5 }}
+        >
+          <CustomChip
+            size="small"
+            label={situacao.texto}
+            customColor={situacao.cor}
+          />
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            {detalhe}
+          </Typography>
+        </Stack>
       </Box>
-
-      <Chip
-        size="small"
-        label={situacao.texto}
-        sx={{
-          flexShrink: 0,
-          fontWeight: 600,
-          color: situacao.cor,
-          backgroundColor: alpha(situacao.cor, 0.12),
-        }}
-      />
-    </Stack>
+    </Box>
   );
+}
+
+interface CalendarioDeDisparosProps {
+  porDia: Map<string, Disparo[]>;
+  doDia: Disparo[];
+  carregando: boolean;
+  dia: Date;
+  onDia: (dia: Date) => void;
+  onMes: (mes: Date) => void;
+  emFoco: string | null;
 }
 
 /**
  * Calendário de disparos da tela de notícias: o que já saiu no WhatsApp e o
- * que está agendado, mês a mês. Ao lado, os disparos do dia escolhido.
+ * que está agendado, mês a mês, e os disparos do dia escolhido.
  */
-/** `churchId`: a igreja do seletor da tela — o calendário é dela */
-function CalendarioDeDisparos({ churchId }: { churchId: string }) {
-  const [mes, setMes] = useState(() => dayjs().startOf('month').toDate());
-  const [diaEscolhido, setDiaEscolhido] = useState(() => new Date());
-
-  const inicio = mes;
-  const fim = dayjs(mes).add(1, 'month').toDate();
-  const { data, isLoading } = useGetNewsCalendar(inicio, fim, churchId);
-
-  const disparosDoDia = useMemo(() => {
-    const mapa = new Map<string, Disparo[]>();
-    const todos: Disparo[] = [
-      ...(data?.feitos ?? []).map((d) => ({ ...d, tipo: 'feito' as const })),
-      ...(data?.agendados ?? []).map((d) => ({
-        ...d,
-        tipo: 'agendado' as const,
-      })),
-    ];
-
-    todos
-      .sort((a, b) => dayjs(a.at).valueOf() - dayjs(b.at).valueOf())
-      .forEach((disparo) => {
-        const chave = chaveDoDia(disparo.at);
-        mapa.set(chave, [...(mapa.get(chave) ?? []), disparo]);
-      });
-
-    return mapa;
-  }, [data]);
-
-  const doDia = disparosDoDia.get(chaveDoDia(diaEscolhido)) ?? [];
-  const tituloDoDia = dayjs(diaEscolhido)
-    .locale('pt-br')
-    .format('dddd, D [de] MMMM');
+function CalendarioDeDisparos({
+  porDia,
+  doDia,
+  carregando,
+  dia,
+  onDia,
+  onMes,
+  emFoco,
+}: CalendarioDeDisparosProps) {
+  const { palette } = useTheme();
 
   return (
-    // coluna estreita ao lado da lista de notícias: o calendário em cima e os
-    // disparos do dia embaixo
     <Paper
+      component="section"
+      aria-label="Calendário de disparos"
       sx={{
         ...superficieSx,
-        p: 2,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
+        display: 'grid',
+        // ao lado da lista (lg) e no celular, um embaixo do outro; na tela
+        // média, os disparos do dia ficam ao lado do mês
+        gridTemplateColumns: {
+          xs: 'minmax(0, 1fr)',
+          sm: '320px minmax(0, 1fr)',
+          lg: 'minmax(0, 1fr)',
+        },
+        gap: { xs: 1.5, sm: 3, lg: 1.5 },
+        p: { xs: 1.5, sm: 2 },
+        pt: 1,
+        position: { lg: 'sticky' },
+        top: { lg: 16 },
       }}
     >
       <Box>
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={ptBR}>
           <DateCalendar
-            value={diaEscolhido}
-            onChange={(dia: Date | null) => dia && setDiaEscolhido(dia)}
-            onMonthChange={(novo: Date) => setMes(novo)}
-            loading={isLoading}
+            value={dia}
+            onChange={(novo: Date | null) => novo && onDia(novo)}
+            onMonthChange={onMes}
+            loading={carregando}
             slots={{ day: DiaDoCalendario }}
             slotProps={{
-              day: { disparosDoDia } as Partial<PickersDayProps<unknown>>,
+              day: { porDia, emFoco } as Partial<PickersDayProps<unknown>>,
             }}
-            // O DateCalendar tem 320px fixos e encostava no canto quando o
-            // cartão ocupa a largura toda (tela menor, abaixo da lista). Aqui
-            // ele cresce até 460px, centralizado, com os dias maiores; na
-            // coluna estreita ao lado da lista (lg) volta ao tamanho padrão.
             sx={{
               width: '100%',
-              maxWidth: 460,
               height: 'auto',
               maxHeight: 'none',
-              mx: 'auto',
+              '& .MuiPickersCalendarHeader-root': { m: 0, p: 0, minHeight: 44 },
               '& .MuiPickersCalendarHeader-label': {
+                fontSize: 16,
+                fontWeight: 600,
                 textTransform: 'capitalize',
               },
+              '& .MuiPickersArrowSwitcher-button': {
+                width: { xs: 44, lg: 32 },
+                height: { xs: 44, lg: 32 },
+              },
               '& .MuiDayCalendar-header, & .MuiDayCalendar-weekContainer': {
-                justifyContent: 'space-around',
+                justifyContent: 'space-between',
               },
-              '& .MuiPickersDay-root, & .MuiDayCalendar-weekDayLabel': {
-                width: { xs: 36, sm: 44, lg: 36 },
-                height: { xs: 36, sm: 44, lg: 36 },
+              '& .MuiDayCalendar-weekDayLabel': {
+                width: { xs: 40, lg: 36 },
+                height: 24,
+                fontSize: 12,
               },
-              // seis semanas cabem sem cortar: (dia + 4px de margem) × 6
+              '& .MuiPickersDay-root': {
+                width: { xs: 40, lg: 36 },
+                height: { xs: 40, lg: 36 },
+                fontSize: 14,
+                fontVariantNumeric: 'tabular-nums',
+                '&:hover': {
+                  backgroundColor: alpha(palette.secondary.main, 0.14),
+                },
+                '&.Mui-selected': {
+                  color: 'background.paper',
+                  backgroundColor: 'primary.main',
+                },
+              },
+              // seis semanas cabem sem cortar
               '& .MuiPickersSlideTransition-root': {
-                minHeight: { xs: 240, sm: 288, lg: 240 },
+                minHeight: { xs: 264, lg: 240 },
               },
+              '& .MuiPickersYear-yearButton': { fontSize: 14 },
             }}
           />
         </LocalizationProvider>
 
-        <Stack direction="row" justifyContent="center" gap={2} sx={{ mt: 1 }}>
-          <Legenda cor="chips.success" texto="Enviado" />
-          <Legenda cor="chips.info" texto="Agendado" />
+        <Stack direction="row" justifyContent="center" gap={2} sx={{ mt: 0.5 }}>
+          {[
+            ['Enviado', palette.chips.success],
+            ['Agendado', palette.chips.info],
+          ].map(([texto, cor]) => (
+            <Stack key={texto} direction="row" alignItems="center" gap={1}>
+              <Box
+                sx={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  backgroundColor: cor,
+                }}
+              />
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                {texto}
+              </Typography>
+            </Stack>
+          ))}
         </Stack>
       </Box>
 
-      <Box sx={{ minWidth: 0, px: 1 }}>
+      <Box
+        aria-live="polite"
+        sx={{
+          minWidth: 0,
+          pt: 1.5,
+          borderTop: { xs: '1px solid', sm: 0, lg: '1px solid' },
+          borderColor: { xs: 'divider', lg: 'divider' },
+        }}
+      >
         <Typography
-          sx={{
-            mb: 1,
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
-            color: 'text.secondary',
-          }}
+          component="h3"
+          sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary' }}
         >
-          Disparos de {tituloDoDia}
+          Disparos de {dayjs(dia).locale('pt-br').format('dddd, D [de] MMMM')}
         </Typography>
 
         {doDia.length ? (
-          <Stack
-            divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}
-          >
+          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {doDia.map((disparo) => (
               <LinhaDoDisparo
                 key={
@@ -294,9 +340,16 @@ function CalendarioDeDisparos({ churchId }: { churchId: string }) {
                 disparo={disparo}
               />
             ))}
-          </Stack>
+          </Box>
         ) : (
-          <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+          <Typography
+            sx={{
+              mt: 1,
+              fontSize: 14,
+              lineHeight: 1.4,
+              color: 'text.secondary',
+            }}
+          >
             Nenhum disparo neste dia. Os dias marcados no calendário têm
             disparos enviados ou agendados.
           </Typography>

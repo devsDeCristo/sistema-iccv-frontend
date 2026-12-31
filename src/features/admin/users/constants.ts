@@ -16,7 +16,11 @@ export enum ENUM_OPTION_LEADERSHIP_POSITION {
   NOT_POSITION = 'Não',
 }
 
-export const REGISTER_USERS_SCHEMA = z.object({
+/** O campo com asterisco que a pessoa deixou vazio */
+const preenchido = () =>
+  z.string({ required_error: DEFAULT_MESSAGE }).min(1, DEFAULT_MESSAGE);
+
+const CADASTRO = z.object({
   fullName: z.string({
     required_error: DEFAULT_MESSAGE,
   }),
@@ -123,11 +127,20 @@ export const REGISTER_USERS_SCHEMA = z.object({
   /** como o consentimento estava ao abrir o formulário: só a mudança é enviada */
   consentimentoOriginal: z.boolean().optional(),
   eventId: z.string().optional(),
-}).superRefine((values, ctx) => {
+});
+
+function regrasDoCadastro(
+  values: z.infer<typeof CADASTRO>,
+  ctx: z.RefinementCtx
+) {
   if (values.sensitiveDataConsent) {
     for (const campo of ['diabetes', 'hypertensive'] as const) {
       if (values[campo] === undefined) {
-        ctx.addIssue({ code: 'custom', path: [campo], message: DEFAULT_MESSAGE });
+        ctx.addIssue({
+          code: 'custom',
+          path: [campo],
+          message: DEFAULT_MESSAGE,
+        });
       }
     }
   }
@@ -148,7 +161,35 @@ export const REGISTER_USERS_SCHEMA = z.object({
       path: ['guardianName'],
     });
   }
-});
+}
+
+export const REGISTER_USERS_SCHEMA = CADASTRO.superRefine(regrasDoCadastro);
+
+/**
+ * O mesmo cadastro com todo campo de asterisco exigido, para as telas que
+ * mostram o erro no próprio campo em vez do balão do navegador.
+ */
+export const CADASTRO_PREENCHIDO_SCHEMA = CADASTRO.extend({
+  fullName: preenchido(),
+  badgeName: preenchido(),
+  cpf: preenchido().min(14, 'CPF deve conter 11 digitos'),
+  cellphone: preenchido().min(15, 'Preencha um número válido'),
+  emergencyContact: preenchido().min(15, 'Preencha um número válido'),
+  profession: preenchido().min(
+    2,
+    'Profissão deve conter no mínimo 2 caracteres'
+  ),
+  zipCode: preenchido().length(8, 'CEP deve conter 8 dígitos'),
+  street: preenchido(),
+  number: preenchido(),
+  neighborhood: preenchido(),
+  city: preenchido(),
+  state: preenchido(),
+  indicatedBy: preenchido().min(
+    2,
+    'Indicado por deve conter no mínimo 2 caracteres'
+  ),
+}).superRefine(regrasDoCadastro);
 
 export const OPTIONS_BOOLEAN = [
   { value: 0, name: 'Não' },

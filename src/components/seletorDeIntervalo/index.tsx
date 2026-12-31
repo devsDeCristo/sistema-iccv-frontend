@@ -127,6 +127,7 @@ function Ponta({
   vazia,
   semHora,
   ativa,
+  compacto,
   onClick,
 }: {
   rotulo: string;
@@ -135,6 +136,7 @@ function Ponta({
   vazia: string;
   semHora: boolean;
   ativa: boolean;
+  compacto: boolean;
   onClick: () => void;
 }) {
   return (
@@ -163,10 +165,14 @@ function Ponta({
     >
       <Typography
         sx={{
-          fontSize: 11,
           fontWeight: 600,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
+          ...(compacto
+            ? { fontSize: 12 }
+            : {
+                fontSize: 11,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+              }),
           color: ativa ? 'primary.main' : 'text.secondary',
         }}
       >
@@ -180,7 +186,7 @@ function Ponta({
           display: 'flex',
           flexWrap: 'wrap',
           columnGap: 1,
-          fontSize: 15,
+          fontSize: compacto ? 14 : 15,
           fontWeight: 600,
           mt: 0.25,
           textAlign: 'left',
@@ -239,6 +245,7 @@ function SeletorDeIntervalo({
   required,
   error,
   helperText,
+  compacto = false,
   sx,
 }: {
   value: Intervalo;
@@ -255,6 +262,8 @@ function SeletorDeIntervalo({
   required?: boolean;
   error?: boolean;
   helperText?: ReactNode;
+  /** Na barra de uma lista: o nome vai dentro do campo, depois do calendário */
+  compacto?: boolean;
   /** do campo; a largura padrão é 260px */
   sx?: SxProps<Theme>;
 }) {
@@ -330,7 +339,7 @@ function SeletorDeIntervalo({
     <>
       <TextField
         size="small"
-        label={label}
+        label={compacto ? undefined : label}
         value={texto}
         required={required}
         error={error}
@@ -341,9 +350,18 @@ function SeletorDeIntervalo({
           setVista('day');
           setAncora(evento.currentTarget);
         }}
+        inputProps={compacto ? { 'aria-label': label } : undefined}
         InputProps={{
           readOnly: true,
-          endAdornment: (
+          startAdornment: compacto && (
+            <InputAdornment position="start" sx={{ gap: 1 }}>
+              <CalendarMonth sx={{ fontSize: 18 }} />
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {label}
+              </Typography>
+            </InputAdornment>
+          ),
+          endAdornment: !compacto && (
             <InputAdornment position="end">
               <CalendarMonth fontSize="small" />
             </InputAdornment>
@@ -386,6 +404,7 @@ function SeletorDeIntervalo({
               data={rascunho.de}
               vazia={maiuscula(semInicio ?? 'Escolha')}
               semHora={semHora}
+              compacto={compacto}
               ativa={ponta === 'de'}
               onClick={() => setPonta('de')}
             />
@@ -402,6 +421,7 @@ function SeletorDeIntervalo({
               data={rascunho.ate}
               vazia={maiuscula(semFim ?? 'Escolha')}
               semHora={semHora}
+              compacto={compacto}
               ativa={ponta === 'ate'}
               onClick={() => setPonta('ate')}
             />

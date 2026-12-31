@@ -22,56 +22,38 @@ Arquivos: `src/pages/admin/churches/routes/index.tsx`, `src/components/requireRo
 
 ## Lista de igrejas
 
-Grade de **cartões**, um por igreja, com busca por nome (contém, sem acento/caixa não
-verificados no front — é `includes` simples em minúsculas). Era uma tabela de
-cinco colunas para no máximo uma dúzia de igrejas, que no celular virava
-rolagem lateral.
+Cards (o padrão) ou tabela, com busca por nome sem diferenciar acento nem maiúscula. No celular são sempre cards.
 
-- **Colunas da grade:** uma no celular, duas no tablet, três na tela média e
-  quatro na grande.
-- **Acabamento:** o mesmo dos cards de resumo (`StatusCards`): aro e tinta
-  suave na cor da situação (verde ativa, laranja em teste, vermelho inativa),
-  e o cartão sobe um pouco no hover. Igreja inativa aparece esmaecida.
-- **Topo do cartão:** ícone de igreja na cor da situação e, à direita, o chip
-  da situação (ver abaixo). Embaixo, o nome (até duas linhas, depois
-  reticências; o nome inteiro na dica), o líder espiritual, com ícone de
-  pessoa ("Sem líder definido" quando não há), e o plano ("Plano Completo",
-  com os módulos na dica; "Sem plano" em laranja e negrito — sem plano a
-  igreja não tem módulo nenhum).
-- **Números:** um embaixo do outro, rótulo à esquerda e valor à direita —
-  quatro por linha deixa o cartão estreito demais para lado a lado. Eventos
-  (`_count.events`) e Administradores (`_count.users` — conta só quem entra no
-  painel dela, admin e tesouraria; inscrito não pertence a igreja nenhuma).
-  Ficam no pé do cartão: os da mesma linha da grade têm a mesma altura, então
-  os números alinham com nome curto ou longo.
-- **Carregando:** quatro cartões em esqueleto. **Vazio:** "Nenhuma igreja
-  cadastrada", ou "Nenhuma igreja com esse nome" com busca.
+- **Faixa:** três prédios com a quantidade de igrejas ativas, em teste e inativas (`ResumoDasIgrejas`) e "Nova igreja".
+- **Card** (`CartaoDaIgreja`): o prédio da igreja em cima e os dados embaixo — situação, nome (até duas linhas), líder ("Sem líder definido" quando não há), plano com os módulos na dica ("Sem plano" quando não há) e, no pé, eventos (`_count.events`) e administradores (`_count.users`: só quem entra no painel dela, admin e tesouraria). O card inteiro abre o painel.
+- **O prédio:** são quatro, e cada igreja tem sempre o mesmo, escolhido pelo `id` (`predioDe`, em `fachada.ts`). A cena acompanha o cadastro: andaime em teste, apagado e em cinza quando inativa, luzes acesas conforme o que já está preenchido. O desenho mora em `src/assets/igrejas/cenas.svg` e entra por `<use>` (`Cena`), então a lista não repete o SVG a cada card.
+- **Tabela** (`TabelaDeIgrejas`): as mesmas informações em colunas, para ordenar.
+- **Carregando:** quatro cards em esboço, ou linhas em esqueleto. **Vazio:** "Nenhuma igreja cadastrada", ou "Nenhuma igreja com esse nome" com busca. **Erro:** "Não deu para buscar as igrejas", com "Tentar de novo"; o resumo da faixa some, para não mostrar zero.
 
-Ações no rodapé do cartão ("Abrir painel" com texto, por ser o uso do dia a dia; editar e remover como ícones):
+Ações no menu de três pontos (`MenuDaIgreja`):
 
 - **Abrir painel:** leva para `/admin/igrejas/:churchId`, que
   renderiza a mesma `Home` que o admin daquela igreja vê ao entrar — não é uma
   tela separada, é a home real "de fora".
-- **Editar:** abre o formulário preenchido.
-- **Remover:** só habilitado quando a igreja não tem evento nem administrador
-  vinculado (`_count.events === 0 && _count.users === 0`); com vínculo, o
-  botão fica desabilitado com tooltip explicando o motivo ("Tem evento
+- **Editar igreja:** abre o formulário preenchido.
+- **Remover igreja:** só habilitado quando a igreja não tem evento nem administrador
+  vinculado; com vínculo, o motivo aparece no próprio menu ("Tem evento
   vinculado: removê-la apagaria os eventos junto" / "Tem administrador
-  vinculado: mude o perfil deles antes"). Confirmação via modal
-  (SweetAlert2) antes de excluir. O backend também recusa a remoção nesse
-  caso e devolve o motivo na mensagem, que sobe como toast — a checagem do
-  front é só para não deixar clicar à toa.
+  vinculado: mude o perfil deles antes"). Confirma numa janela em que o prédio
+  se apaga (`RemoverIgreja`). O backend também recusa a remoção nesse caso e
+  devolve o motivo na mensagem, que sobe como toast — a checagem do front é só
+  para não deixar clicar à toa.
 
-Arquivo: `src/features/admin/churches/index.tsx`.
+Arquivos: `src/features/admin/churches/index.tsx`, `src/features/admin/churches/fachada.ts`, `src/features/admin/churches/components/`.
 
 ## Cadastro de igreja
 
-Formulário em modal (`Dialog`), mesmo componente para criar e editar.
+Janela com a fachada no topo (`FormularioDaIgreja` em `JanelaFachada`), a mesma para criar e editar. O letreiro mostra o nome e o líder enquanto se preenche, e o prédio muda com a situação. Depois de salvar, o contorno do card acende por um instante.
 
 | Campo | Regra |
 | --- | --- |
 | **Nome** | obrigatório, mínimo 3 caracteres (validado no front antes de enviar) |
-| **Situação** | `ACTIVE`, `TEST` ou `INACTIVE` (ver tabela abaixo); igreja nova nasce sempre `ACTIVE` |
+| **Situação** | três opções lado a lado: `ACTIVE`, `TEST` ou `INACTIVE` (ver tabela abaixo); igreja nova nasce sempre `ACTIVE` |
 | **Líder espiritual** | opcional; busca por nome entre todos os usuários (`useGetUsers`, carregado só com o formulário aberto); pode ficar vazio (`null` desfaz o vínculo) |
 | **Plano** | select com os planos (`useGetPlanos`), cada um com o valor ("Completo · R$ 249,90/mês"), e "Sem plano"; a ajuda lista os módulos do plano escolhido, ou avisa que sem plano a igreja só tem o painel básico. Ver `docs/planos.md` |
 
@@ -85,7 +67,7 @@ Formulário em modal (`Dialog`), mesmo componente para criar e editar.
   líder; vincular outras pessoas como admin/tesouraria de uma igreja é feito
   na tela de Usuários.
 
-Arquivos: `src/features/admin/churches/index.tsx`, `src/features/admin/churches/api/saveChurch.ts`, `src/features/admin/churches/api/getChurches.ts`.
+Arquivos: `src/features/admin/churches/components/formularioDaIgreja.tsx`, `src/features/admin/churches/components/janelaFachada.tsx`, `src/features/admin/churches/api/saveChurch.ts`, `src/features/admin/churches/api/getChurches.ts`.
 
 ## Situação da igreja
 

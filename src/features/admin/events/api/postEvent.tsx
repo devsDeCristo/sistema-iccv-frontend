@@ -52,13 +52,14 @@ const postCreateEvent = ({ data, files }: PostCreateEventProps) => {
   if (data.churchId) formData.append('churchId', data.churchId);
 
   return apiClient
-    .post<boolean>(`/events`, formData, {
+    .post<{ id: string }>(`/events`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     })
     .then((response) => {
       handleResponseSuccess(response.data, 'Evento criado com sucesso!')();
+      return response.data;
     })
     .catch(handleResponseThrowError());
 };

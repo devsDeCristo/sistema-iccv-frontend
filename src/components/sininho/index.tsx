@@ -23,6 +23,7 @@ import {
   useNaoLidas,
   useNotificacoes,
 } from '../../features/notificacoes/api';
+import { ACAO } from '../../themes/cores';
 import { useIgrejaEscolhida } from '../../hooks/useIgrejaEscolhida';
 import {
   ChaveDoModulo,
@@ -120,15 +121,15 @@ export function Sininho() {
   return (
     <>
       <IconButton
-        size="small"
         aria-label={
           naoLidas ? `Notificações, ${naoLidas} não lidas` : 'Notificações'
         }
         aria-haspopup="true"
         onClick={(event) => setAnchorEl(event.currentTarget)}
         sx={{
-          color: '#fff',
-          '&:hover': { backgroundColor: alpha('#fff', 0.16) },
+          width: 44,
+          height: 44,
+          color: 'inherit',
           // preso no alto, como um sino de verdade
           '@keyframes balancarSino': {
             '0%, 100%': { transform: 'rotate(0)' },
@@ -146,18 +147,19 @@ export function Sininho() {
       >
         <Badge
           badgeContent={naoLidas}
-          color="error"
           max={99}
-          // o padrão do MUI (20px) cobria metade do sino de 22px; e, no canto
-          // do ícone, a bolinha saía acima dele: desce para encostar no sino
+          // no canto do ícone, para o número não cobrir o sino
           sx={{
             '& .MuiBadge-badge': {
-              height: 15,
-              minWidth: 15,
+              height: 18,
+              minWidth: 18,
               px: 0.5,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: 700,
-              top: 2,
+              top: -1,
+              right: -1,
+              color: ACAO.texto,
+              bgcolor: ACAO.fundo,
             },
           }}
         >
@@ -185,7 +187,6 @@ export function Sininho() {
             width: 380,
             maxWidth: 'calc(100vw - 32px)',
             maxHeight: 480,
-            borderRadius: 3,
           },
         }}
       >
@@ -243,7 +244,7 @@ export function Sininho() {
                   bgcolor: alpha(cores.secundaria, 0.14),
                 }}
               >
-                <Icone fontSize="small" />
+                <Icone sx={{ fontSize: 22 }} />
               </Box>
               <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                 <Typography

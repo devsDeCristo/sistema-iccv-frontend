@@ -1,12 +1,12 @@
+import { Box, Paper, Typography, useTheme } from '@mui/material';
 import {
   AccountBalanceWalletOutlined,
-  PendingActionsOutlined,
   PersonSearchOutlined,
+  ReceiptLongOutlined,
   ScheduleOutlined,
 } from '@mui/icons-material';
-import { useTheme } from '@mui/material';
-import { StatusCard, StatusCards } from '../../../../components/statusCards';
 import { formatCurrency } from '../../../../utils';
+import { coresDosDados } from '../coresDosDados';
 import { DashboardEvent, DashboardTreasury } from '../types';
 import { percentual } from '../utils';
 
@@ -16,18 +16,16 @@ interface TreasuryKpisProps {
 }
 
 /**
- * A régua da tesouraria: só dinheiro.
- *
- * Vagas, ritmo e lista de espera saíram — nada disso é decisão dele. O que
- * entrou, o que falta entrar, o que espera conferência e quantas pessoas
- * devem: as quatro perguntas que ele abre o painel para responder.
+ * A régua da tesouraria: só dinheiro. O que entrou, o que falta entrar, o que
+ * espera conferência e quantas pessoas devem.
  */
 export function TreasuryKpis({ events, treasury }: TreasuryKpisProps) {
-  const theme = useTheme();
+  const { palette } = useTheme();
+  const cores = coresDosDados(palette.mode);
 
   /**
    * Soma todos os eventos ativos, encerrados ou não: cobrança em aberto não
-   * deixa de existir porque o cursilho acabou — e é justamente a de evento
+   * deixa de existir porque o evento acabou — e é justamente a de evento
    * passado que costuma ficar esquecida.
    */
   const soma = (pegar: (event: DashboardEvent) => number) =>
@@ -35,56 +33,138 @@ export function TreasuryKpis({ events, treasury }: TreasuryKpisProps) {
 
   const recebido = soma((event) => event.finance.paid.amount);
   const previsto = soma((event) => event.finance.expected);
-  const aguardando = soma((event) => event.finance.waiting.amount);
-  const emAnalise = soma((event) => event.finance.inAnalysis.amount);
   const aConferir = soma((event) => event.finance.inAnalysis.count);
+  const { people, charges, amount } = treasury.debtors;
 
-  const cards: StatusCard[] = [
+  const cards = [
     {
-      title: 'Recebido',
-      value: formatCurrency(recebido),
-      subtitle: `${percentual(recebido, previsto)}% de ${formatCurrency(
-        previsto
-      )} cobrados`,
-      icon: <AccountBalanceWalletOutlined sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.success,
-      // dinheiro em 39px estoura a largura do card já na casa dos milhares
-      compact: true,
+      titulo: 'Recebido',
+      valor: formatCurrency(recebido),
+      legenda: `${percentual(recebido, previsto)}% de ${formatCurrency(previsto)} cobrados`,
+      Icone: AccountBalanceWalletOutlined,
+      cor: cores.verde,
     },
     {
-      title: 'A receber',
-      value: formatCurrency(aguardando),
-      subtitle: 'Cobranças em aberto nos eventos',
-      icon: <ScheduleOutlined sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.alert,
-      compact: true,
+      titulo: 'A receber',
+      valor: formatCurrency(soma((event) => event.finance.waiting.amount)),
+      legenda: 'Cobranças em aberto nos eventos',
+      Icone: ScheduleOutlined,
+      cor: cores.ocre,
     },
     {
-      title: 'A conferir',
-      value: formatCurrency(emAnalise),
-      subtitle: aConferir
-        ? `${aConferir} comprovante(s) esperando você`
-        : 'Nenhum comprovante na fila',
-      icon: <PendingActionsOutlined sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.pending,
-      compact: true,
+      titulo: 'A conferir',
+      valor: formatCurrency(soma((event) => event.finance.inAnalysis.amount)),
+      legenda:
+        aConferir === 0
+          ? 'Nenhum comprovante na fila'
+          : aConferir === 1
+            ? '1 comprovante esperando você'
+            : `${aConferir} comprovantes esperando você`,
+      Icone: ReceiptLongOutlined,
+      cor: cores.roxo,
     },
     {
-      /**
-       * Pessoas, e não valor: o valor já está em "a receber". O que este card
-       * acrescenta é o tamanho da lista que alguém vai ter que cobrar.
-       */
-      title: 'Devendo',
-      value: treasury.debtors.people,
-      subtitle: treasury.debtors.people
-        ? `${treasury.debtors.charges} cobrança(s) · ${formatCurrency(
-            treasury.debtors.amount
-          )}`
+      // pessoas, e não valor: é o tamanho da lista que alguém vai ter que cobrar
+      titulo: 'Devendo',
+      valor: people === 1 ? '1 pessoa' : `${people} pessoas`,
+      legenda: people
+        ? `${charges} ${charges === 1 ? 'cobrança' : 'cobranças'} · ${formatCurrency(amount)}`
         : 'Ninguém em aberto',
-      icon: <PersonSearchOutlined sx={{ fontSize: 20 }} />,
-      color: theme.palette.chips.canceled,
+      Icone: PersonSearchOutlined,
+      cor: cores.vermelho,
     },
   ];
 
-  return <StatusCards cards={cards} sx={{ mb: 0 }} />;
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gap: { xs: 1.25, sm: 1.5 },
+        gridTemplateColumns: {
+          xs: 'repeat(2, minmax(0, 1fr))',
+          lg: 'repeat(4, minmax(0, 1fr))',
+        },
+      }}
+    >
+      {cards.map(({ titulo, valor, legenda, Icone, cor }) => (
+        <Paper
+          key={titulo}
+          sx={{
+            p: { xs: 1.5, sm: 2 },
+            borderRadius: 3,
+            border: `1px solid color-mix(in srgb, ${cor} 34%, transparent)`,
+            backgroundImage: `linear-gradient(160deg, color-mix(in srgb, ${cor} 14%, transparent), transparent 72%)`,
+          }}
+        >
+          <Typography
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              fontSize: 14,
+              fontWeight: 500,
+              color: 'text.secondary',
+              '&::before': {
+                content: '""',
+                width: 8,
+                height: 8,
+                ml: 0.5,
+                borderRadius: '50%',
+                backgroundColor: cor,
+                boxShadow: `0 0 0 4px color-mix(in srgb, ${cor} 24%, transparent)`,
+              },
+            }}
+          >
+            {titulo}
+          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+              mt: 1,
+              mb: 0.5,
+            }}
+          >
+            <Typography
+              sx={{
+                fontSize: { xs: 16, sm: 24 },
+                lineHeight: 1.2,
+                fontWeight: 700,
+                letterSpacing: '-.02em',
+              }}
+            >
+              {valor}
+            </Typography>
+            <Box
+              aria-hidden
+              sx={{
+                display: { xs: 'none', xm: 'grid' },
+                placeItems: 'center',
+                flexShrink: 0,
+                width: { xs: 28, sm: 32 },
+                height: { xs: 28, sm: 32 },
+                borderRadius: '9px',
+                backgroundColor: cor,
+                color: 'background.paper',
+                '& svg': { fontSize: 18 },
+              }}
+            >
+              <Icone />
+            </Box>
+          </Box>
+          <Typography
+            sx={{
+              fontSize: { xs: 13, sm: 14 },
+              lineHeight: 1.35,
+              color: 'text.secondary',
+            }}
+          >
+            {legenda}
+          </Typography>
+        </Paper>
+      ))}
+    </Box>
+  );
 }

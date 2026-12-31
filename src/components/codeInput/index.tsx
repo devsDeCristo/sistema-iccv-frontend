@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, FormHelperText, useTheme } from '@mui/material';
-import { alpha } from '@mui/material/styles';
 
 interface CodeInputProps {
   /** Só os dígitos já preenchidos; buracos no meio são preservados na exibição. */
@@ -149,40 +148,45 @@ function CodeInput({
     preenche(colado.length >= length ? 0 : indice, colado);
   }
 
-  const estiloCaixa = (preenchida: boolean) => ({
-    flex: '1 1 0',
-    minWidth: 0,
-    height: { xs: 48, sm: 56 },
-    padding: 0,
-    textAlign: 'center' as const,
-    fontFamily: 'inherit',
-    fontSize: { xs: '1.125rem', sm: '1.375rem' },
-    fontWeight: 600,
-    color: 'text.primary',
-    backgroundColor: 'transparent',
-    border: '1px solid',
-    borderColor: error
-      ? 'error.main'
-      : preenchida
-      ? 'primary.main'
-      : 'divider',
-    borderRadius: 2,
-    outline: 'none',
-    caretColor: theme.palette.primary.main,
-    transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
-    '&:focus': {
-      borderColor: error ? 'error.main' : 'primary.main',
-      boxShadow: `0 0 0 3px ${alpha(
-        error ? theme.palette.error.main : theme.palette.primary.main,
-        0.18
-      )}`,
-    },
-    '&:disabled': { opacity: 0.6 },
-  });
+  const estiloCaixa = (indice: number, preenchida: boolean) => {
+    const cor = error ? 'error.main' : 'primary.main';
+
+    return {
+      flex: '1 1 0',
+      minWidth: 0,
+      height: 56,
+      padding: 0,
+      // as duas metades separadas: um número comprido se confere em grupos
+      ml: indice === length / 2 ? 0.75 : 0,
+      textAlign: 'center' as const,
+      fontFamily: 'inherit',
+      fontSize: 24,
+      fontWeight: 600,
+      color: 'text.primary',
+      backgroundColor: 'transparent',
+      border: '1px solid',
+      borderColor: error
+        ? 'error.main'
+        : preenchida
+          ? 'text.secondary'
+          : 'border',
+      borderRadius: '10px',
+      outline: 'none',
+      caretColor: theme.palette.primary.main,
+      transition: 'border-color .2s',
+      '&:focus': {
+        borderColor: cor,
+        boxShadow: `inset 0 0 0 1px ${
+          error ? theme.palette.error.main : theme.palette.primary.main
+        }`,
+      },
+      '&:disabled': { opacity: 0.6 },
+    };
+  };
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1 }, width: '100%' }}>
+      <Box sx={{ display: 'flex', gap: 0.75, width: '100%' }}>
         {caixas.map((digito, indice) => (
           <Box
             key={indice}
@@ -214,13 +218,17 @@ function CodeInput({
             onPaste={(evento: React.ClipboardEvent<HTMLInputElement>) =>
               aoColar(evento, indice)
             }
-            sx={estiloCaixa(!!digito)}
+            sx={estiloCaixa(indice, !!digito)}
           />
         ))}
       </Box>
 
       {errorMessage ? (
-        <FormHelperText error sx={{ mx: 1.75, mt: 0.75 }}>
+        <FormHelperText
+          error
+          role="alert"
+          sx={{ mx: 1.5, mt: 0.75, fontSize: 13, fontWeight: 500 }}
+        >
           {errorMessage}
         </FormHelperText>
       ) : null}

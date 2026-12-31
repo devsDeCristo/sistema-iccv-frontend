@@ -250,11 +250,11 @@ export function relatorioComComprador(
     { titulo: 'CPF', peso: 1.4 },
     { titulo: 'E-mail', peso: 2.2 },
     { titulo: 'Produto', peso: 1.6 },
-    { titulo: 'Variação', peso: 1 },
-    { titulo: 'Qtd.', peso: 0.6, numero: true },
-    { titulo: 'Compra', peso: 1.3 },
-    { titulo: 'Pagamento', peso: 1.1 },
-    { titulo: 'Entregue em', peso: 1.4 },
+    { titulo: 'Variação', peso: 0.9 },
+    { titulo: 'Qtd.', peso: 0.7, numero: true },
+    { titulo: 'Compra', peso: 1.35 },
+    { titulo: 'Pagamento', peso: 1.05 },
+    { titulo: 'Entregue em', peso: 1.8 },
   ];
 
   const linhas: LinhaDoRelatorio[] = pedidos.flatMap((pedido) =>

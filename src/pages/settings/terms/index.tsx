@@ -1,35 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  alpha,
   Alert,
+  alpha,
   Box,
   Button,
-  Card,
-  Chip,
-  CircularProgress,
-  FormControlLabel,
   IconButton,
-  Paper,
   Skeleton,
   Stack,
-  Switch,
+  SxProps,
   TextField,
+  Theme,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
-import {
-  Add,
-  DeleteOutline,
-  OpenInNew,
-  RestoreOutlined,
-} from '@mui/icons-material';
+import { Add, DeleteOutline, OpenInNew } from '@mui/icons-material';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
-import Swal from 'sweetalert2';
 import { toast } from 'react-toastify';
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
+import { ConfirmModal } from '../../../components/ConfirmModal';
+import { Bancada } from '../../../features/settings/shared/bancada';
+import { Assinatura, FolhaAssinada } from '../../../features/terms/desenhos';
+import { folhaDosTermos, textoDosTermos } from '../../../features/terms/folha';
+import { HistoricoDeVersoes } from '../../../features/terms/historicoDeVersoes';
+import { PublicarVersao } from '../../../features/terms/publicarVersao';
 import {
   useGetTermsVersions,
   usePublishTerms,
@@ -58,6 +53,72 @@ const FORMATOS = [
 ];
 const MAXIMO_DE_FRASES = 10;
 
+/** O Quill com a cara da página: a barra acompanha quem desce no texto */
+const editor: SxProps<Theme> = (theme) => ({
+  '& .ql-toolbar.ql-snow': {
+    position: 'sticky',
+    top: 0,
+    zIndex: 2,
+    p: '6px 16px 6px calc(var(--margem) - 12px)',
+    border: 'solid var(--borda)',
+    borderWidth: '1px 0',
+    backgroundColor: 'var(--outra)',
+    fontFamily: 'inherit',
+    '& button': { width: 36, height: 36, p: 1, borderRadius: 2 },
+    '& button:hover, & .ql-picker:hover': {
+      backgroundColor: alpha(theme.palette.secondary.main, 0.12),
+    },
+    '& button.ql-active': {
+      backgroundColor: alpha(theme.palette.secondary.main, 0.22),
+    },
+    '& .ql-picker': {
+      width: 124,
+      height: 36,
+      borderRadius: 2,
+      fontSize: 14,
+      color: theme.palette.text.primary,
+    },
+    '& .ql-picker-label': { display: 'flex', alignItems: 'center', border: 0 },
+    '& .ql-picker-options': {
+      borderRadius: 2,
+      borderColor: theme.palette.divider,
+      backgroundColor: theme.palette.background.paper,
+    },
+    // o Quill só tem os nomes em inglês
+    '& .ql-header :is(.ql-picker-label, .ql-picker-item)::before': {
+      content: '"Texto"',
+      fontSize: 14,
+      fontWeight: 500,
+    },
+    '& .ql-header [data-value="2"]::before': { content: '"Título"' },
+    '& .ql-header [data-value="3"]::before': { content: '"Subtítulo"' },
+    '& .ql-stroke': { stroke: theme.palette.text.secondary },
+    '& .ql-fill': { fill: theme.palette.text.secondary },
+    '& .ql-active .ql-stroke': { stroke: theme.palette.primary.main },
+    '& .ql-active .ql-fill': { fill: theme.palette.primary.main },
+  },
+  '& .ql-container.ql-snow': { border: 0, fontFamily: 'inherit' },
+  '& .ql-snow .ql-tooltip': {
+    zIndex: 3,
+    borderRadius: 2,
+    borderColor: theme.palette.divider,
+    color: theme.palette.text.primary,
+    backgroundColor: theme.palette.background.paper,
+    '& input': { color: 'inherit', backgroundColor: 'transparent' },
+  },
+  '& .ql-editor': {
+    ...textoDosTermos(theme),
+    // o marcador sai da borda da folha
+    overflow: 'visible',
+    minHeight: 420,
+    p: {
+      xs: '16px 16px 28px var(--margem)',
+      sm: '20px 40px 36px var(--margem)',
+    },
+    '& ul, & ol': { m: '0 0 12px', pl: 0 },
+  },
+});
+
 /**
  * Termos de Uso, editados pelo super admin ou dev.
  *
@@ -67,7 +128,6 @@ const MAXIMO_DE_FRASES = 10;
  * de texto não.
  */
 function TermsSettings() {
-  const theme = useTheme();
   const { data: versoes, isLoading, isError } = useGetTermsVersions();
   const vigente = versoes?.[0];
 
@@ -81,6 +141,8 @@ function TermsSettings() {
    */
   const [baseDaVigente, setBaseDaVigente] = useState<string | null>(null);
   const esperandoNormalizar = useRef(false);
+  /** A versão antiga à espera da confirmação para trocar o texto escrito */
+  const [trocarPor, setTrocarPor] = useState<VersaoDosTermos | null>(null);
 
   const carregar = (versao?: VersaoDosTermos) => {
     setTexto(versao?.content ?? '');
@@ -119,31 +181,18 @@ function TermsSettings() {
     },
   });
 
-  const confirmarPublicacao = () => {
-    Swal.fire({
-      title: 'Publicar nova versão?',
-      html: relevante
-        ? 'É uma <b>mudança relevante</b>: todos os usuários, inclusive você, terão que aceitar os termos de novo no próximo acesso.'
-        : 'É uma <b>correção</b>: o texto muda na página, mas ninguém precisa aceitar de novo.',
-      icon: relevante ? 'warning' : 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Publicar',
-      cancelButtonText: 'Cancelar',
-    }).then(({ isConfirmed }) => {
-      if (!isConfirmed) return;
-      publicar(
-        { content: texto, summary: resumo, requiresAcceptance: relevante },
-        {
-          onError: (erro: any) => {
-            toast.error(
-              [erro?.response?.data?.message].flat()[0] ??
-                'Não foi possível publicar. Tente novamente.'
-            );
-          },
-        }
-      );
-    });
-  };
+  const publicarVersao = () =>
+    publicar(
+      { content: texto, summary: resumo, requiresAcceptance: relevante },
+      {
+        onError: (erro: any) => {
+          toast.error(
+            [erro?.response?.data?.message].flat()[0] ??
+              'Não foi possível publicar. Tente novamente.'
+          );
+        },
+      }
+    );
 
   const trocarFrase = (indice: number, valor: string) =>
     setResumo((atual) => atual.map((f, i) => (i === indice ? valor : f)));
@@ -153,281 +202,296 @@ function TermsSettings() {
       <Header
         title="Termos de Uso"
         description="O texto que todos aceitam para usar a plataforma"
+        modulo="configuracoes"
+        lugarDaMarcaDagua={{ left: 476 }}
       >
-        <Button
-          variant="outlined"
-          startIcon={<OpenInNew />}
-          href="/termos"
-          target="_blank"
-          sx={{ textTransform: 'none', borderRadius: 2 }}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 3,
+            width: { xs: '100%', sm: 'auto' },
+          }}
         >
-          Ver página pública
-        </Button>
+          <Button
+            variant="outlined"
+            size="large"
+            startIcon={<OpenInNew />}
+            href="/termos"
+            target="_blank"
+            sx={{
+              flex: { xs: 1, sm: 'none' },
+              backgroundColor: 'background.paper',
+            }}
+          >
+            Ver página pública
+          </Button>
+          {/* a folha vigente, saindo da borda de baixo da faixa */}
+          {vigente && (
+            <Box
+              aria-hidden
+              sx={{
+                display: { xs: 'none', lg: 'block' },
+                alignSelf: 'flex-end',
+                width: 204,
+                height: 86,
+                mb: -2,
+                p: '12px 16px',
+                borderRadius: '6px 6px 0 0',
+                color: '#2b2630',
+                backgroundColor: '#fffdf6',
+                boxShadow: '5px -5px 0 -1px #d9cbb8',
+                fontSize: 16,
+                fontWeight: 600,
+                lineHeight: 1.4,
+                '& > span': { display: 'block', fontSize: 12, fontWeight: 400 },
+              }}
+            >
+              <span>Versão vigente</span>
+              {vigente.version}
+              <Assinatura sx={{ width: 78, mt: 0.25, color: '#2f4a86' }} />
+            </Box>
+          )}
+        </Box>
       </Header>
 
       {isLoading ? (
         <Stack gap={2}>
-          <Skeleton variant="rounded" height={90} />
+          <Skeleton variant="rounded" height={84} />
           <Skeleton variant="rounded" height={420} />
         </Stack>
       ) : isError ? (
         // sem as versões não há o que editar: melhor dizer do que abrir um
         // editor vazio, que publicaria um texto do zero
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
+        <Alert severity="error">
           Não foi possível carregar os Termos de Uso. Se o sistema acabou de ser
           atualizado, confira se as migrações do banco foram aplicadas.
         </Alert>
       ) : (
-        <Stack gap={2.5}>
-          {vigente && (
-            <Paper
-              elevation={0}
-              sx={{
-                p: 2,
-                borderRadius: 3,
-                border: `1px solid ${theme.palette.divider}`,
-              }}
-            >
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={700}
-                letterSpacing="0.06em"
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              lg: 'minmax(0, 1fr) 336px',
+            },
+            gap: { xs: 2, lg: 2.5 },
+            alignItems: 'start',
+          }}
+        >
+          <Stack gap={2} sx={{ minWidth: 0, pb: 2.5 }}>
+            <Alert severity="info">
+              Escreva em termos gerais — tipos de dados, finalidades,
+              responsabilidades. Não descreva o funcionamento do sistema, nomes
+              de fornecedores ou regras de negócio. Cada <b>Título</b> vira uma
+              seção do índice e é numerado sozinho na página.
+            </Alert>
+
+            <Box component="article" sx={folhaDosTermos}>
+              {vigente && (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    justifyContent: 'space-between',
+                    alignItems: { sm: 'flex-end' },
+                    gap: { xs: 0.5, sm: 2 },
+                    p: { xs: 2, sm: '20px 24px 16px var(--margem)' },
+                    fontSize: 14,
+                    color: 'text.secondary',
+                  }}
+                >
+                  <div>
+                    <Box sx={{ fontSize: 12 }}>Versão vigente</Box>
+                    <Box
+                      sx={{
+                        fontSize: 20,
+                        lineHeight: 1.3,
+                        fontWeight: 600,
+                        color: 'text.primary',
+                      }}
+                    >
+                      {vigente.version}
+                    </Box>
+                    Publicada em {formatDateTime(vigente.publishedAt)}
+                    {vigente.publishedBy
+                      ? ` por ${vigente.publishedBy.fullName}`
+                      : ''}
+                  </div>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: { sm: 'column' },
+                      alignItems: { xs: 'center', sm: 'flex-end' },
+                      columnGap: 1,
+                      flexShrink: 0,
+                      fontSize: 12,
+                      '& b': {
+                        fontSize: 16,
+                        fontWeight: 600,
+                        color: 'text.primary',
+                      },
+                    }}
+                  >
+                    <Assinatura sx={{ width: 69, color: 'secondary.main' }} />
+                    <b>{vigente.acceptances.toLocaleString('pt-BR')}</b>
+                    {vigente.acceptances === 1
+                      ? 'aceite registrado'
+                      : 'aceites registrados'}{' '}
+                    nesta versão
+                  </Box>
+                </Box>
+              )}
+
+              <Box
+                component="section"
+                sx={{
+                  m: { xs: '0 12px 16px', sm: '0 24px 20px var(--margem)' },
+                  p: { xs: 1.5, sm: '14px 12px 10px 18px' },
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: ({ palette }) =>
+                    alpha(palette.secondary.main, 0.26),
+                  backgroundColor: ({ palette }) =>
+                    alpha(palette.secondary.main, 0.08),
+                }}
               >
-                VERSÃO VIGENTE
-              </Typography>
-              <Typography sx={{ fontWeight: 700, mt: 0.25 }}>
-                {vigente.version} · publicada em{' '}
-                {formatDateTime(vigente.publishedAt)}
-                {vigente.publishedBy
-                  ? ` por ${vigente.publishedBy.fullName}`
-                  : ''}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {vigente.acceptances}{' '}
-                {vigente.acceptances === 1
-                  ? 'aceite registrado'
-                  : 'aceites registrados'}{' '}
-                nesta versão
-              </Typography>
-            </Paper>
-          )}
-
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
-            Escreva em termos gerais — tipos de dados, finalidades,
-            responsabilidades. Não descreva o funcionamento do sistema, nomes de
-            fornecedores ou regras de negócio. Cada <b>Título</b> vira uma seção
-            do índice e é numerado sozinho na página.
-          </Alert>
-
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2,
-              borderRadius: 3,
-              border: `1px solid ${theme.palette.divider}`,
-            }}
-          >
-            <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Em resumo</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              Frases curtas que aparecem no topo da página, antes do texto.
-            </Typography>
-            <Stack gap={1}>
-              {resumo.map((frase, indice) => (
-                <Stack key={indice} direction="row" gap={1} alignItems="center">
-                  <TextField
-                    fullWidth
-                    size="small"
-                    value={frase}
-                    inputProps={{ maxLength: 300 }}
-                    onChange={(evento) =>
-                      trocarFrase(indice, evento.target.value)
-                    }
-                  />
-                  <Tooltip title="Remover frase">
-                    <IconButton
-                      onClick={() =>
-                        setResumo((atual) =>
-                          atual.filter((_, i) => i !== indice)
+                <Typography
+                  component="h2"
+                  sx={{ fontSize: 16, fontWeight: 600 }}
+                >
+                  Em resumo
+                </Typography>
+                <Typography
+                  sx={{ mb: 0.75, fontSize: 13, color: 'text.secondary' }}
+                >
+                  Frases curtas que aparecem no topo da página, antes do texto.
+                </Typography>
+                {resumo.map((frase, indice) => (
+                  <Box
+                    key={indice}
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: '6px minmax(0, 1fr) auto',
+                      gap: 1,
+                      alignItems: 'center',
+                      '& > i': {
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        backgroundColor: 'secondary.main',
+                      },
+                    }}
+                  >
+                    <i />
+                    <TextField
+                      multiline
+                      variant="standard"
+                      value={frase}
+                      inputProps={{
+                        maxLength: 300,
+                        'aria-label': `Frase ${indice + 1} do resumo`,
+                      }}
+                      InputProps={{
+                        sx: {
+                          p: '8px',
+                          fontSize: { xs: 16, lg: 14 },
+                          lineHeight: 1.5,
+                        },
+                      }}
+                      onChange={(evento) =>
+                        // uma frase é uma linha só: Enter não quebra
+                        trocarFrase(
+                          indice,
+                          evento.target.value.replace(/\n/g, ' ')
                         )
                       }
-                    >
-                      <DeleteOutline fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </Stack>
-              ))}
-            </Stack>
-            <Button
-              startIcon={<Add />}
-              disabled={resumo.length >= MAXIMO_DE_FRASES}
-              onClick={() => setResumo((atual) => [...atual, ''])}
-              sx={{ mt: 1, textTransform: 'none' }}
-            >
-              Adicionar frase
-            </Button>
-          </Paper>
-
-          <Paper
-            elevation={0}
-            sx={{
-              borderRadius: 3,
-              border: `1px solid ${theme.palette.divider}`,
-              overflow: 'hidden',
-              '& .ql-toolbar': {
-                border: 'none',
-                borderBottom: `1px solid ${theme.palette.divider}`,
-              },
-              '& .ql-container': {
-                border: 'none',
-                fontSize: '0.975rem',
-                fontFamily: 'inherit',
-              },
-              '& .ql-editor': { minHeight: 420, lineHeight: 1.7 },
-              '& .ql-editor h2': { fontSize: '1.2rem', fontWeight: 800, mt: 2 },
-              '& .ql-editor h3': { fontSize: '1rem', fontWeight: 700 },
-              '& .ql-snow .ql-stroke': { stroke: theme.palette.text.secondary },
-              '& .ql-snow .ql-fill': { fill: theme.palette.text.secondary },
-              '& .ql-snow .ql-picker': { color: theme.palette.text.secondary },
-            }}
-          >
-            <ReactQuill
-              theme="snow"
-              value={texto}
-              onChange={editar}
-              modules={MODULOS}
-              formats={FORMATOS}
-            />
-          </Paper>
-
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2,
-              borderRadius: 3,
-              border: `1px solid ${alpha(
-                relevante ? theme.palette.warning.main : theme.palette.divider,
-                relevante ? 0.6 : 1
-              )}`,
-              backgroundColor: relevante
-                ? alpha(theme.palette.warning.main, 0.06)
-                : undefined,
-            }}
-          >
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              gap={2}
-              alignItems={{ sm: 'center' }}
-              justifyContent="space-between"
-            >
-              <FormControlLabel
-                sx={{ alignItems: 'flex-start', m: 0 }}
-                control={
-                  <Switch
-                    checked={relevante}
-                    onChange={(evento) => setRelevante(evento.target.checked)}
-                  />
-                }
-                label={
-                  <Box sx={{ pt: 0.75 }}>
-                    <Typography sx={{ fontWeight: 600 }}>
-                      Mudança relevante — exigir novo aceite de todos
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Marque quando mudar o que é coletado, para que serve, com
-                      quem é compartilhado, valores ou responsabilidades.
-                      Correção de texto não precisa.
-                    </Typography>
-                  </Box>
-                }
-              />
-              <Button
-                variant="contained"
-                disabled={!mudou || publicando}
-                onClick={confirmarPublicacao}
-                sx={{
-                  flexShrink: 0,
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  minWidth: 190,
-                }}
-              >
-                {publicando ? (
-                  <CircularProgress size={20} color="inherit" />
-                ) : (
-                  'Publicar nova versão'
-                )}
-              </Button>
-            </Stack>
-          </Paper>
-
-          <Card
-            elevation={0}
-            sx={{
-              borderRadius: 3,
-              border: `1px solid ${theme.palette.divider}`,
-            }}
-          >
-            <Box sx={{ p: 2, pb: 1 }}>
-              <Typography sx={{ fontWeight: 700 }}>Histórico</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Versões publicadas não mudam: cada aceite aponta para o texto
-                exato que a pessoa leu.
-              </Typography>
-            </Box>
-            {(versoes ?? []).map((versao) => (
-              <Stack
-                key={versao.id}
-                direction="row"
-                alignItems="center"
-                gap={1.5}
-                sx={{
-                  px: 2,
-                  py: 1.25,
-                  borderTop: `1px solid ${theme.palette.divider}`,
-                }}
-              >
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Stack
-                    direction="row"
-                    gap={1}
-                    alignItems="center"
-                    flexWrap="wrap"
-                  >
-                    <Typography sx={{ fontWeight: 700 }}>
-                      {versao.version}
-                    </Typography>
-                    {versao === vigente && (
-                      <Chip label="Vigente" size="small" color="primary" />
-                    )}
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={
-                        versao.requiresAcceptance
-                          ? 'Exigiu novo aceite'
-                          : 'Correção'
-                      }
                     />
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    {formatDateTime(versao.publishedAt)}
-                    {/* sem autor: a primeira versão veio da migration, e a conta
-                        de quem publicou pode ter sido apagada */}
-                    {` · ${versao.publishedBy ? `Publicado por ${versao.publishedBy.fullName}` : 'Publicado pelo sistema'}`}
-                    {` · ${versao.acceptances} ${versao.acceptances === 1 ? 'aceite' : 'aceites'}`}
-                  </Typography>
-                </Box>
-                <Tooltip title="Carregar este texto no editor">
-                  <IconButton onClick={() => carregar(versao)}>
-                    <RestoreOutlined fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-            ))}
-          </Card>
-        </Stack>
+                    <Tooltip title="Remover frase">
+                      <IconButton
+                        aria-label={`Remover a frase ${indice + 1}`}
+                        onClick={() =>
+                          setResumo((atual) =>
+                            atual.filter((_, i) => i !== indice)
+                          )
+                        }
+                      >
+                        <DeleteOutline fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                ))}
+                <Button
+                  size="large"
+                  startIcon={<Add />}
+                  disabled={resumo.length >= MAXIMO_DE_FRASES}
+                  onClick={() => setResumo((atual) => [...atual, ''])}
+                  sx={{ mt: 0.75 }}
+                >
+                  Adicionar frase
+                </Button>
+              </Box>
+
+              <Box sx={editor}>
+                <ReactQuill
+                  theme="snow"
+                  value={texto}
+                  onChange={editar}
+                  modules={MODULOS}
+                  formats={FORMATOS}
+                />
+              </Box>
+            </Box>
+          </Stack>
+
+          <Stack
+            gap={2}
+            sx={{
+              minWidth: 0,
+              position: { lg: 'sticky' },
+              top: 16,
+              // o histórico rola por dentro, e o Publicar fica sempre à vista
+              maxHeight: { lg: 'calc(100vh - 112px)' },
+            }}
+          >
+            <PublicarVersao
+              relevante={relevante}
+              onRelevante={setRelevante}
+              mudou={mudou}
+              publicando={publicando}
+              onPublicar={publicarVersao}
+            />
+            <HistoricoDeVersoes
+              versoes={versoes ?? []}
+              onCarregar={(versao) =>
+                mudou ? setTrocarPor(versao) : carregar(versao)
+              }
+            />
+          </Stack>
+        </Box>
       )}
+
+      <ConfirmModal
+        open={!!trocarPor}
+        onClose={() => setTrocarPor(null)}
+        onConfirm={() => {
+          carregar(trocarPor ?? undefined);
+          setTrocarPor(null);
+        }}
+        title="Trocar o texto do editor?"
+        arte={
+          <Bancada>
+            <FolhaAssinada relevante={false} sobreEscuro />
+          </Bancada>
+        }
+        message={
+          <>
+            O que você escreveu ainda não foi publicado e será trocado pelo
+            texto da versão <strong>{trocarPor?.version}</strong>.
+          </>
+        }
+        confirmLabel="Trocar"
+      />
     </PageStyle>
   );
 }

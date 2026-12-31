@@ -1,23 +1,23 @@
 import {
   Alert,
-  Backdrop,
+  alpha,
   Box,
   Button,
-  Chip,
-  Divider,
-  Fade,
-  FormControl,
   IconButton,
   MenuItem,
-  Modal,
-  Select,
   Stack,
   Switch,
   TextField,
   Tooltip,
   Typography,
+  useTheme,
 } from '@mui/material';
-import { Add, DeleteOutline } from '@mui/icons-material';
+import {
+  Add,
+  ChurchOutlined,
+  DeleteOutline,
+  Public,
+} from '@mui/icons-material';
 import { useEffect, useMemo, useState } from 'react';
 import { queryClient } from '../../../../config/lib/react-query/query-client';
 import { GET_USERS } from '../constants';
@@ -25,6 +25,7 @@ import { usePutUser } from '../api/putUser';
 import { User } from '../../../../types/user';
 import { Role, ROLE_LABELS } from '../../../../constants/roles';
 import { useRole } from '../../../../hooks/useRole';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { useGetChurches } from '../../churches/api/getChurches';
 
 interface ModalEditRoleProps {
@@ -38,6 +39,12 @@ interface ModalEditRoleProps {
 type Vinculo = { churchId: string; churchName: string; role: number };
 
 const PERFIS_DE_IGREJA = [Role.ADMIN, Role.TESOURARIA];
+
+const opcoesDePerfil = PERFIS_DE_IGREJA.map((perfil) => (
+  <MenuItem key={perfil} value={perfil}>
+    {ROLE_LABELS[perfil]}
+  </MenuItem>
+));
 
 /**
  * Permissões de uma pessoa.
@@ -56,6 +63,7 @@ function ModalEditRole({
   userId = '',
   user,
 }: ModalEditRoleProps) {
+  const theme = useTheme();
   const { isSuperAdmin, isDev, igrejasQueAdministra } = useRole();
 
   /**
@@ -190,239 +198,247 @@ function ModalEditRole({
     });
   };
 
-  const style = {
-    position: 'absolute' as const,
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    width: { xs: '92%', sm: 520 },
-    maxHeight: '90vh',
-    overflowY: 'auto' as const,
-    bgcolor: 'background.paper',
-    borderRadius: 3,
-    boxShadow: 14,
-    p: 3,
-  };
+  const laranja = theme.palette.warning.main;
 
   return (
-    <Modal
+    <ResponsiveModal
       open={open}
       onClose={handleClose}
-      closeAfterTransition
-      slots={{ backdrop: Backdrop }}
-      slotProps={{ backdrop: { timeout: 500 } }}
+      disableClose={salvando}
+      maxWidth="sm"
+      title={`Permissões de ${user?.fullName ?? ''}`}
+      actions={
+        <>
+          <Button size="large" onClick={handleClose} disabled={salvando}>
+            Cancelar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            onClick={salvar}
+            disabled={salvando || blockedByDev}
+          >
+            {salvando ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </>
+      }
     >
-      <Fade in={open}>
-        <Box sx={style}>
-          <Typography sx={{ fontSize: '1.125rem', fontWeight: 600 }}>
-            Permissões de {user?.fullName}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            A permissão é por igreja. A mesma pessoa pode ser admin de uma e
-            tesouraria de outra.
-          </Typography>
+      <Stack gap={2}>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          A permissão é por igreja. A mesma pessoa pode ser admin de uma e
+          tesouraria de outra.
+        </Typography>
 
-          <Divider sx={{ my: 2 }} />
+        {erro && <Alert severity="error">{erro}</Alert>}
 
-          <Stack gap={2}>
-            {erro && <Alert severity="error">{erro}</Alert>}
+        {blockedByDev && (
+          <Alert severity="warning">
+            Conta Dev: somente outro Dev altera este acesso.
+          </Alert>
+        )}
 
-            {blockedByDev && (
-              <Alert severity="warning">
-                Conta Dev: somente outro Dev altera este acesso.
-              </Alert>
+        {targetIsDev && !blockedByDev && (
+          <Alert severity="info">
+            Perfil Dev: atravessa todas as igrejas. Os vínculos abaixo não mudam
+            o acesso dele.
+          </Alert>
+        )}
+
+        {isSuperAdmin && !targetIsDev && (
+          <Box
+            component="label"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              px: 2,
+              py: 1.5,
+              cursor: 'pointer',
+              borderRadius: 3,
+              border: '1px solid',
+              borderColor: superAdmin ? alpha(laranja, 0.55) : 'border',
+              backgroundColor: superAdmin
+                ? alpha(laranja, 0.07)
+                : 'transparent',
+              transition: 'background-color .2s, border-color .2s',
+            }}
+          >
+            <Box
+              aria-hidden
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+                width: 36,
+                height: 36,
+                borderRadius: '10px',
+                color: laranja,
+                backgroundColor: alpha(laranja, 0.12),
+                '& svg': { fontSize: 20 },
+              }}
+            >
+              <Public />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                Super admin
+              </Typography>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                Atravessa todas as igrejas; não fica preso a nenhuma.
+              </Typography>
+            </Box>
+            <Switch
+              checked={superAdmin}
+              onChange={(evento) => setSuperAdmin(evento.target.checked)}
+            />
+          </Box>
+        )}
+
+        {!superAdmin && (
+          <Stack component="section" gap={1}>
+            <Typography component="h3" sx={{ fontSize: 16, fontWeight: 600 }}>
+              Vínculos
+            </Typography>
+
+            {!vinculos.length && (
+              <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                Sem vínculo: a pessoa é usuário comum e não entra no painel.
+              </Typography>
             )}
 
-            {targetIsDev && !blockedByDev && (
-              <Alert severity="info">
-                Perfil Dev: atravessa todas as igrejas. Os vínculos abaixo não
-                mudam o acesso dele.
-              </Alert>
-            )}
+            {vinculos.map((vinculo) => (
+              <Stack
+                key={vinculo.churchId}
+                direction="row"
+                alignItems="center"
+                gap={1}
+                sx={{
+                  py: 1,
+                  pl: 1.5,
+                  pr: 0.5,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: '10px',
+                }}
+              >
+                <ChurchOutlined sx={{ fontSize: 20, color: 'primary.main' }} />
+                <Typography
+                  noWrap
+                  title={vinculo.churchName}
+                  sx={{ flex: 1, fontSize: 14, fontWeight: 500 }}
+                >
+                  {vinculo.churchName}
+                </Typography>
+                <TextField
+                  select
+                  size="small"
+                  value={vinculo.role}
+                  disabled={blockedByDev}
+                  onChange={(evento) =>
+                    trocarPerfil(vinculo.churchId, Number(evento.target.value))
+                  }
+                  inputProps={{
+                    'aria-label': `Perfil em ${vinculo.churchName}`,
+                  }}
+                  sx={{ width: 136 }}
+                >
+                  {opcoesDePerfil}
+                </TextField>
+                <Tooltip title="Remover vínculo">
+                  <span>
+                    <IconButton
+                      color="error"
+                      disabled={blockedByDev}
+                      aria-label={`Remover vínculo com ${vinculo.churchName}`}
+                      onClick={() => remover(vinculo.churchId)}
+                      sx={{
+                        width: { xs: 44, lg: 36 },
+                        height: { xs: 44, lg: 36 },
+                      }}
+                    >
+                      <DeleteOutline sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              </Stack>
+            ))}
 
-            {isSuperAdmin && !targetIsDev && (
+            {/* uma igreja só entra uma vez: um perfil por igreja */}
+            {igrejasLivres.length > 0 ? (
               <Box
                 sx={{
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  alignItems: 'flex-end',
                   gap: 1,
+                  p: 1.5,
+                  borderRadius: '10px',
+                  backgroundColor: alpha(theme.palette.primary.main, 0.08),
                 }}
               >
-                <Box>
-                  <Typography sx={{ fontWeight: 500 }}>Super admin</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Atravessa todas as igrejas; não fica preso a nenhuma.
-                  </Typography>
-                </Box>
-                <Switch
-                  checked={superAdmin}
-                  onChange={(evento) => setSuperAdmin(evento.target.checked)}
-                />
-              </Box>
-            )}
-
-            {!superAdmin && (
-              <>
-                <Box>
+                <TextField
+                  select
+                  size="small"
+                  label="Igreja"
+                  value={novaIgreja}
+                  disabled={blockedByDev}
+                  onChange={(evento) => setNovaIgreja(evento.target.value)}
+                  SelectProps={{ displayEmpty: true }}
+                  sx={{ flex: '1 1 140px' }}
+                >
+                  <MenuItem value="">Escolha</MenuItem>
+                  {igrejasLivres.map((igreja) => (
+                    <MenuItem key={igreja.id} value={igreja.id}>
+                      {igreja.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                <TextField
+                  select
+                  size="small"
+                  label="Perfil"
+                  value={novoPerfil}
+                  disabled={blockedByDev}
+                  onChange={(evento) =>
+                    setNovoPerfil(Number(evento.target.value))
+                  }
+                  sx={{ flex: { xs: '1 1 120px', sm: '0 0 136px' } }}
+                >
+                  {opcoesDePerfil}
+                </TextField>
+                <Button
+                  variant="outlined"
+                  startIcon={<Add />}
+                  onClick={adicionar}
+                  disabled={blockedByDev}
+                  sx={{ width: { xs: '100%', sm: 'auto' } }}
+                >
+                  Adicionar
+                </Button>
+                {novaIgreja && (
                   <Typography
                     sx={{
-                      mb: 1,
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      letterSpacing: '0.07em',
-                      textTransform: 'uppercase',
+                      width: '100%',
+                      fontSize: 13,
                       color: 'text.secondary',
                     }}
                   >
-                    Vínculos
-                  </Typography>
-
-                  {!vinculos.length && (
-                    <Typography variant="body2" color="text.secondary">
-                      Sem vínculo: a pessoa é usuário comum e não entra no
-                      painel.
-                    </Typography>
-                  )}
-
-                  <Stack gap={1}>
-                    {vinculos.map((vinculo) => (
-                      <Box
-                        key={vinculo.churchId}
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <Chip
-                          label={vinculo.churchName}
-                          size="small"
-                          sx={{ maxWidth: 220 }}
-                        />
-                        <FormControl size="small" sx={{ minWidth: 150 }}>
-                          <Select
-                            value={vinculo.role}
-                            onChange={(evento) =>
-                              trocarPerfil(
-                                vinculo.churchId,
-                                Number(evento.target.value)
-                              )
-                            }
-                          >
-                            {PERFIS_DE_IGREJA.map((perfil) => (
-                              <MenuItem key={perfil} value={perfil}>
-                                {ROLE_LABELS[perfil]}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                        <Tooltip title="Remover vínculo">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => remover(vinculo.churchId)}
-                          >
-                            <DeleteOutline fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </Box>
-                    ))}
-                  </Stack>
-                </Box>
-
-                <Divider />
-
-                {/* uma igreja só entra uma vez: um perfil por igreja */}
-                {igrejasLivres.length > 0 ? (
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      gap: 1,
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <TextField
-                      select
-                      size="small"
-                      label="Igreja"
-                      value={novaIgreja}
-                      onChange={(evento) => setNovaIgreja(evento.target.value)}
-                      sx={{ minWidth: 200, flex: 1 }}
-                    >
-                      {igrejasLivres.map((igreja) => (
-                        <MenuItem key={igreja.id} value={igreja.id}>
-                          {igreja.name}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-
-                    <TextField
-                      select
-                      size="small"
-                      label="Perfil"
-                      value={novoPerfil}
-                      onChange={(evento) =>
-                        setNovoPerfil(Number(evento.target.value))
-                      }
-                      sx={{ minWidth: 150 }}
-                    >
-                      {PERFIS_DE_IGREJA.map((perfil) => (
-                        <MenuItem key={perfil} value={perfil}>
-                          {ROLE_LABELS[perfil]}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-
-                    <Button
-                      variant="outlined"
-                      startIcon={<Add />}
-                      onClick={adicionar}
-                    >
-                      Adicionar
-                    </Button>
-
-                    {novaIgreja && (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ width: '100%' }}
-                      >
-                        Este vínculo entra ao clicar em Adicionar — e também se
-                        você salvar direto.
-                      </Typography>
-                    )}
-                  </Box>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">
-                    {igrejasDisponiveis.length
-                      ? 'Todas as igrejas que você administra já estão na lista.'
-                      : 'Você não administra nenhuma igreja para conceder permissão.'}
+                    Este vínculo entra ao clicar em Adicionar — e também se você
+                    salvar direto.
                   </Typography>
                 )}
-              </>
+              </Box>
+            ) : (
+              <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                {igrejasDisponiveis.length
+                  ? 'Todas as igrejas que você administra já estão na lista.'
+                  : 'Você não administra nenhuma igreja para conceder permissão.'}
+              </Typography>
             )}
-
-            <Divider />
-
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-              <Button color="inherit" onClick={handleClose}>
-                Cancelar
-              </Button>
-              <Button
-                variant="contained"
-                onClick={salvar}
-                disabled={salvando || blockedByDev}
-              >
-                Salvar
-              </Button>
-            </Box>
           </Stack>
-        </Box>
-      </Fade>
-    </Modal>
+        )}
+      </Stack>
+    </ResponsiveModal>
   );
 }
 

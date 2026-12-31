@@ -58,6 +58,8 @@ mostra e permite configurar.
 - **Só os gateways cadastrados** (`configured`) aparecem na grade, o que recebe primeiro. O último card, tracejado, é **Adicionar gateway** (`adicionarGateway.tsx`): abre a lista dos ainda não cadastrados (logo, selo "Em teste", resumo, formas e tabela de taxas, para comparar) e escolher um abre o formulário de credenciais. Com todos cadastrados o card some. Remover as credenciais tira o gateway da grade e o devolve à lista.
 - **Saiu a faixa "Recebendo agora":** com só os cadastrados na grade, o cartão que recebe (borda e fundo verdes, sempre o primeiro) já responde para onde vai o dinheiro. Sem gateway padrão, a seção abre com o aviso de que os inscritos não conseguem pagar pelo sistema.
 
+- **Desenho:** cada gateway é uma maquininha (`maquininha.tsx`), acesa na que recebe; a borda de baixo da faixa do topo imprime por onde a igreja recebe (`impressora.tsx`); a tabela de taxas sai como cupom (`cupom.tsx`).
+
 ### A grade de gateways
 
 - **Um cartão por gateway cadastrado**, mostrando: nome/logo, situação, resumo, etiquetas com os métodos de pagamento que a integração oferece pela API (vêm do backend, `paymentMethods`), tabela de taxas quando houver uma levantada, e as ações disponíveis. Até nov/2026 a tabela substituía as etiquetas; passaram a aparecer as duas porque respondem perguntas diferentes (o que a integração aceita × quanto o gateway cobra).
@@ -114,17 +116,17 @@ Arquivo: `src/features/settings/payments/constants.ts` (`PROVIDER_PRICING`), `sr
 
 ## Integrações (`/configuracoes/integracoes`)
 
-Serviços externos ligados a cada igreja, escolhida no alternador do topo (admin e tesouraria: a Pluggy alimenta o módulo da tesouraria). A tela é uma grade de cards, no molde dos gateways em Pagamentos (um por linha no celular, dois no tablet, três na tela grande); hoje só a Pluggy, e a próxima integração entra como mais um card.
+Serviços externos ligados a cada igreja, escolhida no alternador do topo (admin e tesouraria: a Pluggy alimenta o módulo da tesouraria). Hoje só a Pluggy; a próxima integração entra como mais um cartão embaixo. O topo da página repete a situação (`situacaoDaPluggy.ts`).
 
 - **Card da Pluggy** (`src/features/settings/integrations/pluggyIntegration.tsx`): marca, nome e a situação numa linha só, com o pontinho colorido:
   - **Não configurada** (cinza);
   - **Desligada** (cinza, marca acinzentada);
-  - **Conectada · N bancos** (verde; o card ganha borda e fundo levemente verdes, como o gateway que recebe);
+  - **Conectada · N bancos** (verde, com a borda do cartão também verde);
   - **Reconectar no MeuPluggy** (âmbar), quando a Pluggy avisa que um banco pede reconexão;
   - **Indisponível no servidor** (vermelho), sem a chave de cifragem (`PAYMENT_CREDENTIALS_KEY`).
   
-  Embaixo, o que ela faz em duas linhas fixas e a hora da última leitura do extrato ("Última leitura há 2 horas"), que muda a cada "Importar do banco" em Tesouraria › Administrativa (ver `docs/tesouraria.md`). No rodapé, Configurar (ou Editar) e o teste de conexão; no menu ⋮, Remover integração (com confirmação; os bancos continuam conectados no MeuPluggy).
-- **Altura fixa:** nada que acontece muda a altura do card. O resultado do teste (banco a banco: nome, situação e contas, ou o erro) flutua ancorado no botão, e a configuração abre numa janela — para a grade não pular quando houver outros cards ao lado.
+  Ao lado (em cima, no celular), o caminho do extrato (`caminhoDosBancos.tsx`): os bancos, a Pluggy e o livro da tesouraria — ou os três livros, com os bancos divididos. São três bancos à vista e o resto vira "+N bancos". Embaixo, o que ela faz e a hora da última leitura do extrato ("Última leitura há 2 horas"), que muda a cada "Importar do banco" em Tesouraria › Administrativa (ver `docs/tesouraria.md`). No rodapé, Configurar (ou Editar) e o teste de conexão; no menu ⋮, Remover integração (com confirmação; os bancos continuam conectados no MeuPluggy).
+- **Teste de conexão:** o resultado (banco a banco: nome, situação e contas, ou o erro) flutua ancorado no botão, e cada cartão do desenho ganha o nome do banco e o sinal de certo ou errado.
 - **Configuração** (`pluggyForm.tsx`, `ResponsiveModal`): Client ID e Client Secret do dashboard da Pluggy (em branco mantém o gravado; o secret é campo de senha), os bancos conectados e "Integração ativa".
 - **Bancos conectados (Item IDs):** um campo por banco ("Banco 1 · Item ID", "Banco 2 · Item ID"…), cada um com a lixeira ao lado, e "Adicionar banco" embaixo (o campo novo já vem com o cursor). Colar vários IDs de uma vez num campo (por linha, vírgula ou espaço) abre um campo para cada. Vazios saem e repetidos contam uma vez ao salvar; com um só campo, a lixeira só limpa ele. Salvar fecha a janela; Cancelar descarta o que foi digitado. Sem a chave de cifragem, a janela mostra o alerta e não salva.
 - **Bancos e tesourarias:** acima dos Item IDs, a escolha entre **sem restrição de tesouraria** (todo o extrato é da Administrativa, e as tesourarias de evento e de congregação distribuem dele) e **bancos divididos por tesouraria** (cada banco ganha um select com a tesouraria dele: Administrativa, Eventos ou Congregações; a escolha é guardada pelo Item ID, e não pela posição). **É salva** junto com os Item IDs (`splitByTreasury` e `itemAccounts`), e salvar reconta a conta dos movimentos já importados pelo banco de onde vieram. O extrato dos bancos de Eventos é o que a conciliação de cada tesouraria de evento distribui (ver `docs/tesouraria.md`), e o dos bancos de Congregações, o que a de cada congregação distribui (`docs/tesouraria-congregacoes.md`). Com os bancos divididos, aparece também a **conta das congregações**, travada em "Uma conta para todas as congregações" ("Uma conta por congregação" fica à vista, desligada, "em breve").
@@ -142,10 +144,12 @@ intervalo entre eles.
 
 - **Sem igreja vinculada:** mostra aviso informativo, sem o painel de conexão.
 - **Estados da sessão (`WhatsappStatus`):** `DISCONNECTED` (sem número, nada sai nos grupos), `CONNECTING` (pareamento em andamento, aguardando confirmação no celular) e `CONNECTED` (ativo, com número, nome do WhatsApp e data de conexão exibidos).
+- **Número de origem:** o celular da igreja, o número, a situação e o caminho até os grupos (`redeDeGrupos.tsx`). O balão no topo da página repete o número (`balaoDoNumero.tsx`).
+- **Guia no celular** (`telasDoGuia.tsx`): cada passo mostra a tela correspondente do aparelho. Anda sozinho; para quando a pessoa clica num passo, digita o número ou o código chega.
 - **Dois caminhos de pareamento**, em abas: **QR code** (renderizado a partir de um texto que o servidor devolve, com `qrcode.react`; o código se renova sozinho e a tela consulta o status a cada 3s enquanto conecta, para não deixar o QR na tela vencido) e **código por número de telefone** (a pessoa digita DDI+DDD+número, o servidor devolve um código de 8 caracteres para digitar no celular).
 - **Aviso fixo "Qual número conectar":** informativo, sem tom de alerta — a conexão funciona como o WhatsApp Web (o sistema vira um aparelho conectado ao número) e o indicado é um número do ministério, como o da secretaria, separado das conversas pessoais. Cita o bloqueio uma vez, como consequência de o envio ser automático (o WhatsApp pode entender o número como um bot), e não fala em denúncia nem em perda de conversas: o texto antigo assustava, e a intenção é só dar ciência.
 - **Cancelar pareamento:** disponível enquanto está em `CONNECTING`; volta a tela ao estado inicial (some QR/código, limpa número digitado).
-- **Desconectar:** disponível só quando `CONNECTED`; some a sessão e o próximo uso exige novo pareamento.
+- **Desconectar:** disponível só quando `CONNECTED`, com confirmação; some a sessão e o próximo uso exige novo pareamento.
 - **Trocar de igreja** reinicia o formulário de pareamento (número digitado e aba voltam ao padrão) — evita parear o telefone errado na igreja errada.
 - **Aviso de canal fora do ar** (`WhatsappOfflineAlert`, usado fora desta tela, ex. ao publicar notícia): avisa quando não há número conectado ou o pareamento ainda não terminou, com atalho para `/configuracoes/disparadores`. Regras de envio de notícia por WhatsApp em si (fila, intervalo entre grupos etc.) ficam em `ic-backend docs/noticias-e-whatsapp.md`.
 

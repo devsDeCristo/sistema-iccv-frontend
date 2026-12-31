@@ -6,6 +6,7 @@ import {
   handleResponseThrowError,
 } from '../../../../utils/service';
 import { ChurchStatus, GET_CHURCHES } from '../constants';
+import { Church } from './getChurches';
 
 interface SaveChurchParams {
   /** Sem id é criação; com id é edição */
@@ -29,6 +30,7 @@ const saveChurch = ({ id, ...corpo }: SaveChurchParams) => {
         response.data,
         id ? 'Igreja atualizada!' : 'Igreja criada!'
       )();
+      return response.data as Church;
     })
     .catch(handleResponseThrowError());
 };

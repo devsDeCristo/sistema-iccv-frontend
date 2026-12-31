@@ -1,7 +1,9 @@
-import { Alert, Stack, Typography } from '@mui/material';
+import { Alert, Stack } from '@mui/material';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
+import { useGetWhatsappStatus } from '../../../features/settings/whatsapp/api/getWhatsappStatus';
+import { BalaoDoNumero } from '../../../features/settings/whatsapp/components/balaoDoNumero';
 import { WhatsappConnection } from '../../../features/settings/whatsapp/components/whatsappConnection';
 import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
@@ -23,17 +25,23 @@ import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrej
 function DispatcherWhatsapp() {
   const escopo = useIgrejaSelecionada(false);
 
+  const { data: conexao } = useGetWhatsappStatus(escopo.churchId);
+  const igreja =
+    escopo.igrejas.find(({ id }) => id === escopo.churchId)?.name ?? '';
+
   return (
     <PageStyle>
       <Header
         title="WhatsApp"
         description="O número que avisa os inscritos desta igreja"
+        modulo="configuracoes"
+        lugarDaMarcaDagua={{ left: 430 }}
       >
-        <ChurchScopeBar
-          escopo={escopo}
-          oQueMuda="o próprio número de disparo"
-        />
+        {igreja && conexao && (
+          <BalaoDoNumero igreja={igreja} conexao={conexao} />
+        )}
       </Header>
+      <ChurchScopeBar escopo={escopo} oQueMuda="o próprio número de disparo" />
 
       <Stack spacing={2.5}>
         {escopo.precisaEscolher ? (
@@ -48,21 +56,13 @@ function DispatcherWhatsapp() {
           </Alert>
         ) : (
           escopo.churchId && (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                Cada notícia publicada por esta igreja sai para os grupos
-                marcados nela, um de cada vez e com intervalo entre um envio e
-                outro — pelo número conectado aqui.
-              </Typography>
-
-              {/* `key` remonta o painel ao trocar de igreja: sem isso o QR e o
-                  código de pareamento da anterior ficariam na tela até a
-                  primeira resposta da nova chegar */}
-              <WhatsappConnection
-                key={escopo.churchId}
-                churchId={escopo.churchId}
-              />
-            </>
+            // `key` remonta o painel ao trocar de igreja: sem isso o QR, o código
+            // e o número digitado para a anterior ficariam na tela da nova
+            <WhatsappConnection
+              key={escopo.churchId}
+              churchId={escopo.churchId}
+              igreja={igreja}
+            />
           )
         )}
       </Stack>

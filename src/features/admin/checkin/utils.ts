@@ -1,16 +1,8 @@
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
+import { EventDetails } from '../events/types';
+import { periodoCurto } from '../events/utils/naLista';
 import { CheckinParticipant, CheckinStats } from './types';
-
-/**
- * Um evento reúne grupos diferentes — quem vem participar e as equipes que vêm
- * trabalhar — e cada posto costuma atender um grupo por vez. Este filtro é só
- * do operador: recorta o que a tela mostra, sem mexer em etapa nenhuma do
- * check-in.
- *
- * O valor precisa ser diferente de string vazia: o select do sistema usa
- * `displayEmpty`, e com valor vazio o MUI não encolhe o rótulo, que fica por
- * cima do texto da opção escolhida.
- */
-export const TODOS_OS_GRUPOS = '__todos__';
 
 /** Os grupos que aparecem nas inscrições do evento, em ordem alfabética. */
 export function gruposDosInscritos(inscritos: CheckinParticipant[]) {
@@ -19,32 +11,18 @@ export function gruposDosInscritos(inscritos: CheckinParticipant[]) {
   return Array.from(grupos).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+/**
+ * Um evento reúne quem vem participar e as equipes que vêm trabalhar, e cada
+ * posto costuma atender um grupo por vez. Só recorta o que a tela mostra; sem
+ * grupo, o evento inteiro.
+ */
 export function filtrarPorGrupo(
   inscritos: CheckinParticipant[],
   grupo: string
 ) {
-  if (!grupo || grupo === TODOS_OS_GRUPOS) return inscritos;
+  if (!grupo) return inscritos;
 
   return inscritos.filter((inscrito) => inscrito.groups.includes(grupo));
-}
-
-/**
- * Mesma ideia do filtro de grupo, agora pela etapa do check-in: serve para a
- * recepção olhar só quem ainda não chegou, ou conferir quem já saiu com o
- * crachá, sem perder a lista do evento de vista.
- *
- * O valor segue a mesma regra do `TODOS_OS_GRUPOS`: não pode ser string vazia,
- * senão o rótulo do select fica por cima da opção escolhida.
- */
-export const TODAS_AS_SITUACOES = '__todas__';
-
-export function filtrarPorSituacao(
-  inscritos: CheckinParticipant[],
-  situacao: string
-) {
-  if (!situacao || situacao === TODAS_AS_SITUACOES) return inscritos;
-
-  return inscritos.filter((inscrito) => inscrito.status === situacao);
 }
 
 /** Os mesmos contadores do endpoint de stats, só que do recorte em tela. */
@@ -60,3 +38,23 @@ export function contarCheckin(inscritos: CheckinParticipant[]): CheckinStats {
     done: contar('DONE'),
   };
 }
+
+/** "Sexta, dia 1 de 3" durante o evento; fora dele, o período */
+export function quandoDoEvento(
+  evento: Pick<EventDetails, 'startDate' | 'endDate'>
+) {
+  const hoje = dayjs().startOf('day');
+  const inicio = dayjs(evento.startDate).startOf('day');
+  const dia = hoje.diff(inicio, 'day') + 1;
+  const total = dayjs(evento.endDate).startOf('day').diff(inicio, 'day') + 1;
+  if (dia < 1 || dia > total) return periodoCurto(evento);
+
+  const semana = hoje.locale('pt-br').format('dddd').replace('-feira', '');
+  return `${semana[0].toUpperCase()}${semana.slice(1)}, dia ${dia} de ${total}`;
+}
+
+/** "Louvor (líder), Cozinha" */
+export const equipesEmTexto = ({ teams }: CheckinParticipant) =>
+  teams
+    .map(({ name, role }) => `${name}${role === 'LEADER' ? ' (líder)' : ''}`)
+    .join(', ');

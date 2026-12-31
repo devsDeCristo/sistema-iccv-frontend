@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { ReactElement, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Box,
   ButtonBase,
@@ -11,8 +12,10 @@ import {
   useTheme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { Check, Church, UnfoldMore } from '@mui/icons-material';
+import { Check, Church, ExpandMore } from '@mui/icons-material';
 
+import { useBarraDoTopo } from '../../../contexts/barraDoTopoContext';
+import { COR_DA_MARCA, CORES } from '../../../themes/cores';
 import { EscopoDeIgreja } from './useIgrejaSelecionada';
 
 interface Props {
@@ -37,194 +40,154 @@ export const TODAS_AS_IGREJAS = 'all';
  * Quem responde "de qual igreja é isto que estou vendo".
  *
  * É um alternador de contexto, não um formulário: a igreja não é um campo que
- * se preenche, é o recorte de tudo o que está na tela. Por isso ele não se
- * parece com um `Select` — sem caixa, sem rótulo flutuante e sem fundo, só o
- * nome da igreja entre um ícone e um chevron, do jeito que um seletor de
- * projeto aparece no topo de uma ferramenta.
+ * se preenche, é o recorte de tudo o que está na tela. Por isso fica na barra
+ * do topo, no mesmo lugar em toda página (`useBarraDoTopo`), e não no conteúdo:
+ * ao lado do menu na tela grande, numa faixa abaixo da barra no celular.
  *
- * O aviso do que muda ao trocar vive dentro do menu, e não ao lado do
- * controle: ali ele é lido no instante em que importa — quando a pessoa está
- * escolhendo — em vez de virar mais uma linha de texto permanente na tela.
+ * O aviso do que muda ao trocar vive dentro do menu: ali ele é lido no
+ * instante em que importa, quando a pessoa está escolhendo.
  *
- * Com uma igreja só, o mesmo desenho vira rótulo: sem chevron, sem hover, sem
- * clique. Esconder a linha faria a tela do admin parecer "a configuração do
- * sistema", que é justamente a leitura errada.
+ * Com uma igreja só, o mesmo desenho vira rótulo: sem seta, sem hover, sem
+ * clique. Escondê-lo faria a tela do admin parecer "a configuração do
+ * sistema", que é a leitura errada.
  */
 function ChurchScopeBar({ escopo, oQueMuda, todas }: Props) {
   const theme = useTheme();
+  const barra = useBarraDoTopo();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const { igrejas, churchId, escolher, carregando, podeTrocar } = escopo;
 
   const atual = igrejas.find((igreja) => igreja.id === churchId);
   const emTodas = !!todas && churchId === TODAS_AS_IGREJAS;
+  const roxo = theme.palette.mode === 'dark' ? CORES.escuro : CORES.claro;
+
+  /** as medidas, iguais no botão e no rótulo de quem tem uma igreja só */
+  const caixa = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: { xs: 1, lg: 1.25 },
+    width: { xs: '100%', lg: 'auto' },
+    maxWidth: { lg: 330 },
+    minHeight: { xs: 38, lg: 44 },
+    pl: 0.75,
+    pr: 1.5,
+    borderRadius: { xs: '11px', lg: '12px' },
+    color: 'text.primary',
+  };
 
   const styles = {
-    /**
-     * Raio 8px, o mesmo que o tema dá a todo `Paper` e que os cartões desta
-     * tela usam. Já foi pílula (raio total), e destoava: era a única forma
-     * totalmente arredondada da interface inteira.
-     */
     botao: {
-      backgroundColor: theme.palette.background.paperSecondary,
-      border: `1px solid ${theme.palette.divider}`,
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 0.9,
-      // menos folga do lado do chevron, que já tem ar próprio no desenho dele
-      pl: 1.5,
-      pr: 1,
-      py: 0.85,
-      borderRadius: 1,
-      maxWidth: '100%',
-      transition: 'background-color .15s, border-color .15s',
-      '&:hover': {
-        backgroundColor: theme.palette.background.hover,
-        borderColor: alpha(theme.palette.text.primary, 0.25),
+      ...caixa,
+      justifyContent: 'flex-start',
+      textAlign: 'left',
+      border: '1px solid',
+      borderColor: { xs: 'divider', lg: 'transparent' },
+      bgcolor: { xs: 'background.paper', lg: 'transparent' },
+      transition: 'background-color .2s, border-color .2s',
+      '&:hover, &[aria-expanded="true"]': {
+        borderColor: 'border',
+        bgcolor: alpha(roxo.destaque, 0.09),
       },
       '&:focus-visible': {
-        outline: `2px solid ${theme.palette.primary.main}`,
+        outline: `2px solid ${roxo.destaque}`,
         outlineOffset: 2,
       },
     },
-    /**
-     * Com uma igreja só não há o que alternar, e aí o desenho perde a caixa:
-     * pílula sem chevron continuaria parecendo clicável, e a pessoa ficaria
-     * tentando abrir uma lista que não existe.
-     */
+    rotuloSemTroca: caixa,
+    icone: {
+      display: 'grid',
+      placeItems: 'center',
+      flexShrink: 0,
+      width: { xs: 26, lg: 32 },
+      height: { xs: 26, lg: 32 },
+      borderRadius: { xs: '7px', lg: '9px' },
+      color: COR_DA_MARCA.ameixa,
+      backgroundImage: 'linear-gradient(140deg, #E6D9FB, #CDB5F3)',
+      '& svg': { fontSize: { xs: 16, lg: 18 } },
+    },
+    textos: {
+      flex: 1,
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: { xs: 'row', lg: 'column' },
+      alignItems: { xs: 'baseline', lg: 'stretch' },
+      gap: { xs: 0.75, lg: 0 },
+    },
     rotulo: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 0.9,
-      maxWidth: '100%',
+      flexShrink: 0,
+      fontSize: { xs: 13, lg: 12 },
+      lineHeight: 1.2,
+      color: 'text.secondary',
     },
     nome: {
-      fontSize: 15,
+      minWidth: 0,
+      fontSize: 14,
       fontWeight: 600,
-      // a mesma altura de linha do ícone ao lado: sem isto o chevron e o texto
-      // assentam em bases diferentes e a linha fica torta
-      lineHeight: '18px',
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      lineHeight: 1.3,
+      color: !atual && !emTodas ? roxo.destaque : 'text.primary',
     },
   };
 
+  const naBarra = (conteudo: ReactElement) => {
+    if (!barra) return conteudo;
+    return barra.vaga ? createPortal(conteudo, barra.vaga) : null;
+  };
+
   if (carregando) {
-    return <Skeleton variant="rounded" width={200} height={30} />;
+    return naBarra(<Skeleton variant="rounded" width={200} height={38} />);
   }
 
   const conteudo = (
     <>
-      {/*
-        Um ícone no lugar da palavra "Igreja": os nomes começam quase todos por
-        ela, e o rótulo antes do nome produzia "Igreja / Igreja Padrão" — que lê
-        mal e ocupa espaço para não dizer nada.
-
-        Preenchido e não vazado: a 19px o contorno da igrejinha vira rabisco. É
-        o mesmo ícone que a régua lateral usa para a tela de igrejas.
-      */}
-      <Church
-        sx={{
-          fontSize: 18,
-          flexShrink: 0,
-          color: theme.palette.text.secondary,
-        }}
-      />
-
-      <Box
-        component="span"
-        sx={{
-          ...styles.nome,
-          color:
-            !atual && !emTodas
-              ? theme.palette.primary.main
-              : podeTrocar
-                ? theme.palette.text.primary
-                : theme.palette.text.secondary,
-        }}
-      >
-        {/* nenhuma escolhida ainda: com várias, a tela não escolhe sozinha */}
-        {emTodas
-          ? todas
-          : (atual?.name ?? (podeTrocar ? 'Escolha a igreja' : '—'))}
+      <Box component="span" sx={styles.icone} aria-hidden>
+        <Church />
       </Box>
-
-      {/*
-        Seta de duas pontas e não chevron para baixo: o de baixo promete
-        "abrir mais coisa embaixo", e o que acontece é trocar o recorte da
-        tela inteira. Este é o mesmo sinal que alternador de conta usa.
-      */}
-      {podeTrocar && (
-        <UnfoldMore sx={{ fontSize: 18, color: theme.palette.text.disabled }} />
-      )}
+      <Box component="span" sx={styles.textos}>
+        <Typography component="span" sx={styles.rotulo}>
+          Igreja
+        </Typography>
+        {/* nenhuma escolhida ainda: com várias, a tela não escolhe sozinha */}
+        <Typography component="span" noWrap sx={styles.nome}>
+          {emTodas
+            ? todas
+            : (atual?.name ?? (podeTrocar ? 'Escolha a igreja' : '—'))}
+        </Typography>
+      </Box>
     </>
   );
 
-  /**
-   * O rótulo em texto, fora do controle.
-   *
-   * Sem ele o nome da igreja aparecia sozinho no cabeçalho e não dizia o que
-   * era — dava para ler como subtítulo da página. Fora e não dentro do botão
-   * porque dentro ele empurraria o nome para uma segunda linha.
-   *
-   * "selecionada" e não só "Igreja": é o que diferencia um rótulo de campo de
-   * um recorte já aplicado. O que está ali não é o que você vai escolher, é o
-   * que já está valendo para a tela inteira.
-   */
-  const rotulo = (
-    <Typography
-      variant="body2"
-      sx={{
-        color: theme.palette.text.secondary,
-        whiteSpace: 'nowrap',
-        flexShrink: 0,
-        // no celular o espaço é do nome da igreja: o ícone e a caixa já dizem
-        // o que é, e com o rótulo o seletor não cabia ao lado do título
-        display: { xs: 'none', sm: 'block' },
-      }}
-    >
-      Igreja selecionada
-    </Typography>
-  );
-
   if (!podeTrocar) {
-    return (
-      <Box sx={styles.rotulo}>
-        {rotulo}
-        <Box sx={{ ...styles.rotulo, minWidth: 0 }}>{conteudo}</Box>
-      </Box>
-    );
+    return naBarra(<Box sx={styles.rotuloSemTroca}>{conteudo}</Box>);
   }
 
-  return (
-    <Box
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 1,
-        minWidth: 0,
-        maxWidth: '100%',
-      }}
-    >
-      {rotulo}
-
+  return naBarra(
+    <>
       <ButtonBase
         sx={styles.botao}
+        aria-haspopup="true"
+        aria-expanded={!!menu}
         onClick={(evento) => setMenu(evento.currentTarget)}
       >
         {conteudo}
+        <ExpandMore
+          sx={{
+            fontSize: 20,
+            color: 'text.secondary',
+            transition: 'transform .2s',
+            transform: menu ? 'rotate(180deg)' : 'none',
+          }}
+        />
       </ButtonBase>
 
       <Menu
         anchorEl={menu}
         open={!!menu}
         onClose={() => setMenu(null)}
-        // Alinhado pela direita, que é a borda em que o controle encosta no
-        // cabeçalho: ancorado pela esquerda, o menu crescia para fora da tela
-        // e o navegador o empurrava de volta, desencostando do botão.
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        PaperProps={{ sx: { minWidth: 240, maxWidth: 320, mt: 0.5 } }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        PaperProps={{
+          sx: { minWidth: 280, maxWidth: 330, maxHeight: 460, mt: 0.75 },
+        }}
       >
         {oQueMuda && [
           <Typography
@@ -301,7 +264,7 @@ function ChurchScopeBar({ escopo, oQueMuda, todas }: Props) {
           </MenuItem>
         ))}
       </Menu>
-    </Box>
+    </>
   );
 }
 

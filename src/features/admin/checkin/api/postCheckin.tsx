@@ -86,9 +86,12 @@ export const useCompleteCheckin = ({
 }: MutationConfig<CheckinParticipant, StepParams & { notes?: string }> = {}) =>
   useMutation({
     mutationFn: ({ eventId, userId, notes }: StepParams & { notes?: string }) =>
-      post<CheckinParticipant>(`/events/${eventId}/checkin/${userId}/complete`, {
-        ...(notes ? { notes } : {}),
-      }),
+      post<CheckinParticipant>(
+        `/events/${eventId}/checkin/${userId}/complete`,
+        {
+          ...(notes ? { notes } : {}),
+        }
+      ),
     onSuccess: (...args) => {
       invalidateCheckin();
       onSuccess?.(...args);
@@ -109,7 +112,9 @@ export const useUndoBadgeDelivery = ({
 }: MutationConfig<CheckinParticipant, StepParams> = {}) =>
   useMutation({
     mutationFn: ({ eventId, userId }: StepParams) =>
-      post<CheckinParticipant>(`/events/${eventId}/checkin/${userId}/undo-badge`),
+      post<CheckinParticipant>(
+        `/events/${eventId}/checkin/${userId}/undo-badge`
+      ),
     onSuccess: (...args) => {
       invalidateCheckin();
       onSuccess?.(...args);

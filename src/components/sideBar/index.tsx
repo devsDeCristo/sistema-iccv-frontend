@@ -1,29 +1,22 @@
 import { ReactNode, useState } from 'react';
 import {
-  AccountBalanceWallet,
   ArrowBack,
-  Assignment,
-  Campaign,
-  ConfirmationNumber,
-  Devices,
-  Event,
-  EventNote,
+  ChevronLeft,
+  ChurchOutlined,
+  Close,
+  DevicesOutlined,
+  EventOutlined,
   ExpandMore,
-  Menu as MenuIcon,
-  MenuOpen,
-  Inventory2,
-  Payments,
-  People,
-  Send,
-  Church,
-  WhatsApp,
-  SpaceDashboard,
-  Gavel,
+  GavelOutlined,
+  HolidayVillageOutlined,
+  HomeOutlined,
   Hub,
-  HolidayVillage,
-  Diversity3,
-  Badge,
-  WorkspacePremium,
+  Inventory2Outlined,
+  PaymentsOutlined,
+  PeopleOutline,
+  SendOutlined,
+  WhatsApp,
+  WorkspacePremiumOutlined,
 } from '@mui/icons-material';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -32,27 +25,38 @@ import {
   Collapse,
   Drawer,
   IconButton,
-  lighten,
   Stack,
   Theme,
   Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
-import Logo from '../../assets/logo-ic.svg?react';
+import { Marca } from '../marca';
+import {
+  IconeEventos,
+  IconeIngresso,
+  IconeMembros,
+  IconeNoticias,
+  IconeOportunidades,
+  IconeSolicitacoes,
+  IconeTesouraria,
+} from '../iconeDoModulo';
 import { useRole } from '../../hooks/useRole';
 import { useModulos } from '../../hooks/useModulos';
 import { ModuloDaIgreja } from '../../constants/modulos';
 import { useFiltroSalvo } from '../../hooks/useFiltroSalvo';
 import { getStoredUser } from '../../auth/session';
-import { AZUL_VIVO, VIOLETA_VIVO } from '../../themes';
+import { CORES } from '../../themes/cores';
 import {
+  ChaveDoModulo,
   CORES_DO_MODULO,
+  ICONE_DO_MODULO,
   moduloDaRota,
 } from '../../constants/identidadeDosModulos';
 
-/** Largura da régua lateral, a mesma nos dois modos (fixa e gaveta) */
-const LARGURA = 260;
+/** Largura da régua lateral na tela grande e na gaveta do celular */
+const LARGURA = 252;
+const LARGURA_DA_GAVETA = 286;
 
 /** O módulo do plano por trás de cada item da régua (ver `useModulos`) */
 const MODULO_DO_LINK: Record<string, ModuloDaIgreja> = {
@@ -66,20 +70,20 @@ const MODULO_DO_LINK: Record<string, ModuloDaIgreja> = {
   '/configuracoes/disparadores': 'NEWS',
   '/configuracoes/integracoes': 'TREASURY',
 };
-/** Recolhida: só a coluna dos ícones */
-const LARGURA_RECOLHIDA = 65;
+/** Recolhida: o ícone com o nome embaixo */
+const LARGURA_RECOLHIDA = 104;
 
-/** Altura da barra do topo, de onde a lateral começa na tela grande */
-const ALTURA_APPBAR = 70;
+/** Altura do topo da régua, com a marca: a mesma da barra ao lado */
+const ALTURA_DO_TOPO = 76;
 
 type ItemMenu = {
   link: string;
   icon: ReactNode;
   title: string;
-  /** Marca a linha com a etiqueta "Novo!" — para estrear uma tela no menu */
+  /** Marca a linha com a etiqueta "novo" — para estrear uma tela no menu */
   novo?: boolean;
   /**
-   * Módulo anunciado, ainda sem tela: etiqueta "Em breve" em laranja, e a
+   * Módulo anunciado, ainda sem tela: etiqueta "em breve" apagada, e a
    * linha não navega (o `link` serve só de chave)
    */
   emBreve?: boolean;
@@ -112,82 +116,79 @@ type SideBarProps = {
 };
 
 /**
- * Cor de destaque do item selecionado: a primária do tema, a mesma da barra do
- * topo e dos botões — a régua não inventa cor própria.
- *
- * No escuro entra a variante clara da primária: o azul cheio sobre o quase-preto
- * do papel fica em 3,4:1 de contraste, baixo demais para texto de 14px.
- *
- * Dentro de um módulo, a primária dele (`CORES_DO_MODULO`): o item aceso já diz
- * em que módulo a pessoa está. A do escuro já é clara o bastante (8:1).
+ * As cores de uma linha do menu: a do módulo dela (`CORES_DO_MODULO`), ou o
+ * roxo da marca fora deles. `fundo` pinta a linha acesa, e `texto` o nome e as
+ * etiquetas.
  */
-const corDestaque = (theme: Theme, caminho: string) => {
+const coresDaLinha = (theme: Theme, link: string) => {
   const escuro = theme.palette.mode === 'dark';
-  const modulo = moduloDaRota(caminho);
-  if (modulo)
-    return CORES_DO_MODULO[modulo][escuro ? 'escuro' : 'claro'].primaria;
-  return escuro ? theme.palette.primary.light : theme.palette.primary.main;
+  const modulo = moduloDaRota(link);
+  const { destaque, destaqueVivo } = CORES[escuro ? 'escuro' : 'claro'];
+  const cores = modulo && CORES_DO_MODULO[modulo][escuro ? 'escuro' : 'claro'];
+
+  return {
+    texto: cores?.primaria ?? destaque,
+    fundo: alpha(cores?.secundaria ?? destaqueVivo, escuro ? 0.34 : 0.17),
+  };
+};
+
+/**
+ * O fundo da régua: o degradê da tela de entrada (lilás em cima, laranja e
+ * dourado embaixo), que clareia até a cor do papel no lado do conteúdo.
+ */
+const fundoDaRegua = (theme: Theme) => {
+  const escuro = theme.palette.mode === 'dark';
+  const papel = escuro ? '#221D30' : '#FFFFFF';
+  const [lilas, laranja, dourado] = escuro
+    ? ['rgba(130,84,184,.42)', 'rgba(242,107,74,.2)', 'rgba(237,170,59,.14)']
+    : ['rgba(186,160,233,.46)', 'rgba(242,107,74,.27)', 'rgba(237,170,59,.3)'];
+
+  return {
+    backgroundColor: theme.palette.background.default,
+    backgroundImage: [
+      `linear-gradient(90deg, transparent 30%, ${alpha(papel, 0.55)} 62%, ${papel} 96%)`,
+      `radial-gradient(380px 46vh at 0 0, ${lilas}, transparent 76%)`,
+      `radial-gradient(330px 40vh at 100% 100%, ${laranja}, transparent 76%)`,
+      `radial-gradient(300px 36vh at 0 100%, ${dourado}, transparent 76%)`,
+    ].join(', '),
+  };
 };
 
 /** Rótulo da seção: só tipografia, sem faixa nem fundo */
 function TituloSecao({
+  modulo,
   children,
-  recolhida = false,
-  acao,
 }: {
+  /** Nas configurações: de que módulo são as telas do grupo */
+  modulo?: ChaveDoModulo;
   children: ReactNode;
-  recolhida?: boolean;
-  /** controle à direita do título — o botão de recolher, na primeira seção */
-  acao?: ReactNode;
 }) {
-  // Recolhida, o nome não cabe. Na primeira seção o lugar dele é do botão de
-  // expandir, no centro da coluna; nas outras, um traço curto ainda separa os
-  // grupos
-  if (recolhida) {
-    return acao ? (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}>
-        {acao}
-      </Box>
-    ) : (
-      <Box
-        sx={{ mx: 2.5, mb: 1, mt: 1, borderTop: 1, borderColor: 'divider' }}
-      />
-    );
-  }
-
-  const nome = (
+  const Icone = modulo && ICONE_DO_MODULO[modulo];
+  return (
     <Typography
-      component="div"
-      color="text.disabled"
+      component="h2"
+      noWrap
       sx={{
-        fontSize: 11,
+        mx: 1.5,
+        mt: 1.5,
+        mb: 0.5,
+        fontSize: 12,
         fontWeight: 700,
+        lineHeight: '18px',
         letterSpacing: '0.07em',
         textTransform: 'uppercase',
+        color: 'text.secondary',
       }}
     >
+      {Icone && <Icone sx={{ mr: 1, fontSize: 16, verticalAlign: '-3px' }} />}
       {children}
     </Typography>
-  );
-
-  // Aberta, o botão fica no canto da régua (10px do topo e da direita), fora
-  // do fluxo do título
-  return (
-    <Box sx={{ pl: 2.5, pr: 2, mb: 1 }}>
-      {nome}
-      {acao && (
-        <Box sx={{ position: 'absolute', top: 10, right: 10 }}>{acao}</Box>
-      )}
-    </Box>
   );
 }
 
 /**
- * Recolher/expandir a régua da tela grande.
- *
- * No topo, na linha do título da primeira seção: é onde se procura um
- * controle da própria régua, e ali ele não abre um vão a mais. Um IconButton
- * simples, sem borda: é ajuste de tela, não ação do dia a dia.
+ * Recolher/expandir a régua da tela grande: um botão redondo preso na borda
+ * dela, meio para fora, que não ocupa lugar no menu.
  */
 function BotaoRecolher({
   recolhida,
@@ -201,89 +202,69 @@ function BotaoRecolher({
   return (
     <Tooltip title={titulo} placement="right">
       <IconButton
-        size="small"
         onClick={onClick}
         aria-label={titulo}
         aria-expanded={!recolhida}
-        sx={{ color: 'text.secondary' }}
+        sx={{
+          position: 'absolute',
+          zIndex: 1,
+          top: ALTURA_DO_TOPO + 12,
+          right: -14,
+          width: 28,
+          height: 28,
+          p: 0,
+          color: 'text.secondary',
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
+          boxShadow: '0 4px 10px -2px rgba(66,40,88,.17)',
+          transition: 'color .2s, transform .2s',
+          // a área de toque passa do desenho, que é pequeno
+          '&::after': { content: '""', position: 'absolute', inset: -9 },
+          '&:hover': {
+            color: 'primary.main',
+            bgcolor: 'background.paper',
+            transform: 'scale(1.12)',
+          },
+        }}
       >
-        {recolhida ? (
-          <MenuIcon fontSize="small" />
-        ) : (
-          <MenuOpen fontSize="small" />
-        )}
+        <ChevronLeft
+          sx={{
+            fontSize: 18,
+            transition: 'transform .3s',
+            transform: recolhida ? 'rotate(180deg)' : 'none',
+          }}
+        />
       </IconButton>
     </Tooltip>
   );
 }
 
-/**
- * Etiqueta "NOVO!" das linhas que estreiam no menu.
- *
- * Palavra pintada, sem cápsula: o chip criava um segundo bloco dentro de uma
- * linha que já tem ícone, nome e fundo de seleção. Só a palavra em caixa alta
- * chama atenção e continua fazendo parte do item.
- *
- * O degradê usa o par de cores vivas do tema, o mesmo das faixas tingidas — no
- * escuro, clareado, porque violeta cheio sobre o papel quase preto some.
- */
-/** O laranja da etiqueta "Em breve": o tom de alerta do sistema, em degradê */
-const LARANJA_VIVO = '#F97316';
-const AMBAR_VIVO = '#F59E0B';
-
-function Etiqueta({
-  texto,
-  de,
-  ate,
-  pequena = false,
-}: {
-  texto: string;
-  /** começo e fim do degradê da letra */
-  de: string;
-  ate: string;
-  /**
-   * Na linha de filho, que é recuada: no tamanho cheio, "Em breve" cortava
-   * o nome de "Congregações" no meio
-   */
-  pequena?: boolean;
-}) {
-  const theme = useTheme();
-  const escuro = theme.palette.mode === 'dark';
-  const inicio = escuro ? lighten(de, 0.35) : de;
-  const fim = escuro ? lighten(ate, 0.35) : ate;
-
+/** Etiqueta das linhas que estreiam ("novo") ou ainda não abriram ("em breve") */
+function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
   return (
-    <Typography
+    <Box
       component="span"
       sx={{
         flexShrink: 0,
-        fontSize: pequena ? 10.5 : 12,
-        fontWeight: 800,
-        letterSpacing: pequena ? '0.03em' : '0.08em',
-        textTransform: 'uppercase',
-        lineHeight: 1,
-        backgroundImage: `linear-gradient(90deg, ${inicio}, ${fim})`,
-        /**
-         * O degradê vira a tinta da letra: recortado no desenho do texto e com
-         * o preenchimento zerado. `WebkitTextFillColor` é o que apaga a cor
-         * herdada — sem ele o texto sólido cobre o degradê.
-         */
-        backgroundClip: 'text',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
+        px: 1,
+        py: 0.25,
+        borderRadius: '7px',
+        fontSize: 12,
+        fontWeight: 600,
+        lineHeight: 1.4,
+        color: cor,
+        bgcolor: alpha(cor, 0.13),
       }}
     >
       {texto}
-    </Typography>
+    </Box>
   );
 }
 
 /**
- * Uma linha do menu.
- *
- * O selecionado é pintado por fundo esmaecido e texto na cor de destaque, em vez
- * do traço na borda direita de antes: o traço prendia o item na parede da régua
- * e brigava com o resto do sistema, que já separa as coisas por tom e raio.
+ * Uma linha do menu. A selecionada tem fundo esmaecido e texto na cor do
+ * módulo dela; os ícones dos módulos guardam sempre as próprias cores.
  */
 function ItemNav({
   item,
@@ -297,9 +278,9 @@ function ItemNav({
   item: ItemMenu;
   ativo: boolean;
   onClick?: () => void;
-  /** Linha de dentro de outra: menor, mais baixa e sem peso de seção */
+  /** Linha de dentro de outra: mais baixa, ligada ao grupo por um fio */
   filho?: boolean;
-  /** Régua recolhida: só o ícone, com o nome na dica ao passar o mouse */
+  /** Régua recolhida: o ícone com o nome embaixo */
   recolhida?: boolean;
   /** Grupo com filhos: está aberto? (a seta aponta para cima) */
   aberto?: boolean;
@@ -310,7 +291,9 @@ function ItemNav({
   onAlternar?: () => void;
 }) {
   const theme = useTheme();
-  const destaque = corDestaque(theme, useLocation().pathname);
+  const { texto, fundo } = coresDaLinha(theme, item.link);
+  const escuro = theme.palette.mode === 'dark';
+  const corDoAtivo = escuro ? '#FFFFFF' : texto;
 
   const linha = (
     <Stack
@@ -325,105 +308,120 @@ function ItemNav({
               'aria-expanded': aberto,
             }
           : { component: Link, to: item.link, onClick })}
-      aria-label={recolhida ? item.title : undefined}
-      direction="row"
+      className={filho ? 'filho' : undefined}
+      aria-current={ativo && !onAlternar ? 'page' : undefined}
+      direction={recolhida ? 'column' : 'row'}
       alignItems="center"
-      gap={filho ? 1.25 : 2}
+      justifyContent={recolhida ? 'center' : 'flex-start'}
+      gap={recolhida ? 0.5 : 1.5}
       sx={{
-        minHeight: filho ? 36 : 44,
-        px: filho ? 1.5 : 2,
-        // recolhida, o ícone fica no meio da coluna
-        justifyContent: recolhida ? 'center' : 'flex-start',
-        mb: 0.5,
-        borderRadius: 2,
+        position: 'relative',
+        width: '100%',
+        minHeight: recolhida ? (filho ? 48 : 60) : filho ? 36 : 44,
+        px: recolhida ? 0.25 : 1.5,
+        // o nome do filho alinha com o do grupo, à direita do fio
+        ...(filho && !recolhida && { pl: 5.75, pr: 1.25 }),
+        mb: '2px',
+        borderRadius: '10px',
+        border: 0,
+        font: 'inherit',
+        textAlign: 'left',
         textDecoration: 'none',
-        // o grupo é um botão: sem a borda, a fonte e a largura do navegador
-        ...(onAlternar && {
-          width: '100%',
-          border: 0,
-          font: 'inherit',
-          textAlign: 'left',
-          cursor: 'pointer',
-        }),
-        color: ativo ? destaque : theme.palette.text.secondary,
-        backgroundColor: ativo ? alpha(destaque, 0.1) : 'transparent',
+        cursor: item.emBreve ? 'default' : 'pointer',
+        color: ativo ? corDoAtivo : theme.palette.text.secondary,
+        backgroundColor: ativo ? fundo : 'transparent',
+        opacity: item.emBreve ? 0.65 : 1,
         transition: theme.transitions.create(['background-color', 'color'], {
           duration: theme.transitions.duration.shorter,
         }),
-        '&:hover': {
-          backgroundColor: ativo
-            ? alpha(destaque, 0.18)
-            : theme.palette.background.hover,
-          color: ativo ? destaque : theme.palette.text.primary,
+        '& .icone svg': {
+          display: 'block',
+          fontSize: filho ? 18 : 24,
+          transition: 'transform .3s cubic-bezier(.3,1.6,.5,1)',
         },
-        // o ícone acompanha a cor do item; sem isto ele fica preso no tom padrão
-        '& svg': { fontSize: filho ? 18 : 22, color: 'inherit' },
-        ...(item.emBreve && {
-          cursor: 'default',
-          color: theme.palette.text.disabled,
-          '&:hover': { backgroundColor: 'transparent' },
+        ...(!item.emBreve && {
+          '&:hover': {
+            backgroundColor: ativo
+              ? fundo
+              : alpha(theme.palette.text.secondary, 0.1),
+            color: ativo ? corDoAtivo : theme.palette.text.primary,
+          },
+          '&:hover .icone svg': { transform: 'scale(1.12) rotate(-4deg)' },
         }),
+        '&:focus-visible': {
+          outline: `2px solid ${texto}`,
+          outlineOffset: -2,
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          '&:hover .icone svg': { transform: 'none' },
+        },
+        // o fio que desce do grupo e entra em cada filho
+        ...(filho &&
+          !recolhida && {
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              left: 24,
+              top: -6,
+              bottom: '50%',
+              width: 12,
+              pointerEvents: 'none',
+              border: `solid ${theme.palette.border}`,
+              borderWidth: '0 0 2px 2px',
+              borderRadius: '0 0 0 9px',
+              opacity: 0.75,
+            },
+            // do segundo em diante, o fio sai do filho de cima
+            '.filho + &::before': { top: -22 },
+          }),
       }}
     >
-      {item.icon}
+      {(!filho || recolhida) && (
+        <Box className="icone" component="span" sx={{ flexShrink: 0 }}>
+          {item.icon}
+        </Box>
+      )}
 
-      {/* a etiqueta anda junto do nome, e não encostada na parede direita da
-          régua: colada no texto ela se lê como parte do item */}
-      {!recolhida && (
-        <Stack
-          width={'100%'}
-          direction="row"
-          alignItems="center"
-          justifyContent={'space-between'}
-          sx={{ minWidth: 0 }}
-        >
-          <Typography
-            noWrap
-            sx={{
-              fontSize: filho ? 13.5 : 14,
-              fontWeight: ativo ? 600 : 500,
-              color: 'inherit',
-            }}
-          >
-            {item.title}
-          </Typography>
+      <Typography
+        component="span"
+        noWrap
+        sx={{
+          flexGrow: recolhida ? 0 : 1,
+          maxWidth: '100%',
+          fontSize: recolhida ? 12 : 14,
+          lineHeight: recolhida ? '14px' : 1.4,
+          fontWeight: ativo ? 600 : 500,
+          color: 'inherit',
+        }}
+      >
+        {item.title}
+      </Typography>
 
-          <Stack direction="row" alignItems="center" gap={0.5}>
-            {item.emBreve ? (
-              <Etiqueta
-                texto="Em breve"
-                de={LARANJA_VIVO}
-                ate={AMBAR_VIVO}
-                pequena={filho}
-              />
-            ) : (
-              item.novo && (
-                <Etiqueta
-                  texto="Novo!"
-                  de={AZUL_VIVO}
-                  ate={VIOLETA_VIVO}
-                  pequena={filho}
-                />
-              )
-            )}
-            {onAlternar && (
-              <ExpandMore
-                sx={{
-                  fontSize: '18px !important',
-                  transform: aberto ? 'rotate(180deg)' : 'none',
-                  transition: theme.transitions.create('transform', {
-                    duration: theme.transitions.duration.shorter,
-                  }),
-                }}
-              />
-            )}
-          </Stack>
-        </Stack>
+      {!recolhida &&
+        (item.emBreve ? (
+          <Etiqueta texto="em breve" cor={theme.palette.text.secondary} />
+        ) : (
+          item.novo && (
+            <Etiqueta texto="novo" cor={ativo ? corDoAtivo : texto} />
+          )
+        ))}
+
+      {onAlternar && (
+        <ExpandMore
+          sx={{
+            fontSize: 18,
+            ...(recolhida && { position: 'absolute', top: 8, right: 8 }),
+            transform: aberto ? 'rotate(180deg)' : 'none',
+            transition: theme.transitions.create('transform', {
+              duration: theme.transitions.duration.shorter,
+            }),
+          }}
+        />
       )}
     </Stack>
   );
 
-  // recolhida, o nome sai da linha e vai para a dica
+  // recolhida, o nome comprido corta embaixo do ícone: a dica o mostra inteiro
   return recolhida ? (
     <Tooltip
       placement="right"
@@ -446,6 +444,7 @@ function ItemNav({
 interface SecaoMenu {
   /** vazio: a seção não tem título (o "Voltar ao painel" das configurações) */
   titulo: string;
+  modulo?: ChaveDoModulo;
   itens: ItemMenu[];
 }
 
@@ -453,14 +452,11 @@ function ConteudoNav({
   secoes,
   onNavigate,
   recolhida = false,
-  onAlternar,
 }: {
   secoes: SecaoMenu[];
   onNavigate?: () => void;
-  /** só ícones (régua da tela grande) */
+  /** o ícone com o nome embaixo (régua da tela grande) */
   recolhida?: boolean;
-  /** recolher/expandir; ausente na gaveta do celular, que já abre e fecha */
-  onAlternar?: () => void;
 }) {
   const { pathname } = useLocation();
 
@@ -490,86 +486,65 @@ function ConteudoNav({
       : estaAtivo(item.link);
 
   return (
-    /**
-     * Cresce até o fim do espaço que sobra, em vez de fixar 100% de altura: na
-     * gaveta o miolo divide o papel com a marca em cima. Sair fica no avatar
-     * da barra do topo, e não na régua.
-     */
-    <Stack sx={{ position: 'relative', flexGrow: 1, minHeight: 0, py: 3 }}>
+    // Sair fica no avatar da barra do topo, e não na régua
+    <Box
+      component="nav"
+      aria-label="Menu"
+      sx={{
+        flexGrow: 1,
+        minHeight: 0,
+        overflowX: 'hidden',
+        overflowY: 'auto',
+        px: recolhida ? 1 : 1.5,
+        pt: 0.5,
+        pb: 2,
+      }}
+    >
       {secoes
         .filter((secao) => secao.itens.length > 0)
-        .map(({ titulo, itens }, indice) => (
-          <Box key={titulo} sx={{ mt: indice > 0 ? 1.5 : 0 }}>
-            {/* sem título, só a primeira seção monta a linha: é dela o botão
-                de recolher */}
-            {(titulo || indice === 0) && (
-              <TituloSecao
-                recolhida={recolhida}
-                acao={
-                  indice === 0 && onAlternar ? (
-                    <BotaoRecolher recolhida={recolhida} onClick={onAlternar} />
-                  ) : undefined
-                }
-              >
-                {titulo}
-              </TituloSecao>
-            )}
-
-            <Box sx={{ px: 1.5 }}>
-              {itens.map((item) => (
-                <Box key={item.link}>
-                  <ItemNav
-                    item={item}
-                    ativo={acendeu(item)}
-                    onClick={onNavigate}
-                    recolhida={recolhida}
-                    {...(item.filhos?.length && {
-                      aberto: estaAberto(item),
-                      onAlternar: () => alternar(item),
-                    })}
+        .map(({ titulo, modulo, itens }, indice) => (
+          <Box key={titulo}>
+            {/* recolhida, o nome não cabe: um traço curto separa os grupos */}
+            {recolhida
+              ? indice > 0 && (
+                  <Box
+                    sx={{ mx: 3, my: 1, borderTop: 1, borderColor: 'border' }}
                   />
+                )
+              : titulo && <TituloSecao modulo={modulo}>{titulo}</TituloSecao>}
 
-                  {/* Fio à esquerda em vez de só recuo: com o recuo sozinho, uma
-                lista de dois ou três canais lia como itens soltos tortos. */}
-                  {item.filhos?.length ? (
-                    <Collapse
-                      in={estaAberto(item)}
-                      timeout="auto"
-                      unmountOnExit
-                    >
-                      <Box
-                        // recolhida, os canais ficam na coluna dos ícones, sem recuo
-                        sx={
-                          recolhida
-                            ? { mb: 0.5 }
-                            : {
-                                ml: 2.5,
-                                pl: 1.25,
-                                mb: 0.5,
-                                borderLeft: 1,
-                                borderColor: 'divider',
-                              }
-                        }
-                      >
-                        {item.filhos.map((canal) => (
-                          <ItemNav
-                            key={canal.link}
-                            item={canal}
-                            ativo={estaAtivo(canal.link)}
-                            onClick={onNavigate}
-                            filho
-                            recolhida={recolhida}
-                          />
-                        ))}
-                      </Box>
-                    </Collapse>
-                  ) : null}
-                </Box>
-              ))}
-            </Box>
+            {itens.map((item) => (
+              <Box key={item.link}>
+                <ItemNav
+                  item={item}
+                  ativo={acendeu(item)}
+                  onClick={onNavigate}
+                  recolhida={recolhida}
+                  {...(item.filhos?.length && {
+                    aberto: estaAberto(item),
+                    onAlternar: () => alternar(item),
+                  })}
+                />
+
+                {item.filhos?.length ? (
+                  <Collapse in={estaAberto(item)} timeout="auto" unmountOnExit>
+                    {item.filhos.map((filho) => (
+                      <ItemNav
+                        key={filho.link}
+                        item={filho}
+                        ativo={estaAtivo(filho.link)}
+                        onClick={onNavigate}
+                        filho
+                        recolhida={recolhida}
+                      />
+                    ))}
+                  </Collapse>
+                ) : null}
+              </Box>
+            ))}
           </Box>
         ))}
-    </Stack>
+    </Box>
   );
 }
 
@@ -581,6 +556,7 @@ const SideBar: React.FC<SideBarProps> = ({
   setOpenDrawer,
 }) => {
   const theme = useTheme();
+  const escuro = theme.palette.mode === 'dark';
   const {
     isAdmin: isAdminRole,
     isSuperAdmin,
@@ -610,7 +586,7 @@ const SideBar: React.FC<SideBarProps> = ({
       ? [
           {
             link: '/configuracoes/pagamentos',
-            icon: <Payments />,
+            icon: <PaymentsOutlined />,
             title: 'Pagamentos',
           },
         ]
@@ -623,7 +599,7 @@ const SideBar: React.FC<SideBarProps> = ({
       ? [
           {
             link: '/configuracoes/disparadores',
-            icon: <Send />,
+            icon: <SendOutlined />,
             title: 'Disparadores',
             filhos: [
               {
@@ -655,7 +631,7 @@ const SideBar: React.FC<SideBarProps> = ({
     ? [
         {
           link: '/configuracoes/termos',
-          icon: <Gavel />,
+          icon: <GavelOutlined />,
           title: 'Termos de Uso',
         },
       ]
@@ -676,7 +652,7 @@ const SideBar: React.FC<SideBarProps> = ({
         // trabalho, e o destino do login
         {
           link: '/admin/inicio',
-          icon: <SpaceDashboard />,
+          icon: <HomeOutlined />,
           title: 'Início',
         },
         // o plano da igreja e os outros, para comparar: de quem trabalha numa
@@ -685,7 +661,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/meus-planos',
-                icon: <WorkspacePremium />,
+                icon: <WorkspacePremiumOutlined />,
                 title: 'Meus planos',
                 novo: true,
               },
@@ -697,7 +673,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/usuarios',
-                icon: <People />,
+                icon: <PeopleOutline />,
                 title: 'Usuários',
               },
             ]
@@ -707,15 +683,14 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/igrejas',
-                icon: <Church />,
+                icon: <ChurchOutlined />,
                 title: 'Igrejas',
               },
               // o que cada igreja pode usar: decisão de plataforma também
               {
                 link: '/admin/planos',
-                icon: <WorkspacePremium />,
+                icon: <WorkspacePremiumOutlined />,
                 title: 'Planos',
-               
               },
             ]
           : []),
@@ -723,17 +698,17 @@ const SideBar: React.FC<SideBarProps> = ({
     : [
         {
           link: '/home',
-          icon: <Event />,
-          title: 'Pagina Inicial',
+          icon: <HomeOutlined />,
+          title: 'Página inicial',
         },
         {
           link: '/minhasInscricoes',
-          icon: <ConfirmationNumber />,
-          title: 'Minhas Inscrições',
+          icon: <IconeIngresso />,
+          title: 'Minhas inscrições',
         },
         {
           link: '/historicoEventos',
-          icon: <EventNote />,
+          icon: <IconeEventos />,
           title: 'Eventos',
         },
         // só para quem é membro de uma igreja que usa o módulo
@@ -741,7 +716,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/solicitacoes',
-                icon: <Assignment />,
+                icon: <IconeSolicitacoes />,
                 title: 'Solicitações',
               },
             ]
@@ -751,7 +726,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/oportunidades',
-                icon: <Badge />,
+                icon: <IconeOportunidades />,
                 title: 'Oportunidades',
                 novo: true,
               },
@@ -773,15 +748,14 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/membros',
-                icon: <Diversity3 />,
+                icon: <IconeMembros />,
                 title: 'Membros',
-                
               },
             ]
           : []),
         {
           link: '/admin/eventos',
-          icon: <Event />,
+          icon: <IconeEventos />,
           title: 'Eventos',
         },
         // publicar notícia é do admin; a tesouraria não entra aqui
@@ -789,9 +763,8 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/noticias',
-                icon: <Campaign />,
+                icon: <IconeNoticias />,
                 title: 'Notícias',
-                
               },
             ]
           : []),
@@ -802,7 +775,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/tesouraria',
-                icon: <AccountBalanceWallet />,
+                icon: <IconeTesouraria />,
                 title: 'Tesouraria',
                 novo: true,
                 filhos: [
@@ -811,13 +784,13 @@ const SideBar: React.FC<SideBarProps> = ({
                     : [
                         {
                           link: '/admin/tesouraria/administrativa',
-                          icon: <Church />,
+                          icon: <ChurchOutlined />,
                           title: 'Administrativa',
                         },
                       ]),
                   {
                     link: '/admin/tesouraria/eventos',
-                    icon: <Event />,
+                    icon: <EventOutlined />,
                     title: 'Eventos',
                     novo: true,
                   },
@@ -826,7 +799,7 @@ const SideBar: React.FC<SideBarProps> = ({
                     : [
                         {
                           link: '/admin/tesouraria/congregacoes',
-                          icon: <HolidayVillage />,
+                          icon: <HolidayVillageOutlined />,
                           title: 'Congregações',
                           novo: true,
                         },
@@ -841,7 +814,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/solicitacoes',
-                icon: <Assignment />,
+                icon: <IconeSolicitacoes />,
                 title: 'Solicitações',
                 novo: true,
               },
@@ -852,7 +825,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/oportunidades',
-                icon: <Badge />,
+                icon: <IconeOportunidades />,
                 title: 'Oportunidades',
                 novo: true,
               },
@@ -863,7 +836,7 @@ const SideBar: React.FC<SideBarProps> = ({
           : [
               {
                 link: '#patrimonio',
-                icon: <Inventory2 />,
+                icon: <Inventory2Outlined />,
                 title: 'Patrimônio',
                 emBreve: true,
               },
@@ -890,7 +863,7 @@ const SideBar: React.FC<SideBarProps> = ({
           ? [
               {
                 link: '/admin/acesso',
-                icon: <Devices />,
+                icon: <DevicesOutlined />,
                 title: 'Controle de Acesso',
               },
             ]
@@ -912,9 +885,21 @@ const SideBar: React.FC<SideBarProps> = ({
         [
           // o voltar fica no topo, sem grupo
           { titulo: '', itens: voltarAoPainel },
-          { titulo: 'Eventos', itens: doPlano(configuracoesDeEventos) },
-          { titulo: 'Notícias', itens: doPlano(configuracoesDeNoticias) },
-          { titulo: 'Tesouraria', itens: doPlano(configuracoesDaTesouraria) },
+          {
+            titulo: 'Eventos',
+            modulo: 'eventos',
+            itens: doPlano(configuracoesDeEventos),
+          },
+          {
+            titulo: 'Notícias',
+            modulo: 'noticias',
+            itens: doPlano(configuracoesDeNoticias),
+          },
+          {
+            titulo: 'Tesouraria',
+            modulo: 'tesouraria',
+            itens: doPlano(configuracoesDaTesouraria),
+          },
           { titulo: 'Sistema', itens: configuracoesDoSistema },
         ]
       : areaAtual === 'admin'
@@ -930,38 +915,54 @@ const SideBar: React.FC<SideBarProps> = ({
           ]
         : [{ titulo: 'Inscrições', itens: itensPainel }];
 
+  const inicio = !isAdmin
+    ? '/home'
+    : soPorEvento
+      ? '/admin/eventos'
+      : '/admin/inicio';
+
   return (
     <>
-      {/* Régua fixa, da tela grande */}
+      {/* Régua fixa, da tela grande: vai do alto ao pé da tela, com a marca */}
       <Box
-        component="nav"
+        component="aside"
         sx={{
           display: validRole ? { xs: 'none', lg: 'flex' } : 'none',
           flexDirection: 'column',
           flexShrink: 0,
+          position: 'relative',
+          zIndex: 3,
           width: recolhida ? LARGURA_RECOLHIDA : LARGURA,
+          height: '100%',
           transition: theme.transitions.create('width', {
-            duration: theme.transitions.duration.shorter,
+            duration: theme.transitions.duration.standard,
           }),
-          overflowX: 'hidden',
-          height: `calc(100vh - ${ALTURA_APPBAR}px)`,
-          position: 'sticky',
-          top: ALTURA_APPBAR,
-          overflowY: 'auto',
-          backgroundColor: theme.palette.background.paper,
-          /**
-           * Borda tracejada em vez de linha cheia: separa a régua do conteúdo
-           * sem cravar um trilho escuro na tela inteira, e é o detalhe que dá o
-           * ar de painel ao layout.
-           */
-          borderRight: `1px dashed ${theme.palette.divider}`,
+          borderRight: `1px solid ${theme.palette.divider}`,
+          boxShadow: `14px 0 34px -18px ${escuro ? 'rgba(0,0,0,.5)' : 'rgba(66,40,88,.17)'}`,
+          ...fundoDaRegua(theme),
         }}
       >
-        <ConteudoNav
-          secoes={secoes}
+        <Box
+          component={Link}
+          to={inicio}
+          aria-label="Purim, ir para o início"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: recolhida ? 'center' : 'flex-start',
+            flexShrink: 0,
+            height: ALTURA_DO_TOPO,
+            px: 3,
+            overflow: 'hidden',
+          }}
+        >
+          <Marca altura={30} soCoroa={recolhida} />
+        </Box>
+        <BotaoRecolher
           recolhida={recolhida}
-          onAlternar={() => setRecolhida(!recolhida)}
+          onClick={() => setRecolhida(!recolhida)}
         />
+        <ConteudoNav secoes={secoes} recolhida={recolhida} />
       </Box>
 
       {/* Gaveta do celular */}
@@ -973,49 +974,35 @@ const SideBar: React.FC<SideBarProps> = ({
         sx={{
           display: { xs: 'block', lg: 'none' },
           '& .MuiDrawer-paper': {
-            width: LARGURA,
-            backgroundColor: theme.palette.background.paper,
-            // o Paper do tema entra com sombra; aqui ela só sujaria a borda da
-            // gaveta, que já se separa do conteúdo pelo overlay do Modal
-            boxShadow: 'none',
-            borderRadius: 0,
-            backgroundImage: 'none',
+            width: LARGURA_DA_GAVETA,
+            maxWidth: '90vw',
+            borderRadius: '0 18px 18px 0',
+            ...fundoDaRegua(theme),
           },
         }}
       >
-        {/* a marca aparece só aqui: na tela grande ela já está na barra do topo */}
         <Stack
-          component={Link}
-          to={
-            !isAdmin
-              ? '/home'
-              : soPorEvento
-                ? '/admin/eventos'
-                : '/admin/inicio'
-          }
-          onClick={() => setOpenDrawer(false)}
           direction="row"
           alignItems="center"
-          gap={1}
-          sx={{ px: 2.5, pt: 3, textDecoration: 'none' }}
+          justifyContent="space-between"
+          sx={{ pl: 3, pr: 1.5, pt: 1.25, pb: 0.5 }}
         >
-          <Logo
-            style={{
-              height: '36px',
-              width: 'auto',
-              fill: theme.palette.text.primary,
-            }}
-          />
-          {/* o mesmo nome da barra do topo: a gaveta é a outra metade dela */}
-          <Typography sx={{ fontSize: 15, fontWeight: 700 }}>
-            ICCV{' '}
-            <Box
-              component="span"
-              sx={{ fontWeight: 400, color: 'text.secondary' }}
-            >
-              Eventos
-            </Box>
-          </Typography>
+          <Box
+            component={Link}
+            to={inicio}
+            aria-label="Purim, ir para o início"
+            onClick={() => setOpenDrawer(false)}
+            sx={{ display: 'flex' }}
+          >
+            <Marca altura={28} />
+          </Box>
+          <IconButton
+            aria-label="Fechar o menu"
+            onClick={() => setOpenDrawer(false)}
+            sx={{ width: 44, height: 44 }}
+          >
+            <Close />
+          </IconButton>
         </Stack>
 
         <ConteudoNav secoes={secoes} onNavigate={() => setOpenDrawer(false)} />

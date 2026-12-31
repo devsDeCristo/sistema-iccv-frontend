@@ -1,25 +1,28 @@
 import { Header } from '../../../../components/header';
 import { useForm, FormProvider } from 'react-hook-form';
+import { Buscando } from '../../../../components/loading';
+import { EstadoVazio } from '../../../../components/estadoVazio';
 import { PageStyle } from '../../../../components/pageStyle';
 import { Form } from '../../../../features/admin/users/components/form';
-import { Box, Button, LinearProgress, Paper, Stack } from '@mui/material';
-import { Edit } from '@mui/icons-material';
-import { usePermission } from '../../../../hooks/usePermission';
+import { Button } from '@mui/material';
+import { EditOutlined } from '@mui/icons-material';
 import { useRole } from '../../../../hooks/useRole';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { REGISTER_USERS_SCHEMA } from '../../../../features/admin/users/constants';
+import { CADASTRO_PREENCHIDO_SCHEMA } from '../../../../features/admin/users/constants';
 import {
   formValuesToUserPayload,
   userToFormValues,
 } from '../../../../features/admin/users/utils';
 import { RegisterUsersFormType, User } from '../../../../types/user';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useGetUsers } from '../../../../features/admin/users/api/getUsers';
 import { useEffect, useState } from 'react';
 import { usePutUser } from '../../../../features/admin/users/api/putUser';
 import { InputPhoto } from '../../../../features/admin/users/components/inputPhoto';
 import { usePostProfilePhotoUser } from '../../../../features/admin/users/api/postProfilePhotoUser';
-// import { getRole } from '../utils';
+import { BarraDeSalvar } from '../../../../features/admin/users/components/barraDeSalvar';
+import { MolduraDoCadastro } from '../../../../features/admin/users/components/molduraDoCadastro';
+import { Voltar } from '../../../../features/admin/users/components/voltar';
 import { WebcamModal } from '../../../../features/admin/users/components/webcamModal';
 
 function EditUser() {
@@ -37,13 +40,14 @@ function EditUser() {
     data,
     refetch,
     isLoading: isLoadingUser,
+    isError,
   } = useGetUsers({ userId: id });
   const userData = data as User;
 
   const DEFAULT_VALUES: RegisterUsersFormType = userToFormValues(userData);
 
   const methods = useForm<RegisterUsersFormType>({
-    resolver: zodResolver(REGISTER_USERS_SCHEMA),
+    resolver: zodResolver(CADASTRO_PREENCHIDO_SCHEMA),
     defaultValues: DEFAULT_VALUES,
   });
 
@@ -56,22 +60,14 @@ function EditUser() {
     return () => URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
 
-  const permission = usePermission();
-
   const { mutateAsync: mutatePutUser, isLoading: isSavingUser } = usePutUser();
-  const {
-    mutateAsync: mutatePostProfilePhotoUser,
-    isLoading: isSavingPhoto,
-  } = usePostProfilePhotoUser();
-
-  function onCloseWebcamModal() {
-    setIsOpenWebcamModal(false);
-  }
+  const { mutateAsync: mutatePostProfilePhotoUser, isLoading: isSavingPhoto } =
+    usePostProfilePhotoUser();
 
   function onSelectPhoto(file: File) {
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
-    onCloseWebcamModal();
+    setIsOpenWebcamModal(false);
   }
 
   // react-router guarda o índice da entrada atual no history state
@@ -107,82 +103,96 @@ function EditUser() {
     }
   }
 
+  const salvando = isSavingUser || isSavingPhoto;
+  const daLista =
+    useLocation().state?.daLista || (isSuperAdmin && !hasHistoryToGoBack);
+
   return (
     <PageStyle>
       <Header
         title="Detalhes"
-        buttonBack={permission}
-        // sem pageBack o Header volta pelo histórico (evento, membros ou lista
-        // de usuários); aberta direto pela URL, cai na lista de usuários — que é
-        // só do super admin; o admin da igreja volta para Membros
-        pageBack={
-          hasHistoryToGoBack
-            ? undefined
-            : isSuperAdmin
-              ? '/admin/usuarios'
-              : '/admin/membros'
+        modulo="usuarios"
+        description={
+          isLoadingUser ? (
+            <Buscando>Buscando o cadastro</Buscando>
+          ) : (
+            userData?.fullName
+          )
+        }
+        // aberta direto pelo endereço, a volta do admin da igreja é Membros: a
+        // lista de usuários é só do super admin
+        acimaDoTitulo={
+          <Voltar
+            semHistorico={isSuperAdmin ? '/admin/usuarios' : '/admin/membros'}
+          >
+            {daLista ? 'Usuários' : 'Voltar'}
+          </Voltar>
         }
       >
-        {!isEditing && !isLoadingUser && (
+        {!isEditing && userData && (
           <Button
             variant="contained"
-            startIcon={<Edit />}
+            startIcon={<EditOutlined />}
             onClick={() => setIsEditing(true)}
           >
             Editar
           </Button>
         )}
       </Header>
-      {isLoadingUser && <LinearProgress />}
-      <Paper sx={{ padding: 3, display: isLoadingUser ? 'none' : 'block' }}>
-        <Box display="flex" justifyContent="flex-start" alignItems="center">
-          <WebcamModal
-            isOpen={isOpenWebcamModal}
-            onClose={onCloseWebcamModal}
-            onSelectPhoto={onSelectPhoto}
-          />
-          <InputPhoto
-            profilePhoto={userData?.profilePhotoUrl}
-            previewPhoto={photoPreview}
-            onSelectPhoto={onSelectPhoto}
-            onOpenWebcam={() => setIsOpenWebcamModal(true)}
-            readOnly={!isEditing}
-          />
-        </Box>
+
+      <WebcamModal
+        isOpen={isOpenWebcamModal}
+        onClose={() => setIsOpenWebcamModal(false)}
+        onSelectPhoto={onSelectPhoto}
+      />
+
+      {isError ? (
+        <EstadoVazio
+          modulo="usuarios"
+          titulo="Não deu para buscar o cadastro"
+          acao={
+            <Button variant="outlined" onClick={() => refetch()}>
+              Tentar de novo
+            </Button>
+          }
+        />
+      ) : (
         <FormProvider {...methods}>
-          <form onSubmit={methods.handleSubmit(onSubmitForm)}>
-            {/* o admin de evento edita o perfil, mas não o acesso da pessoa */}
-            <Form
-              readOnly={!isEditing}
-              cpfTravado={!isAdmin}
-              emailTravado={!isAdmin}
-            />
-            {isEditing && (
-              <Stack
-                direction="row"
-                justifyContent="flex-end"
-                gap={2}
-                sx={{ marginTop: 2 }}
-              >
-                <Button
-                  variant="outlined"
-                  onClick={onCancelEdit}
-                  disabled={isSavingUser || isSavingPhoto}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="contained"
-                  type="submit"
-                  disabled={isSavingUser || isSavingPhoto}
-                >
-                  {isSavingUser || isSavingPhoto ? 'Salvando...' : 'Salvar'}
-                </Button>
-              </Stack>
-            )}
+          <form noValidate onSubmit={methods.handleSubmit(onSubmitForm)}>
+            <MolduraDoCadastro
+              foto={
+                <InputPhoto
+                  nome={userData?.fullName ?? ''}
+                  carregando={isLoadingUser}
+                  profilePhoto={userData?.profilePhotoUrl}
+                  previewPhoto={photoPreview}
+                  onSelectPhoto={onSelectPhoto}
+                  onOpenWebcam={() => setIsOpenWebcamModal(true)}
+                  readOnly={!isEditing}
+                />
+              }
+            >
+              {/* o admin de evento edita o perfil, mas não o acesso da pessoa */}
+              <Form
+                readOnly={!isEditing}
+                carregando={isLoadingUser}
+                cpfTravado={!isAdmin}
+                emailTravado={!isAdmin}
+              />
+              {isEditing && (
+                <BarraDeSalvar>
+                  <Button onClick={onCancelEdit} disabled={salvando}>
+                    Cancelar
+                  </Button>
+                  <Button variant="contained" type="submit" disabled={salvando}>
+                    {salvando ? 'Salvando...' : 'Salvar'}
+                  </Button>
+                </BarraDeSalvar>
+              )}
+            </MolduraDoCadastro>
           </form>
         </FormProvider>
-      </Paper>
+      )}
     </PageStyle>
   );
 }

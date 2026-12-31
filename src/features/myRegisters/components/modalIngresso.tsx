@@ -1,7 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { baixarPdfNaFila } from '../../../utils/pdfNaFila';
 import {
-  alpha,
   Box,
   Button,
   darken,
@@ -16,21 +15,23 @@ import {
   Close,
   ErrorOutline,
   HourglassBottom,
-  LocalActivity,
+  LocalActivityOutlined,
   PaymentsOutlined,
   ShoppingBagOutlined,
   WorkspacePremiumOutlined,
 } from '@mui/icons-material';
 import CustomChip from '../../../components/customChip';
-import CapaLogin from '../../../assets/capaLogin2.jpg';
+import { SimboloCarregando } from '../../../components/loading';
 import {
   PAYMENT_STATUS_COLOR,
   statusPaymentOptions,
 } from '../../admin/events/constants';
 import { descreverItem } from '../../admin/events/products';
-import { ehCorHex } from '../../admin/events/eventColors';
 import { PaymentProductItem } from '../../admin/events/types';
-import { paymentsWithRoles } from '../types';
+import { CapaDoEvento } from '../../events/components/capaDoEvento';
+import { furos, linhaDoPicote } from '../../events/components/ingresso';
+import { tonsDoEvento, veu } from '../../events/identidadeDoEvento';
+import { InscricaoNoEvento } from '../types';
 import { STATUS_RESOLVIDOS, pagamentosEmAberto, valorEmAberto } from '../utils';
 import { CampoDoVoucher } from './campoDoVoucher';
 import { formatCurrency } from '../../../utils';
@@ -39,19 +40,10 @@ import { formatCurrency } from '../../../utils';
 const valorEmReais = (valor?: number | null) =>
   Number(valor) > 0 ? formatCurrency(Number(valor)) : 'Grátis';
 
-/** Raio dos furos do picote */
-const RAIO_DO_FURO = 14;
-
 interface ModalIngressoProps {
   open: boolean;
   onClose: () => void;
-  payment: paymentsWithRoles & {
-    data?: {
-      coverUrl?: string;
-      logoUrl?: string;
-      colors?: { primary?: string };
-    };
-  };
+  payment: InscricaoNoEvento;
   /** quando (na home) ou onde (em Minhas Inscrições) */
   subtitulo?: string;
   onVerEvento: () => void;
@@ -66,6 +58,8 @@ type Pendencia = {
   icone: ReactNode;
   titulo: string;
   texto: string;
+  /** qual das cores de aviso: a espera não é culpa de ninguém */
+  tom: 'alert' | 'info' | 'canceled';
   acao?: { rotulo: string; onClick: () => void };
 };
 
@@ -84,7 +78,8 @@ function pendenciasDa(
   if (termo === 'PENDING' && !payment.signedTermUrl) {
     pendencias.push({
       chave: 'termo',
-      icone: <AttachFile fontSize="small" />,
+      tom: 'alert',
+      icone: <AttachFile />,
       titulo: 'Termo do responsável pendente',
       texto:
         // sem a idade: ela é do evento (16 ou 18), e a pendência já diz o que fazer
@@ -94,7 +89,8 @@ function pendenciasDa(
   } else if (termo === 'PENDING') {
     pendencias.push({
       chave: 'termo',
-      icone: <HourglassBottom fontSize="small" />,
+      tom: 'alert',
+      icone: <HourglassBottom />,
       titulo: 'Aguardando aprovação do termo',
       texto:
         'O termo do responsável foi enviado e está com a organização para conferência.',
@@ -103,7 +99,8 @@ function pendenciasDa(
   } else if (termo === 'REJECTED') {
     pendencias.push({
       chave: 'termo',
-      icone: <ErrorOutline fontSize="small" />,
+      tom: 'canceled',
+      icone: <ErrorOutline />,
       titulo: 'Termo do responsável recusado',
       texto:
         payment.minorApprovalRejectionReason ||
@@ -116,7 +113,8 @@ function pendenciasDa(
     const grupos = payment.waitlistRoles.map((papel) => papel.group).join(', ');
     pendencias.push({
       chave: 'espera',
-      icone: <HourglassBottom fontSize="small" />,
+      tom: 'info',
+      icone: <HourglassBottom />,
       titulo: 'Na lista de espera',
       texto: `Sua vaga em ${grupos} ainda não está garantida: você entra se uma vaga abrir.`,
     });
@@ -125,7 +123,8 @@ function pendenciasDa(
   if (emAberto > 0) {
     pendencias.push({
       chave: 'pagamento',
-      icone: <PaymentsOutlined fontSize="small" />,
+      tom: 'alert',
+      icone: <PaymentsOutlined />,
       titulo:
         emAberto === 1
           ? 'Pagamento pendente'
@@ -156,141 +155,199 @@ function Status({ status }: { status: string }) {
 
 /**
  * Uma linha do ingresso, como numa nota: o que foi comprado, a linha
- * pontilhada e o valor na outra ponta. Embaixo, o chip de situação (com o
- * detalhe, se houver) e os produtos.
+ * pontilhada e o valor na outra ponta. Embaixo, a situação (com o detalhe, se
+ * houver) e os produtos.
  *
- * No celular o nome quebra em várias linhas e sobrava pouco para os pontos:
- * lá o nome ocupa a largura toda, e os pontos e o valor descem para a linha do
- * chip — "Aguardando ······ R$ 350,00".
+ * No celular o nome ocupa a largura toda, e os pontos e o valor descem para a
+ * linha da situação — "Aguardando ······ R$ 350,00".
  */
 function Item({
   icone,
   titulo,
   valor,
   cor,
-  produtos,
+  produtos = [],
   status,
   detalhe,
 }: {
   icone: ReactNode;
   titulo: string;
-  /** o valor da linha, à direita; ausente não mostra */
-  valor?: string;
-  /** a cor do valor: a mesma do chip de situação */
-  cor?: string;
+  valor: string;
+  /** a cor do valor: a mesma da situação */
+  cor: string;
   produtos?: PaymentProductItem[];
-  /** o chip de situação, embaixo do título */
   status: ReactNode;
-  /** texto curto ao lado do chip (ex.: a data da compra) */
+  /** texto curto ao lado da situação (ex.: a data da compra) */
   detalhe?: string;
 }) {
-  const theme = useTheme();
-
   // os pontos e o valor; `display` diz em qual das duas linhas eles aparecem
-  const pontosEValor = (display: object) =>
-    valor ? (
-      <Stack
-        direction="row"
-        alignItems="flex-end"
-        gap={0.75}
-        sx={{ flex: 1, minWidth: 0, display }}
+  const pontosEValor = (display: object) => (
+    <Box sx={{ display, alignItems: 'flex-end', gap: 1, flex: 1, minWidth: 0 }}>
+      <Box
+        aria-hidden
+        sx={{
+          flex: 1,
+          minWidth: 16,
+          mb: '6px',
+          borderBottom: '2px dotted',
+          borderColor: 'border',
+        }}
+      />
+      <Typography
+        sx={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', color: cor }}
       >
-        <Box
-          aria-hidden
-          sx={{
-            flex: 1,
-            minWidth: 16,
-            mb: '0.45em',
-            borderBottom: `2px dotted ${alpha(theme.palette.text.primary, 0.28)}`,
-          }}
-        />
-        {/* o valor é o que se procura na linha: em negrito e na cor da
-            situação (pendente, pago) — destaque pela cor, não pelo tamanho */}
-        <Typography
-          fontSize={14}
-          fontWeight={800}
-          sx={{
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-            color: cor ?? 'text.primary',
-          }}
-        >
-          {valor}
-        </Typography>
-      </Stack>
-    ) : null;
-
-  const textoDoDetalhe = detalhe && (
-    <Typography fontSize={12} color="text.secondary">
-      {detalhe}
-    </Typography>
+        {valor}
+      </Typography>
+    </Box>
   );
 
   return (
-    <Stack direction="row" gap={1.25} alignItems="flex-start">
-      <Box sx={{ color: 'text.secondary', mt: 0.25, display: 'flex' }}>
-        {icone}
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+    <Box
+      component="li"
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: '20px minmax(0, 1fr)',
+        gap: 1.25,
+        color: 'text.secondary',
+        '& > svg': { mt: '1px', fontSize: 20 },
+      }}
+    >
+      {icone}
+      <Box sx={{ minWidth: 0 }}>
         {/* pelo pé: com o nome em duas linhas, os pontos seguem a última */}
-        <Stack direction="row" alignItems="flex-end" gap={0.75}>
-          <Typography fontSize={14} fontWeight={600} sx={{ minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1 }}>
+          <Typography
+            sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}
+          >
             {titulo}
           </Typography>
           {pontosEValor({ xs: 'none', sm: 'flex' })}
-        </Stack>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          sx={{ mt: 0.5, mb: 0.25 }}
-        >
-          <Box sx={{ flexShrink: 0, display: 'flex' }}>{status}</Box>
-          {pontosEValor({ xs: 'flex', sm: 'none' })}
-          <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
-            {textoDoDetalhe}
-          </Box>
-        </Stack>
-        {/* no celular a linha do chip é dos pontos: o detalhe desce */}
-        <Box sx={{ display: { xs: 'block', sm: 'none' } }}>
-          {textoDoDetalhe}
         </Box>
-        {(produtos ?? []).map((produto) => (
-          <Typography key={produto.id} fontSize={13} color="text.secondary">
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            alignItems: 'center',
+            columnGap: 1,
+            mt: 0.5,
+          }}
+        >
+          {status}
+          {pontosEValor({ xs: 'flex', sm: 'none' })}
+          {detalhe && (
+            <Typography
+              sx={{ fontSize: 13, flexBasis: { xs: '100%', sm: 'auto' } }}
+            >
+              {detalhe}
+            </Typography>
+          )}
+        </Box>
+        {produtos.map((produto) => (
+          <Typography key={produto.id} sx={{ mt: 0.25, fontSize: 13 }}>
             {descreverItem(produto)} ·{' '}
             {formatCurrency(Number(produto.unitPrice) * produto.quantity)}
           </Typography>
         ))}
       </Box>
-    </Stack>
+    </Box>
   );
 }
 
-function Rotulo({ children }: { children: ReactNode }) {
+/** Um bloco do ingresso: o título e as linhas dele */
+function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <Typography
-      fontSize={11}
-      fontWeight={700}
-      letterSpacing="0.08em"
-      color="text.secondary"
-      sx={{ mb: 1 }}
-    >
-      {children}
-    </Typography>
+    <Box>
+      <Typography
+        component="h3"
+        sx={{ mb: 1, fontSize: 13, fontWeight: 600, color: 'text.secondary' }}
+      >
+        {titulo}
+      </Typography>
+      <Stack
+        component="ul"
+        gap={1.5}
+        sx={{ m: 0, p: 0, listStyle: 'none', '& > li': { listStyle: 'none' } }}
+      >
+        {children}
+      </Stack>
+    </Box>
   );
 }
+
+function CaixaDaPendencia({ icone, titulo, texto, tom, acao }: Pendencia) {
+  const cor = useTheme().palette.chips[tom];
+
+  return (
+    <Box
+      component="li"
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: '20px minmax(0, 1fr)',
+          sm: '20px minmax(0, 1fr) auto',
+        },
+        gap: 1.25,
+        alignItems: 'center',
+        px: 1.5,
+        py: 1.25,
+        borderRadius: '9px',
+        borderLeft: `3px solid ${cor}`,
+        backgroundColor: `color-mix(in srgb, ${cor} 10%, transparent)`,
+        '& > svg': { alignSelf: 'start', fontSize: 20, color: cor },
+      }}
+    >
+      {icone}
+      <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{titulo}</Typography>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          {texto}
+        </Typography>
+      </Box>
+      {acao && (
+        <Button
+          variant="outlined"
+          onClick={acao.onClick}
+          sx={{
+            gridColumn: { xs: 2, sm: 'auto' },
+            justifySelf: 'start',
+            minHeight: { xs: 44, lg: 36 },
+            backgroundColor: 'background.paper',
+          }}
+        >
+          {acao.rotulo}
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+/** Raio dos furos do picote, do tamanho desta janela */
+const RAIO_DO_FURO = 14;
+const ALTURA_DO_CANHOTO = 68;
+
+/** As três peças entram cada uma no seu movimento, com a curva de mola */
+const ANIMACOES = {
+  '@keyframes entregarIngresso': {
+    from: { opacity: 0, transform: 'translateY(20px)' },
+  },
+  '@keyframes sairDeTras': { from: { transform: 'none' } },
+  '@keyframes desdobrarCanhoto': {
+    from: { transform: 'perspective(800px) rotateX(-75deg)' },
+    to: { transform: 'perspective(800px) rotateX(0)' },
+  },
+  '@media (prefers-reduced-motion: reduce)': {
+    '&, & > *': { animation: 'none !important' },
+  },
+};
 
 /**
  * Os detalhes da inscrição, no mesmo formato do ingresso que a pessoa clicou:
- * capa, o evento, cada inscrição com o status do pagamento e os produtos, as
- * compras na loja — e, depois do picote, o canhoto com o que falta e o botão
- * de pagar.
+ * capa, o evento, cada inscrição com a situação do pagamento e os produtos, as
+ * compras na loja — e, depois do picote, o canhoto com o que falta e o que dá
+ * para fazer. Só o meio rola: a capa e o canhoto ficam sempre à vista.
  *
- * É só leitura. Pagar fecha este e abre o modal de pagamento de sempre, onde a
- * pessoa escolhe o que vai levar ao checkout.
- *
- * Os furos do picote são de verdade (máscara), e não bolinhas na cor da
- * página: atrás do modal está o fundo escurecido, que nenhuma cor fixa imita.
+ * É só leitura. Pagar troca esta janela pela de pagamento, onde a pessoa
+ * escolhe o que vai levar ao checkout.
  */
 function ModalIngresso({
   open,
@@ -303,13 +360,7 @@ function ModalIngresso({
 }: ModalIngressoProps) {
   const theme = useTheme();
   const dados = payment.data ?? {};
-  const cor = ehCorHex(dados.colors?.primary)
-    ? dados.colors!.primary!
-    : theme.palette.primary.main;
-  const baseDoVeu =
-    theme.palette.mode === 'dark'
-      ? theme.palette.background.default
-      : theme.palette.text.primary;
+  const { cor, texto } = tonsDoEvento(theme, dados.colors?.primary);
 
   const emAberto = pagamentosEmAberto(payment);
   const quantoFalta = valorEmAberto(payment);
@@ -319,6 +370,10 @@ function ModalIngresso({
   const diferencas = (payment.productPurchases ?? []).filter(
     (c) => c.difference
   );
+  const soNaEspera =
+    payment.waitlistRoles.length > 0 &&
+    !payment.registeredRoles.length &&
+    !payment.productPurchases?.length;
   const podePagar = payment.modulePayment && emAberto > 0;
   /**
    * O voucher vale em qualquer configuração de pagamento. Onde a igreja cobra
@@ -332,343 +387,292 @@ function ModalIngresso({
           papel.price > 0 && !STATUS_RESOLVIDOS.includes(papel.paymentStatus)
       );
   const pendencias = pendenciasDa(payment, emAberto, onAnexarTermo);
+  const corDoStatus = (status?: string) =>
+    PAYMENT_STATUS_COLOR((status || 'WAITING') as never, theme);
 
-  // os dois cantos côncavos de cada metade formam os furos do picote
-  const furo = (lado: 'top' | 'bottom') => {
-    const y = lado === 'top' ? '0' : '100%';
-    const recorte = (x: string) =>
-      `radial-gradient(circle at ${x} ${y}, transparent ${RAIO_DO_FURO}px, #000 ${RAIO_DO_FURO + 0.5}px)`;
-    return {
-      WebkitMask: `${recorte('0')} left / 51% 100% no-repeat, ${recorte('100%')} right / 51% 100% no-repeat`,
-      mask: `${recorte('0')} left / 51% 100% no-repeat, ${recorte('100%')} right / 51% 100% no-repeat`,
-    };
+  const baixarCertificado = async () => {
+    setBaixandoCertificado(true);
+    await baixarPdfNaFila(
+      `/events/${payment.eventId}/certificates/me/pdf`,
+      'certificado.pdf'
+    );
+    setBaixandoCertificado(false);
   };
 
-  const raio = Number(theme.shape.borderRadius) * 3;
+  const styles = {
+    /** o papel do Dialog some: quem desenha o ingresso são as duas metades */
+    janela: {
+      position: 'relative',
+      left: { sm: '-24px' },
+      maxWidth: { sm: 560 },
+      overflow: 'visible',
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+      animation: 'entregarIngresso .5s cubic-bezier(.22, 1, .36, 1) both',
+      ...ANIMACOES,
+    },
+    /**
+     * Atrás, um segundo ingresso na mesma forma, inclinado e na cor do evento.
+     * No celular não cabe ao lado e some.
+     */
+    deTras: {
+      display: { xs: 'none', sm: 'flex' },
+      flexDirection: 'column',
+      position: 'absolute',
+      inset: 0,
+      transformOrigin: 'top center',
+      transform: 'translateX(12%) rotate(5deg)',
+      filter: 'drop-shadow(0 24px 30px rgba(0, 0, 0, .45))',
+      animation: 'sairDeTras .75s cubic-bezier(.34, 1.3, .64, 1) .1s both',
+    },
+    corpoDeTras: {
+      flex: 1,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      pr: 1.5,
+      overflow: 'hidden',
+      borderRadius: '16px 16px 0 0',
+      backgroundColor: cor,
+      ...furos('baixo', RAIO_DO_FURO),
+    },
+    canhotoDeTras: {
+      height: ALTURA_DO_CANHOTO,
+      borderTop: '2px dashed rgba(0, 0, 0, .3)',
+      borderRadius: '0 0 16px 16px',
+      backgroundColor: darken(cor, 0.16),
+      ...furos('cima', RAIO_DO_FURO),
+    },
+    corpo: {
+      position: 'relative',
+      display: 'flex',
+      flexDirection: 'column',
+      minHeight: 0,
+      overflow: 'hidden',
+      borderRadius: '16px 16px 0 0',
+      backgroundColor: 'background.paper',
+      ...furos('baixo', RAIO_DO_FURO),
+    },
+    capa: {
+      position: 'relative',
+      flexShrink: 0,
+      height: { xs: 80, sm: 104 },
+      overflow: 'hidden',
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        inset: 0,
+        backgroundImage: `linear-gradient(90deg, ${veu(0.66)}, ${veu(0.08)} 70%, ${veu(0.35)})`,
+      },
+    },
+    logo: {
+      position: 'absolute',
+      zIndex: 1,
+      top: '50%',
+      left: { xs: 16, sm: 24 },
+      height: { xs: 58, sm: 74 },
+      maxWidth: '60%',
+      objectFit: 'contain',
+      transform: 'translateY(-50%)',
+      filter: `drop-shadow(0 4px 12px ${veu(0.6)})`,
+    },
+    fechar: {
+      position: 'absolute',
+      zIndex: 1,
+      top: 10,
+      right: 10,
+      width: { xs: 44, lg: 36 },
+      height: { xs: 44, lg: 36 },
+      color: '#fff',
+      backgroundColor: veu(0.6),
+      '&:hover': { backgroundColor: veu(0.9) },
+    },
+    conteudo: {
+      minHeight: 0,
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+      px: { xs: 2, sm: 3 },
+      pt: 2,
+      pb: 3,
+    },
+    canhoto: {
+      position: 'relative',
+      flexShrink: 0,
+      alignItems: { xs: 'stretch', sm: 'center' },
+      minHeight: ALTURA_DO_CANHOTO,
+      px: { xs: 2, sm: 3 },
+      py: 1.5,
+      borderTop: linhaDoPicote(theme),
+      borderRadius: '0 0 16px 16px',
+      backgroundColor: 'background.paper',
+      ...furos('cima', RAIO_DO_FURO),
+      // dobrado para trás no picote, desdobra até ficar reto
+      transformOrigin: 'top center',
+      animation:
+        'desdobrarCanhoto .75s cubic-bezier(.34, 1.4, .64, 1) .15s both',
+    },
+    botoes: {
+      flexWrap: 'wrap',
+      '& > .MuiButton-root': {
+        flex: { xs: '1 1 auto', sm: 'none' },
+        minHeight: { xs: 44, lg: 40 },
+      },
+    },
+  };
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth="sm"
       fullWidth
-      // a página rola, e não o ingresso: no celular, com várias compras, ele
-      // passava da altura da tela, e o Dialog espremia a parte de cima — o fim
-      // da lista sumia debaixo do picote
-      scroll="body"
-      // o cartão de trás passa da caixa do Dialog: sem rolagem de lado
-      sx={{ '& .MuiDialog-container': { overflowX: 'hidden' } }}
-      // o papel do Dialog some: quem desenha o ingresso são as duas metades
-      PaperProps={{
-        sx: {
-          backgroundColor: 'transparent',
-          backgroundImage: 'none',
-          boxShadow: 'none',
-          overflow: 'visible',
-          // o par fica centrado: o ingresso vai um pouco para a esquerda
-          position: 'relative',
-          left: { sm: '-5%' },
-          /**
-           * A entrada, como o crachá que balança e as folhas da prancheta: o
-           * ingresso sobe, o de trás sai de trás dele e o canhoto desdobra no
-           * picote. Um movimento só por peça, com a curva de mola; nada disso
-           * com movimento reduzido
-           */
-          '@keyframes entregarIngresso': {
-            '0%': { opacity: 0, transform: 'translateY(18px)' },
-            '60%': { opacity: 1 },
-            '100%': { opacity: 1, transform: 'none' },
-          },
-          animation: 'entregarIngresso .45s cubic-bezier(.22,1,.36,1) both',
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-        },
-      }}
+      aria-label={`Ingresso de ${payment.eventName}`}
+      // o ingresso de trás passa da caixa: sem rolagem de lado
+      sx={{ '& .MuiDialog-container': { overflow: 'hidden' } }}
+      PaperProps={{ sx: styles.janela }}
     >
-      {/*
-        atrás, como o segundo crachá da vaga e a pasta da prancheta, um
-        ingresso na mesma forma (o corpo, o picote com os furos e o canhoto),
-        inclinado, na cor do evento e só com o nome do módulo em marca
-        d'água. No celular não cabe ao lado e some.
-      */}
-      <Box
-        aria-hidden
-        sx={{
-          display: { xs: 'none', sm: 'flex' },
-          flexDirection: 'column',
-          position: 'absolute',
-          inset: 0,
-          transformOrigin: 'top center',
-          // mais escondido que o crachá de trás: só uma faixa aparece
-          transform: 'translateX(12%) rotate(5deg)',
-          // a sombra segue o recorte, furos inclusive
-          filter: 'drop-shadow(0 24px 30px rgba(0,0,0,0.45))',
-          // sai de trás do da frente até ficar inclinado
-          '@keyframes sairDeTras': {
-            '0%': { transform: 'translateX(0) rotate(0deg)' },
-            '100%': { transform: 'translateX(12%) rotate(5deg)' },
-          },
-          animation: 'sairDeTras .7s cubic-bezier(.34,1.3,.64,1) .1s both',
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-        }}
-      >
-        <Box
-          sx={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            pr: 2,
-            overflow: 'hidden',
-            borderRadius: `${raio}px ${raio}px 0 0`,
-            backgroundColor: cor,
-            ...furo('bottom'),
-          }}
-        >
+      <Box aria-hidden sx={styles.deTras}>
+        <Box sx={styles.corpoDeTras}>
           <Typography
             sx={{
               writingMode: 'vertical-rl',
-              fontSize: 84,
-              fontWeight: 900,
+              // marca-d'água, e não texto: do tamanho do ingresso
+              fontSize: 86,
+              fontWeight: 700,
               lineHeight: 1,
-              letterSpacing: '0.04em',
-              // a cor do evento, escurecida: marca d'água
+              letterSpacing: '.03em',
               color: darken(cor, 0.28),
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap',
             }}
           >
-            Evento
+            EVENTO
           </Typography>
         </Box>
-        {/* o canhoto do cartão de trás, da altura do da frente */}
-        <Box
-          sx={{
-            height: 72,
-            flexShrink: 0,
-            borderRadius: `0 0 ${raio}px ${raio}px`,
-            borderTop: `2px dashed ${alpha('#000', 0.25)}`,
-            backgroundColor: cor,
-            backgroundImage: `linear-gradient(${alpha('#000', 0.16)}, ${alpha('#000', 0.16)})`,
-            ...furo('top'),
-          }}
-        />
+        <Box sx={styles.canhotoDeTras} />
       </Box>
 
-      <Box
-        sx={{
-          // acima do cartão de trás
-          position: 'relative',
-          backgroundColor: theme.palette.background.paper,
-          borderRadius: `${raio}px ${raio}px 0 0`,
-          overflow: 'hidden',
-          ...furo('bottom'),
-        }}
-      >
-        <Box
-          sx={{
-            position: 'relative',
-            height: 96,
-            // o mesmo tratamento da capa do ingresso e do cartaz do catálogo
-            backgroundImage: [
-              `linear-gradient(90deg, transparent 10%, ${alpha(baseDoVeu, 0.48)} 58%, ${alpha(baseDoVeu, 0.76)} 100%)`,
-              `linear-gradient(${alpha('#000', 0.38)}, ${alpha('#000', 0.38)})`,
-              `url(${dados.coverUrl || CapaLogin})`,
-            ].join(', '),
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-        >
+      <Box sx={styles.corpo}>
+        <Box sx={styles.capa}>
+          <CapaDoEvento url={dados.coverUrl} cor={cor} />
           {dados.logoUrl && (
-            <Box
-              component="img"
-              src={dados.logoUrl}
-              alt=""
-              sx={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                height: 60,
-                maxWidth: '60%',
-                objectFit: 'contain',
-              }}
-            />
+            <Box component="img" src={dados.logoUrl} alt="" sx={styles.logo} />
           )}
-          <IconButton
-            aria-label="Fechar"
-            onClick={onClose}
-            size="small"
-            sx={{ position: 'absolute', top: 8, right: 8, color: '#fff' }}
-          >
-            <Close fontSize="small" />
+          <IconButton aria-label="Fechar" onClick={onClose} sx={styles.fechar}>
+            <Close sx={{ fontSize: 20 }} />
           </IconButton>
         </Box>
 
-        <Stack gap={2.5} sx={{ p: 3, pb: 3.5 }}>
+        <Stack gap={2.5} sx={styles.conteudo}>
           <Box>
             <Typography
-              fontSize={11}
-              fontWeight={700}
-              letterSpacing="0.08em"
-              sx={{ color: cor }}
+              sx={{
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '.09em',
+                color: texto,
+              }}
             >
               INGRESSO
             </Typography>
-            <Typography fontSize={20} fontWeight={700} lineHeight={1.3}>
+            <Typography
+              component="h2"
+              sx={{
+                fontSize: { xs: 20, sm: 24 },
+                fontWeight: 700,
+                lineHeight: 1.2,
+              }}
+            >
               {payment.eventName}
             </Typography>
             {subtitulo && (
-              <Typography fontSize={14} color="text.secondary">
+              <Typography
+                sx={{ mt: 0.25, fontSize: 14, color: 'text.secondary' }}
+              >
                 {subtitulo}
               </Typography>
             )}
           </Box>
 
           {pendencias.length > 0 && (
-            <Box>
-              <Rotulo>PENDÊNCIAS</Rotulo>
-              <Stack gap={1}>
-                {pendencias.map((pendencia) => (
-                  <Stack
-                    key={pendencia.chave}
-                    direction="row"
-                    gap={1.25}
-                    alignItems="flex-start"
-                    sx={{
-                      p: 1.5,
-                      borderRadius: 2,
-                      borderLeft: `3px solid ${theme.palette.chips.alert}`,
-                      backgroundColor: alpha(theme.palette.chips.alert, 0.08),
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        color: theme.palette.chips.alert,
-                        mt: 0.25,
-                        display: 'flex',
-                      }}
-                    >
-                      {pendencia.icone}
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography fontSize={14} fontWeight={600}>
-                        {pendencia.titulo}
-                      </Typography>
-                      <Typography fontSize={13} color="text.secondary">
-                        {pendencia.texto}
-                      </Typography>
-                    </Box>
-                    {pendencia.acao && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={pendencia.acao.onClick}
-                        sx={{ flexShrink: 0, alignSelf: 'center' }}
-                      >
-                        {pendencia.acao.rotulo}
-                      </Button>
-                    )}
-                  </Stack>
-                ))}
-              </Stack>
-            </Box>
+            <Bloco titulo="Pendências">
+              {pendencias.map((pendencia) => (
+                <CaixaDaPendencia key={pendencia.chave} {...pendencia} />
+              ))}
+            </Bloco>
           )}
 
           {(payment.registeredRoles.length > 0 ||
             payment.waitlistRoles.length > 0) && (
-            <Box>
-              <Rotulo>INSCRIÇÕES</Rotulo>
-              <Stack gap={1.5}>
-                {payment.registeredRoles.map((papel) => (
-                  <Item
-                    key={papel.roleId}
-                    icone={<LocalActivity fontSize="small" />}
-                    titulo={`${papel.group} · ${papel.description}`}
-                    valor={valorEmReais(papel.amount ?? papel.price)}
-                    cor={PAYMENT_STATUS_COLOR(
-                      (papel.paymentStatus || 'WAITING') as never,
-                      theme
-                    )}
-                    produtos={papel.products as PaymentProductItem[]}
-                    status={
-                      <Status status={papel.paymentStatus || 'WAITING'} />
-                    }
-                  />
-                ))}
-                {payment.waitlistRoles.map((papel) => (
-                  <Item
-                    key={`espera:${papel.roleId}`}
-                    icone={<HourglassBottom fontSize="small" />}
-                    titulo={`${papel.group} · ${papel.description}`}
-                    valor={valorEmReais(papel.price)}
-                    cor={theme.palette.chips.info}
-                    status={
-                      <CustomChip
-                        size="small"
-                        label="Lista de espera"
-                        customColor={theme.palette.chips.info}
-                      />
-                    }
-                  />
-                ))}
-              </Stack>
-            </Box>
+            <Bloco titulo="Inscrições">
+              {payment.registeredRoles.map((papel) => (
+                <Item
+                  key={papel.roleId}
+                  icone={<LocalActivityOutlined />}
+                  titulo={`${papel.group} · ${papel.description}`}
+                  valor={valorEmReais(papel.amount ?? papel.price)}
+                  cor={corDoStatus(papel.paymentStatus)}
+                  produtos={papel.products as PaymentProductItem[]}
+                  status={<Status status={papel.paymentStatus || 'WAITING'} />}
+                />
+              ))}
+              {payment.waitlistRoles.map((papel) => (
+                <Item
+                  key={`espera:${papel.roleId}`}
+                  icone={<HourglassBottom />}
+                  titulo={`${papel.group} · ${papel.description}`}
+                  valor={valorEmReais(papel.price)}
+                  cor={theme.palette.chips.info}
+                  status={
+                    <CustomChip
+                      size="small"
+                      label="Lista de espera"
+                      customColor={theme.palette.chips.info}
+                    />
+                  }
+                />
+              ))}
+            </Bloco>
           )}
 
           {diferencas.length > 0 && (
-            <Box>
-              <Rotulo>TROCA DE INGRESSO</Rotulo>
-              <Stack gap={1.5}>
-                {diferencas.map((diferenca) => (
-                  <Item
-                    key={diferenca.id}
-                    icone={<PaymentsOutlined fontSize="small" />}
-                    titulo={`Diferença para ${diferenca.difference!.group} · ${diferenca.difference!.description}`}
-                    detalhe="Você foi para um ingresso mais caro: falta pagar a diferença"
-                    valor={formatCurrency(Number(diferenca.amount))}
-                    cor={PAYMENT_STATUS_COLOR(
-                      (diferenca.status || 'WAITING') as never,
-                      theme
-                    )}
-                    produtos={[]}
-                    status={<Status status={diferenca.status || 'WAITING'} />}
-                  />
-                ))}
-              </Stack>
-            </Box>
+            <Bloco titulo="Troca de ingresso">
+              {diferencas.map((diferenca) => (
+                <Item
+                  key={diferenca.id}
+                  icone={<PaymentsOutlined />}
+                  titulo={`Diferença para ${diferenca.difference!.group} · ${diferenca.difference!.description}`}
+                  detalhe="Você foi para um ingresso mais caro: falta pagar a diferença"
+                  valor={formatCurrency(Number(diferenca.amount))}
+                  cor={corDoStatus(diferenca.status)}
+                  status={<Status status={diferenca.status || 'WAITING'} />}
+                />
+              ))}
+            </Bloco>
           )}
 
           {compras.length > 0 && (
-            <Box>
-              <Rotulo>COMPRAS NA LOJA</Rotulo>
-              <Stack gap={1.5}>
-                {compras.map((compra) => {
-                  const itens = compra.productItems as PaymentProductItem[];
-                  // o nome é o produto; com mais de um, a contagem no título
-                  // e cada um com o seu valor embaixo
-                  const umSo = itens.length === 1;
-                  return (
-                    <Item
-                      key={compra.id}
-                      icone={<ShoppingBagOutlined fontSize="small" />}
-                      titulo={
-                        umSo
-                          ? descreverItem(itens[0])
-                          : `${itens.length} produtos`
-                      }
-                      detalhe={`Comprado em ${new Date(compra.createdAt).toLocaleDateString('pt-BR')}`}
-                      valor={formatCurrency(Number(compra.amount))}
-                      cor={PAYMENT_STATUS_COLOR(
-                        (compra.status || 'WAITING') as never,
-                        theme
-                      )}
-                      produtos={umSo ? [] : itens}
-                      status={<Status status={compra.status || 'WAITING'} />}
-                    />
-                  );
-                })}
-              </Stack>
-            </Box>
+            <Bloco titulo="Compras na loja">
+              {compras.map((compra) => {
+                const itens = compra.productItems as PaymentProductItem[];
+                // o nome é o produto; com mais de um, a contagem no título
+                // e cada um com o seu valor embaixo
+                const umSo = itens.length === 1;
+                return (
+                  <Item
+                    key={compra.id}
+                    icone={<ShoppingBagOutlined />}
+                    titulo={
+                      umSo
+                        ? descreverItem(itens[0])
+                        : `${itens.length} produtos`
+                    }
+                    detalhe={`Comprado em ${new Date(compra.createdAt).toLocaleDateString('pt-BR')}`}
+                    valor={formatCurrency(Number(compra.amount))}
+                    cor={corDoStatus(compra.status)}
+                    produtos={umSo ? [] : itens}
+                    status={<Status status={compra.status || 'WAITING'} />}
+                  />
+                );
+              })}
+            </Bloco>
           )}
         </Stack>
       </Box>
@@ -676,43 +680,27 @@ function ModalIngresso({
       {/* o canhoto: o que falta e o que dá para fazer */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ xs: 'stretch', sm: 'center' }}
         gap={1.5}
-        sx={{
-          position: 'relative',
-          backgroundColor: theme.palette.background.paper,
-          borderRadius: `0 0 ${raio}px ${raio}px`,
-          borderTop: `2px dashed ${alpha(theme.palette.text.primary, 0.18)}`,
-          px: 3,
-          py: 2,
-          ...furo('top'),
-          // dobrado para trás no picote, desdobra até ficar reto
-          transformOrigin: 'top center',
-          '@keyframes desdobrarCanhoto': {
-            '0%': { transform: 'perspective(800px) rotateX(-75deg)' },
-            '100%': { transform: 'perspective(800px) rotateX(0deg)' },
-          },
-          animation:
-            'desdobrarCanhoto .7s cubic-bezier(.34,1.4,.64,1) .15s both',
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-        }}
+        sx={styles.canhoto}
       >
-        <Box sx={{ flex: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <CustomChip
             size="small"
             label={
-              emAberto === 0
-                ? 'Tudo pago'
-                : `${
-                    emAberto === 1
-                      ? '1 pagamento pendente'
-                      : `${emAberto} pagamentos pendentes`
-                  } · ${formatCurrency(quantoFalta)}`
+              soNaEspera
+                ? 'Aguardando uma vaga'
+                : emAberto === 0
+                  ? 'Tudo pago'
+                  : `${
+                      emAberto === 1
+                        ? '1 pagamento pendente'
+                        : `${emAberto} pagamentos pendentes`
+                    } · ${formatCurrency(quantoFalta)}`
             }
             customColor={
-              emAberto === 0
-                ? theme.palette.chips.success
-                : theme.palette.chips.alert
+              theme.palette.chips[
+                soNaEspera ? 'info' : emAberto === 0 ? 'success' : 'alert'
+              ]
             }
           />
           {alvoDoVoucher && (
@@ -726,26 +714,33 @@ function ModalIngresso({
             />
           )}
         </Box>
-        <Stack direction="row" gap={1} justifyContent="flex-end">
+        <Stack
+          direction="row"
+          gap={1}
+          justifyContent="flex-end"
+          sx={styles.botoes}
+        >
           {payment.certificateAvailable && (
             <Button
-              startIcon={<WorkspacePremiumOutlined />}
+              variant="outlined"
+              startIcon={
+                baixandoCertificado ? (
+                  <SimboloCarregando tamanho={20} umaCor />
+                ) : (
+                  <WorkspacePremiumOutlined />
+                )
+              }
               disabled={baixandoCertificado}
-              onClick={async () => {
-                setBaixandoCertificado(true);
-                await baixarPdfNaFila(
-                  `/events/${payment.eventId}/certificates/me/pdf`,
-                  'certificado.pdf'
-                );
-                setBaixandoCertificado(false);
-              }}
+              onClick={baixarCertificado}
             >
               {baixandoCertificado ? 'Gerando…' : 'Certificado'}
             </Button>
           )}
-          <Button onClick={onVerEvento}>Ver evento</Button>
+          <Button variant="outlined" onClick={onVerEvento}>
+            Ver evento
+          </Button>
           {podePagar && (
-            <Button variant="contained" color="success" onClick={onPagar}>
+            <Button variant="contained" onClick={onPagar}>
               Pagar
             </Button>
           )}

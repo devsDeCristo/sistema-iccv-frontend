@@ -10,7 +10,8 @@ import {
 import { buildFileName } from '../../../../features/admin/events/components/exportUsers/exportFile';
 import { PdfDoEvento } from '../../../../features/admin/events/pdfDoEvento';
 import { getStoredUser } from '../../../../auth/session';
-import { formatDate, formatDateTime } from '../../../../utils';
+import { formatDateTime } from '../../../../utils';
+import { periodoNaFaixa } from '../../../../components/pdfPurim';
 import { PageStyle } from '../../../../components/pageStyle';
 import {
   Box,
@@ -568,24 +569,19 @@ function Details() {
         <PdfDoEvento
           titulo={
             comprador
-              ? 'Pedidos de produtos · com comprador'
-              : 'Pedido de produtos · para o fornecedor'
+              ? 'Pedidos de produtos, com comprador'
+              : 'Pedido de produtos, para o fornecedor'
           }
           evento={{
             nome: event?.name ?? 'Evento',
             igreja: event?.church?.name,
-            periodo: event
-              ? [event.startDate, event.endDate]
-                  .map((data) => formatDate(data))
-                  .filter((data, i, datas) => i === 0 || data !== datas[0])
-                  .join(' a ')
-              : undefined,
+            periodo: event && periodoNaFaixa(event),
           }}
           capa={eventoComImagens?.data?.coverBase64}
           logo={eventoComImagens?.data?.logoBase64}
           cores={event?.data?.colors}
           detalhes={[
-            `Filtros: ${filtros.length ? filtros.join('  ·  ') : 'nenhum'}`,
+            `Filtros: ${filtros.length ? filtros.join(', ') : 'nenhum'}`,
             `Exportado em ${formatDateTime(new Date())}${
               quem ? ` por ${quem}` : ''
             }`,

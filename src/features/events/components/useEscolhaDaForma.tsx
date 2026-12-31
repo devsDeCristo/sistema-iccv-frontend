@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Button } from '@mui/material';
 
 import { ResponsiveModal } from '../../../components/responsiveModal';
 import {
@@ -43,20 +43,10 @@ export function useEscolhaDaForma(subtitulo?: string) {
       open={!!escolha}
       onClose={() => responder(null)}
       maxWidth="sm"
-      title={
-        <Box>
-          <Typography fontWeight={700} fontSize={18}>
-            Como você quer pagar?
-          </Typography>
-          {subtitulo && (
-            <Typography variant="body2" color="text.secondary">
-              {subtitulo}
-            </Typography>
-          )}
-        </Box>
-      }
+      title="Como você quer pagar?"
+      subtitulo={subtitulo}
       actions={
-        <Button onClick={() => responder(null)} color="inherit">
+        <Button variant="outlined" onClick={() => responder(null)}>
           Voltar
         </Button>
       }

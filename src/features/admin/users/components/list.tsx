@@ -1,72 +1,83 @@
+import { useMemo, useState } from 'react';
 import {
-  alpha,
   Box,
+  Button,
   Card,
   IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  Stack,
-  Tooltip,
   MenuItem,
+  Skeleton,
+  Stack,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  useMediaQuery,
   useTheme,
-  Button,
-  Typography,
 } from '@mui/material';
+import {
+  GridView,
+  Key,
+  MoreVert,
+  TableRowsOutlined,
+} from '@mui/icons-material';
 import {
   DataGrid,
   GridColDef,
-  GridRowId,
   gridFilteredSortedRowIdsSelector,
   GridGetRowsToExportParams,
-  GridToolbar,
-  selectedGridRowsSelector,
-  GridCellParams,
+  GridRowId,
   GridRowSelectionModel,
+  GridSortModel,
   ptBR,
+  selectedGridRowsSelector,
 } from '@mui/x-data-grid';
-import { useGetUsers } from '../api/getUsers';
-import { Role, ROLE_LABELS } from '../../../../constants/roles';
-import { useRole } from '../../../../hooks/useRole';
+import { BarraDaTabela } from '../../../../components/barraDaTabela';
+import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
+import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
+import { EstadoVazio } from '../../../../components/estadoVazio';
 import {
-  formatCPF,
+  cardTabelaSx,
+  dataGridSx,
+} from '../../../../components/listPageStyles';
+import { useRole } from '../../../../hooks/useRole';
+import { User } from '../../../../types/user';
+import {
   dataDoCalendario,
-  formatDateTime,
+  formatCPF,
   formatPhoneNumber,
+  removeMask,
   semAcento,
 } from '../../../../utils';
-// import { useNavigate } from 'react-router-dom';
+import { useGetUsers } from '../api/getUsers';
+import { eventosEmAberto, permissoesDaPessoa } from '../utils';
+import { CartaoDoUsuario } from './cartaoDoUsuario';
 import {
-  AdminPanelSettingsOutlined,
-  BlockOutlined,
-  Key,
-  LockOpenOutlined,
-  PersonRemoveOutlined,
-  MailOutline,
-  MoreVert,
-  SmartphoneOutlined,
-  VisibilityOutlined,
-} from '@mui/icons-material';
-import { useState } from 'react';
-import { User } from '../../../../types/user';
-import { ModalEditRole } from './modalEditRole';
-import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
-import { ModalPermissaoEmMassa } from './modalPermissaoEmMassa';
-import CustomChip from '../../../../components/customChip';
-import { toast } from 'react-toastify';
-import { useNavigate } from 'react-router-dom';
-import { UserAvatar } from '../../../../components/userAvatar';
-import { cardTabelaSx, dataGridSx } from '../../../../components/listPageStyles';
+  AvisosDaConta,
+  ContatoDoUsuario,
+  Copiavel,
+  EventosDoUsuario,
+  NomeDoUsuario,
+  PermissoesDoUsuario,
+  RostoDoUsuario,
+} from './celulasDoUsuario';
+import { MenuDoUsuario } from './menuDoUsuario';
 import { ModalBloqueio } from './modalBloqueio';
+import { ModalEditRole } from './modalEditRole';
 import { ModalExcluirConta } from './modalExcluirConta';
-import { getStoredUser } from '../../../../auth/session';
-import { useLiberarLogin } from '../api/acoesDaConta';
+import { ModalPermissaoEmMassa } from './modalPermissaoEmMassa';
 
-/** Login travado por senha errada: o fim do bloqueio, se ainda não passou */
-const travadoAte = (user?: User | null) => {
-  const ate = user?.loginBloqueadoAte ? new Date(user.loginBloqueadoAte) : null;
-  return ate && ate > new Date() ? ate : null;
-};
+/** Nos cards não há cabeçalho de coluna para clicar: a ordem sai daqui */
+const ORDENS = [
+  ['fullName asc', 'Nome, de A a Z'],
+  ['fullName desc', 'Nome, de Z a A'],
+  ['createdAt desc', 'Cadastro mais recente'],
+  ['createdAt asc', 'Cadastro mais antigo'],
+  ['birthday desc', 'Mais novos'],
+  ['birthday asc', 'Mais velhos'],
+  ['events asc', 'Eventos'],
+  ['role asc', 'Permissão'],
+];
+
 /**
  * Exporta a seleção quando existe e, sem seleção, tudo o que o filtro deixou na
  * tela — mesma regra das listas de evento.
@@ -81,512 +92,351 @@ const getSelectedRowsToExport = ({
 
   return gridFilteredSortedRowIdsSelector(apiRef);
 };
-/**
- * O evento ainda vai acontecer ou está acontecendo: termina hoje ou depois.
- * Conta o dia, e não a hora — o que termina hoje à tarde ainda aparece de
- * manhã. Compara só a data ("2026-10-12"): o fim vem como meia-noite UTC, e
- * lido no horário de Brasília cairia no dia anterior, sumindo no último dia.
- */
-const naoTerminou = (endDate?: string) => {
-  if (!endDate) return true;
-  const agora = new Date();
-  const hoje = [
-    agora.getFullYear(),
-    String(agora.getMonth() + 1).padStart(2, '0'),
-    String(agora.getDate()).padStart(2, '0'),
-  ].join('-');
-  return endDate.slice(0, 10) >= hoje;
-};
 
-/** Um evento da pessoa, como vem na lista de usuários */
-type EventoDaPessoa = {
-  event: { status: string; endDate: string; name: string };
-};
-
-const renderCellWithCopy = (value: string | number) => {
-  const handleCopy = () => {
-    navigator.clipboard.writeText(String(value));
-    //alert('Conteúdo copiado para a área de transferência!');
-    toast.success('Conteúdo copiado para a área de transferência!');
-  };
-
-  return (
-    <Tooltip title="Clique para copiar">
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          cursor: 'copy',
-          wordBreak: 'break-word',
-          whiteSpace: 'normal',
-        }}
-        onClick={handleCopy}
-      >
-        {value}
-      </Box>
-    </Tooltip>
-  );
-};
-
-function List({ search }: { search: string }) {
-  const { data = [], isLoading } = useGetUsers({});
-  // const navigate = useNavigate();
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const openMenu = Boolean(anchorEl);
-  const [openModalEditRole, setOpenModalEditRole] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [rowSelected, setRowSelected] = useState<User | null>(null);
-  const { isDev } = useRole();
-  // O backend recusa com 403 qualquer alteração numa conta dev feita por outro
-  // perfil; aqui a ação nem é oferecida, para o admin não esbarrar no erro.
-  const devRowBlocked = rowSelected?.role === Role.DEV && !isDev;
-  const theme = useTheme();
-  const navigate = useNavigate();
-  const liberarLogin = useLiberarLogin();
-  const { isSuperAdmin, isAdmin } = useRole();
-  /** marcados na tabela: alimentam a barra flutuante e a exportação */
-  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
-  const [emMassaAberto, setEmMassaAberto] = useState(false);
-  /** a pessoa do diálogo de bloquear/desbloquear */
-  const [paraBloqueio, setParaBloqueio] = useState<User | null>(null);
-  /** a conta do diálogo de exclusão */
-  const [paraExcluir, setParaExcluir] = useState<User | null>(null);
-  /** excluir conta é só do dev, e nunca a própria — a mesma regra do servidor */
-  const podeExcluir =
-    isDev && !!rowSelected && rowSelected.id !== getStoredUser()?.id;
-  /**
-   * Bloquear é do super admin e do dev, e as mesmas travas do servidor: nunca
-   * a própria conta, e conta de super admin ou dev só um dev bloqueia.
-   */
-  const podeBloquear =
-    isSuperAdmin &&
-    !!rowSelected &&
-    rowSelected.id !== getStoredUser()?.id &&
-    (isDev ||
-      (rowSelected.role !== Role.SUPER_ADMIN && rowSelected.role !== Role.DEV));
-
-  /** Cor de cada perfil de acesso, na paleta de chips do tema */
-  const ROLE_CHIP_COLOR: Record<number, string> = {
-    [Role.DEV]: theme.palette.chips.default,
-    [Role.SUPER_ADMIN]: theme.palette.chips.info,
-    [Role.ADMIN]: theme.palette.chips.alert,
-    [Role.TESOURARIA]: theme.palette.chips.pending,
-    [Role.USER]: theme.palette.chips.success,
-  };
-
-  if (!Array.isArray(data)) {
-    return null;
-  }
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
-  const handleClickOptions = (
-    event: React.MouseEvent<HTMLElement>,
-    params: GridCellParams
-  ) => {
-    setRowSelected(params.row);
-    setSelectedUser(params.row as User);
-    setAnchorEl(event.currentTarget);
-  };
-  const onClickEvent = (id: string) => {
-    navigate(`/admin/eventos/${id}/detalhes/usuarios`);
-  };
-
-  const columns: GridColDef[] = [
-    {
-      sortable: false,
-      field: 'foto',
-      headerName: '',
-      width: 60,
-      renderCell: (params) => {
-        return (
-          <UserAvatar
-            name={params?.row?.fullName}
-            photoUrl={params?.row?.profilePhotoUrl}
-            sx={{
-              width: '30px',
-              height: '30px',
-              // anel discreto, do mesmo jeito que o ponto de status dos cards
-              boxShadow: `0 0 0 2px ${alpha(theme.palette.primary.main, 0.22)}`,
-            }}
-          />
-        );
+/** As linhas viram uma grade de cards; as medidas em linha do DataGrid saem */
+const emCardsSx = {
+  '& .MuiDataGrid-columnHeaders': {
+    border: 0,
+    '& .MuiDataGrid-columnHeadersInner': { transform: 'none !important' },
+    '& .MuiDataGrid-columnHeader:not([data-field="__check__"])': {
+      display: 'none',
+    },
+    '& .MuiDataGrid-columnHeader[data-field="__check__"]': {
+      overflow: 'visible',
+      justifyContent: 'flex-start',
+      pl: { xs: 1, sm: 1.5 },
+      '& .MuiDataGrid-columnHeaderDraggableContainer': { width: 'auto' },
+      '&::after': {
+        content: '"Marcar todos"',
+        fontSize: 13,
+        whiteSpace: 'nowrap',
+        color: 'text.secondary',
       },
     },
+  },
+  '& .MuiDataGrid-virtualScroller': {
+    height: 'auto !important',
+    overflow: 'visible !important',
+  },
+  '& .MuiDataGrid-virtualScrollerContent': {
+    width: '100% !important',
+    height: 'auto !important',
+    minHeight: '0 !important',
+  },
+  '& .MuiDataGrid-virtualScrollerRenderZone': {
+    '--folga': '8px',
+    position: 'static',
+    transform: 'none !important',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(248px, 100%), 1fr))',
+    gap: 1.5,
+    width: '100%',
+    px: { xs: 1.5, sm: 2 },
+    pt: 0.5,
+    pb: 2,
+  },
+  '&.MuiDataGrid-root--densityCompact .MuiDataGrid-virtualScrollerRenderZone': {
+    '--folga': '4px',
+  },
+  '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-virtualScrollerRenderZone':
+    { '--folga': '12px' },
+};
+
+function EsqueletoEmTabela() {
+  return (
+    <EsqueletoDaTabela
+      linhas={5}
+      colunas={[
+        { largura: 44 },
+        { figura: [32, 32], texto: 2 },
+        { largura: 116, texto: 1 },
+        { texto: 2 },
+        { largura: 96, texto: 1 },
+        { selos: 1 },
+        { selos: 1 },
+        { largura: 128, texto: 2 },
+      ]}
+    />
+  );
+}
+
+function EsqueletoEmCards() {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(248px, 100%), 1fr))',
+        gap: 1.5,
+        height: '100%',
+        overflow: 'hidden',
+        px: { xs: 1.5, sm: 2 },
+        maskImage: 'linear-gradient(#000 60%, transparent)',
+      }}
+    >
+      {Array.from({ length: 4 }, (_, i) => (
+        <Stack
+          key={i}
+          gap={1}
+          sx={{
+            p: 1.5,
+            pt: 2.5,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 3,
+          }}
+        >
+          <Stack direction="row" alignItems="center" gap={1.5}>
+            <Skeleton variant="circular" width={32} height={32} />
+            <Skeleton width={96} height={20} />
+          </Stack>
+          {[120, 168, 140, 100, 152].map((largura) => (
+            <Skeleton key={largura} width={largura} height={18} />
+          ))}
+        </Stack>
+      ))}
+    </Box>
+  );
+}
+
+/**
+ * Os usuários numa tabela ou em cards — um crachá por pessoa. É o mesmo
+ * DataGrid nas duas visões, e no celular são sempre cards.
+ */
+function List() {
+  const theme = useTheme();
+  const telaGrande = useMediaQuery(theme.breakpoints.up('lg'));
+  const celular = useMediaQuery(theme.breakpoints.down('sm'));
+  const { isAdmin, isSuperAdmin } = useRole();
+  const { data, isLoading, isError, refetch } = useGetUsers({});
+
+  const [busca, setBusca] = useState('');
+  const [escolhida, setEscolhida] = useState<'tabela' | 'cards' | null>(null);
+  const [ordem, setOrdem] = useState<GridSortModel>([]);
+  const [colunas, setColunas] = useState<Record<string, boolean>>({
+    birthday: false,
+    notes: false,
+  });
+  const [filtro, setFiltro] = useState<{ items: any[] }>({ items: [] });
+  /** marcados na lista: alimentam a barra flutuante e a exportação */
+  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
+  const [menu, setMenu] = useState<{ user: User; ancora: HTMLElement } | null>(
+    null
+  );
+  const [janela, setJanela] = useState<{
+    qual: 'permissoes' | 'bloqueio' | 'excluir' | 'emMassa';
+    user?: User;
+  } | null>(null);
+  const naJanela = (qual: string) =>
+    (janela?.qual === qual && janela.user) || null;
+
+  const emCards =
+    celular || (escolhida ?? (telaGrande ? '' : 'cards')) === 'cards';
+
+  const todos = useMemo(
+    () => (Array.isArray(data) ? (data as User[]) : []),
+    [data]
+  );
+  const usuarios = useMemo(() => {
+    const termo = semAcento(busca.trim());
+    const digitos = removeMask(busca);
+    return todos.filter(
+      (user) =>
+        semAcento(user.fullName).includes(termo) ||
+        semAcento(user.badgeName).includes(termo) ||
+        (!!digitos && user.cpf?.includes(digitos))
+    );
+  }, [todos, busca]);
+
+  const columns: GridColDef<User>[] = [
     {
       field: 'fullName',
-      cellClassName: 'celula-destaque',
       headerName: 'Nome/Crachá',
-      flex: 2,
+      flex: 1.6,
       minWidth: 200,
-      // maxWidth: 300,
-      // o nome do crachá embaixo, como na lista de inscritos do evento
-      renderCell: (params) => (
-        <Box>
-          {/* só o super admin recebe o bloqueio; o motivo fica no tooltip */}
-          {params.row.block && (
-            <Tooltip title={`Motivo: ${params.row.block.reason}`}>
-              <Box component="span" sx={{ display: 'inline-flex', mb: 0.5 }}>
-                <CustomChip
-                  label="Bloqueada"
-                  size="small"
-                  customColor={theme.palette.error.main}
-                />
-              </Box>
-            </Tooltip>
-          )}
-          {params.row.loginExigeRedefinicao && (
-            <Tooltip title="Errou a senha 9 vezes: só entra redefinindo a senha">
-              <Box component="span" sx={{ display: 'inline-flex', mb: 0.5 }}>
-                <CustomChip
-                  label="Login travado · redefinir senha"
-                  size="small"
-                  customColor={theme.palette.error.main}
-                />
-              </Box>
-            </Tooltip>
-          )}
-          {travadoAte(params.row) && (
-            <Tooltip
-              title={`Senha errada demais. Libera às ${travadoAte(
-                params.row
-              )!.toLocaleTimeString('pt-BR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}`}
-            >
-              <Box component="span" sx={{ display: 'inline-flex', mb: 0.5 }}>
-                <CustomChip
-                  label={`Login travado · ${Math.ceil(
-                    (travadoAte(params.row)!.getTime() - Date.now()) / 60000
-                  )} min`}
-                  size="small"
-                  customColor={theme.palette.chips.alert}
-                />
-              </Box>
-            </Tooltip>
-          )}
-          {renderCellWithCopy(params.row.fullName)}
-          {params.row.badgeName && (
-            <Typography
-              sx={{ fontWeight: 300, fontSize: '0.85rem', lineHeight: 1.3 }}
-            >
-              {params.row.badgeName}
-            </Typography>
-          )}
-        </Box>
+      renderCell: ({ row }) => (
+        <Stack direction="row" alignItems="center" gap={1.25} minWidth={0}>
+          <RostoDoUsuario user={row} />
+          <Stack alignItems="flex-start" minWidth={0}>
+            <NomeDoUsuario user={row} />
+            <AvisosDaConta user={row} />
+          </Stack>
+        </Stack>
       ),
     },
     {
       field: 'cpf',
-      cellClassName: 'celula-numerica',
       headerName: 'CPF',
-      flex: 1,
-      minWidth: 140,
-      renderCell: (params) => renderCellWithCopy(formatCPF(params.row.cpf)),
+      width: 116,
+      renderCell: ({ row }) => <Copiavel>{formatCPF(row.cpf)}</Copiavel>,
     },
     {
       field: 'birthday',
       cellClassName: 'celula-numerica',
       headerName: 'Data de nascimento',
-      flex: 1,
-      minWidth: 120,
+      width: 156,
       type: 'date',
-      valueGetter: (params) => dataDoCalendario(params.row.birthday),
-      valueFormatter: (params) =>
-        params.value ? (params.value as Date).toLocaleDateString('pt-BR') : '',
+      valueGetter: ({ row }) => dataDoCalendario(row.birthday),
+      valueFormatter: ({ value }) =>
+        value ? (value as Date).toLocaleDateString('pt-BR') : '',
     },
     {
       field: 'contato',
       headerName: 'Contato',
       flex: 1,
-      minWidth: 250,
+      minWidth: 188,
       // a linha não tem `contato`: sem isto o filtro e a ordenação da coluna
       // não tinham o que comparar
-      valueGetter: (params) =>
-        [formatPhoneNumber(params.row.cellphone), params.row.email]
+      valueGetter: ({ row }) =>
+        [formatPhoneNumber(row.cellphone), row.email]
           .filter(Boolean)
           .join(' · '),
-      renderCell: (params) => {
-        return (
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1,
-              alignItems: 'flex-start',
-              justifyContent: 'center',
-            }}
-          >
-            {params.row.cellphone && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: 1,
-                }}
-              >
-                <SmartphoneOutlined color="action" fontSize="small" />
-                <Box>
-                  {renderCellWithCopy(formatPhoneNumber(params.row.cellphone))}
-                </Box>
-              </Box>
-            )}
-            {params.row.email && (
-              <Box sx={{ display: 'flex', gap: 1 }}>
-                <MailOutline color="action" fontSize="small" />
-                <Box>{renderCellWithCopy(params.row.email)}</Box>
-              </Box>
-            )}
-          </Box>
-        );
-      },
-
-      // valueGetter: (params) => formatPhoneNumber(params.row.cellphone),
+      renderCell: ({ row }) => <ContatoDoUsuario user={row} />,
     },
-    // {
-    //   field: 'cellphone',
-    //   headerName: 'Telefone',
-    //   flex: 1,
-    // minWidth: 128,
-    //   valueGetter: (params) => formatPhoneNumber(params.row.cellphone),
-    // },
-    { field: 'religion', headerName: 'Religião', minWidth: 180 },
+    { field: 'religion', headerName: 'Religião', width: 96 },
     {
       field: 'events',
       headerName: 'Eventos',
-      minWidth: 240,
-      flex: 3,
-      // os nomes dos eventos que aparecem nos chips (a lista vem com objetos)
-      valueGetter: (params) =>
-        ((params.row.events || []) as EventoDaPessoa[])
-          .filter(
-            (event) =>
-              event?.event?.status === 'ACTIVE' &&
-              naoTerminou(event.event.endDate)
-          )
-          .map((event) => event.event.name)
+      flex: 1.1,
+      minWidth: 136,
+      valueGetter: ({ row }) =>
+        eventosEmAberto(row)
+          .map((evento) => evento.name)
           .join(', '),
-      renderCell: (params) => {
-        return (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {(params.row.events || [])
-              .filter(
-                (event: any) =>
-                  event?.event?.status === 'ACTIVE' &&
-                  naoTerminou(event.event.endDate)
-              )
-              .map((event: any) => (
-                <Button
-                  key={event.event.id}
-                  onClick={() => onClickEvent(event.event.id)}
-                  sx={{ borderRadius: 5, p: 0, minWidth: 'auto' }}
-                >
-                  <CustomChip
-                    customColor={theme.palette.chips.default}
-                    label={event.event.name}
-                    size="small"
-                  />
-                </Button>
-              ))}
-          </Box>
-        );
-      },
+      renderCell: ({ row }) => <EventosDoUsuario user={row} />,
     },
-    { field: 'notes', headerName: 'Observações', flex: 1, minWidth: 80 },
+    { field: 'notes', headerName: 'Observações', flex: 1, minWidth: 136 },
     {
       field: 'role',
       headerName: 'Permissão',
-      flex: 1,
-      // cabe "Admin · " mais um nome curto de igreja; o que passar disso corta
-      // com reticências e aparece inteiro na dica
-      minWidth: 200,
+      flex: 1.1,
+      minWidth: 188,
       // o texto dos chips: com o número do perfil no valor, filtrar "Admin"
       // não achava ninguém, e ordenar seguia o número
-      valueGetter: (params) => {
-        const label =
-          ROLE_LABELS[Number(params.row.role)] ?? ROLE_LABELS[Role.USER];
-        const vinculos = isSuperAdmin
-          ? (params.row as User).churchRoles ?? []
-          : [];
-        return vinculos.length
-          ? vinculos
-              .map(
-                (vinculo) =>
-                  `${ROLE_LABELS[vinculo.role] ?? label} · ${vinculo.church.name}`
-              )
-              .join(', ')
-          : label;
-      },
-      renderCell: (params: GridCellParams) => {
-        // perfil desconhecido cai em Usuário, como antes
-        const role = Number(params.row.role);
-        // `??` e não `||`: perfil futuro em 0 é valor válido e cairia no
-        // padrão silenciosamente
-        const cor = ROLE_CHIP_COLOR[role] ?? theme.palette.chips.success;
-        const label = ROLE_LABELS[role] ?? ROLE_LABELS[Role.USER];
-        /**
-         * A permissão só diz metade: é a igreja que decide qual painel a
-         * pessoa enxerga, e a mesma pessoa pode ser admin de uma e tesouraria
-         * de outra. Sai um chip por vínculo — o super admin vê os de todas as
-         * igrejas, e sem o nome junto não dá para saber de quem é qual.
-         *
-         * Inscrito não tem vínculo nenhum: fica só o perfil.
-         */
-        const vinculos = isSuperAdmin
-          ? (params.row as User).churchRoles ?? []
-          : [];
-
-        const chips = vinculos.length
-          ? vinculos.map((vinculo) => {
-              const nome = ROLE_LABELS[vinculo.role] ?? label;
-
-              return {
-                key: vinculo.church.id,
-                cor: ROLE_CHIP_COLOR[vinculo.role] ?? cor,
-                label: `${nome} · ${vinculo.church.name}`,
-                dica: `${nome} da ${vinculo.church.name} — enxerga no painel só os eventos e os inscritos dessa igreja`,
-              };
-            })
-          : [
-              {
-                key: 'perfil',
-                cor,
-                label,
-                dica: `Perfil de acesso: ${label}`,
-              },
-            ];
-
-        return (
-          <Stack
-            direction="row"
-            gap={0.5}
-            flexWrap="wrap"
-            alignItems="center"
-            sx={{ width: '100%', minWidth: 0, overflow: 'hidden' }}
-          >
-            {chips.map((chip) => (
-              <Tooltip key={chip.key} title={chip.dica}>
-                {/* o `span` do Tooltip cresce com o conteúdo: sem prendê-lo à
-                    largura da célula, o `maxWidth` do chip não tem a que se
-                    referir e o nome comprido vaza por cima da coluna vizinha */}
-                <Box
-                  component="span"
-                  sx={{ display: 'inline-flex', minWidth: 0, maxWidth: '100%' }}
-                >
-                  <CustomChip
-                    label={chip.label}
-                    customColor={chip.cor}
-                    size="small"
-                    sx={{ maxWidth: '100%' }}
-                  />
-                </Box>
-              </Tooltip>
-            ))}
-          </Stack>
-        );
-      },
+      valueGetter: ({ row }) =>
+        permissoesDaPessoa(row, isSuperAdmin)
+          .map(({ texto }) => texto)
+          .join(', '),
+      renderCell: ({ row }) => <PermissoesDoUsuario user={row} />,
     },
     {
       field: 'createdAt',
       cellClassName: 'celula-numerica',
       headerName: 'Cadastrado em',
       type: 'dateTime',
-      flex: 1,
-      minWidth: 160,
-      valueGetter: (params) =>
-        params.row.createdAt ? new Date(params.row.createdAt) : null,
-      renderCell: (params) => formatDateTime(params.row.createdAt),
+      width: 128,
+      valueGetter: ({ row }) =>
+        row.createdAt ? new Date(row.createdAt) : null,
+      renderCell: ({ value }) =>
+        value && (
+          <Box>
+            {value.toLocaleDateString('pt-BR')}
+            <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+              {value.toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </Box>
+          </Box>
+        ),
     },
     {
       field: 'actions',
       headerName: '',
       sortable: false,
-      width: 60,
-      //flex: 1,
-      renderCell: (params: GridCellParams) => {
-        // const user = JSON.parse(localStorage.getItem('user') || '{}') as User;
-        // const disabledButton = user ? params.row.id === user.id : false;
-
-        return (
-          <Box key={params.id}>
-            <Tooltip
-              title={'Opções'}
-              id="basic-button"
-              onClick={(event) => handleClickOptions(event, params)}
-            >
-              <IconButton size="small">
-                <MoreVert color="inherit" />
-              </IconButton>
-            </Tooltip>
-          </Box>
-        );
-      },
+      filterable: false,
+      hideable: false,
+      disableExport: true,
+      width: 48,
+      renderCell: ({ row }) => (
+        <Tooltip title="Opções">
+          <IconButton
+            aria-label={`Opções de ${row.fullName}`}
+            aria-haspopup="menu"
+            onClick={(event) =>
+              setMenu({ user: row, ancora: event.currentTarget })
+            }
+            sx={{ width: { xs: 44, lg: 36 }, height: { xs: 44, lg: 36 } }}
+          >
+            <MoreVert sx={{ fontSize: 20 }} />
+          </IconButton>
+        </Tooltip>
+      ),
     },
   ];
-  // Função para abrir o link em uma nova aba caso o Ctrl ou o Command (em Mac) esteja pressionado
-  // const handleRowClick = (params: any, event: React.MouseEvent) => {
-  //   if (event.ctrlKey || event.metaKey) {
-  //     const link = `${window.location.origin}/user/${params.row.id}/editar`;
-  //     window.open(link, '_blank');
-  //   }
-  // };
-  const handleClickEdit = (event: React.MouseEvent) => {
-    event.stopPropagation();
-    navigate(`/admin/usuario/${rowSelected?.id}/editar`);
-    handleClose();
-  };
-  const handleClickEditRole = (event: React.MouseEvent) => {
-    event.stopPropagation();
-    if (!rowSelected) return;
-    setOpenModalEditRole(true);
-    handleClose();
-  };
-  const filteredData = (usersData: User[]) =>
-    usersData.filter(
-      (user) =>
-        semAcento(user.fullName).includes(semAcento(search)) ||
-        semAcento(user.badgeName).includes(semAcento(search)) ||
-        user.cpf?.includes(search)
+
+  if (isError && !data) {
+    return (
+      <EstadoVazio
+        modulo="usuarios"
+        titulo="Não deu para buscar os usuários"
+        acao={
+          <Button variant="outlined" size="large" onClick={() => refetch()}>
+            Tentar de novo
+          </Button>
+        }
+      >
+        Confira a conexão e tente outra vez.
+      </EstadoVazio>
     );
+  }
+
+  const semNinguem = () => (
+    <EstadoVazio
+      solto
+      modulo="usuarios"
+      titulo="Nenhum usuário encontrado"
+      acao={
+        <Button
+          variant="outlined"
+          size="large"
+          onClick={() => {
+            setBusca('');
+            setFiltro({ items: [] });
+          }}
+        >
+          Limpar busca
+        </Button>
+      }
+    >
+      Confira o nome, o CPF ou o filtro.
+    </EstadoVazio>
+  );
 
   return (
     <Card
-      elevation={0}
       sx={{
         ...cardTabelaSx,
         // o lugar da barra flutuante no fim da página: a página rola o
-        // bastante para a tabela e a paginação saírem de trás dela. É a
-        // barra (52px de altura + 16/24px do fundo) mais 8px de folga, menos
-        // os 32px de respiro que a página já tem embaixo (`PageStyle`)
+        // bastante para a lista e a paginação saírem de trás dela
         mb: selecionados.length ? { xs: 5.5, sm: 6.5 } : 0,
       }}
     >
       <BarraDeSelecao
         quantos={selecionados.length}
+        pessoas={todos.filter(({ id }) => selecionados.includes(id))}
         rotuloDaRegiao="Usuários selecionados"
         acao={
           isAdmin
             ? {
                 rotulo: 'Editar permissão',
                 rotuloCurto: 'Permissão',
-                icone: <AdminPanelSettingsOutlined />,
-                onClick: () => setEmMassaAberto(true),
+                icone: <Key />,
+                onClick: () => setJanela({ qual: 'emMassa' }),
               }
             : undefined
         }
         onLimpar={() => setSelecionados([])}
       />
       <DataGrid
-        rows={filteredData(data || [])}
-        // onRowClick={handleRowClick}
-        // onRowDoubleClick={(params) => {
-        //   navigate(`/user/${params.row.id}/editar`);
-        // }}
-        // a linha cresce com os chips de eventos, que quebram em várias linhas;
-        // com altura fixa eles vazavam por cima da linha de baixo
+        rows={usuarios}
+        columns={columns}
+        loading={isLoading}
+        autoHeight
+        // a linha cresce com os chips de eventos, que quebram em várias linhas
         getRowHeight={() => 'auto'}
-        autoHeight={true}
+        columnHeaderHeight={44}
+        disableVirtualization={emCards}
         // marcar é pela caixa, e não pelo clique na linha: as células copiam
         // o valor no clique, e cada cópia marcaria a pessoa sem querer
         checkboxSelection
@@ -595,162 +445,142 @@ function List({ search }: { search: string }) {
         onRowSelectionModelChange={setSelecionados}
         // a busca esconde linhas, mas não desmarca quem já foi marcado
         keepNonExistentRowsSelected
-        // a contagem fica na barra flutuante; no rodapé seria a mesma coisa duas vezes
+        // a contagem fica na barra flutuante
         hideFooterSelectedRowCount
-        columns={columns}
-        loading={isLoading}
-        slots={{ toolbar: GridToolbar }}
+        sortModel={ordem}
+        onSortModelChange={setOrdem}
+        filterModel={filtro}
+        onFilterModelChange={setFiltro}
+        columnVisibilityModel={colunas}
+        onColumnVisibilityModelChange={setColunas}
         pageSizeOptions={[5, 10, 25, 50, 100]}
+        initialState={{ pagination: { paginationModel: { pageSize: 5 } } }}
+        slots={{
+          toolbar: BarraDaTabela,
+          noRowsOverlay: semNinguem,
+          noResultsOverlay: semNinguem,
+          loadingOverlay: emCards ? EsqueletoEmCards : EsqueletoEmTabela,
+          ...(emCards && { row: CartaoDoUsuario }),
+        }}
         slotProps={{
           toolbar: {
+            busca,
+            onBusca: setBusca,
+            exemplo: 'Pesquisar usuário por nome ou CPF',
+            ocultas: Object.values(colunas).filter((visivel) => !visivel)
+              .length,
+            antes: emCards && (
+              <TextField
+                select
+                size="small"
+                value={ordem[0] ? `${ordem[0].field} ${ordem[0].sort}` : ''}
+                onChange={({ target }) => {
+                  const [field, sort] = target.value.split(' ');
+                  setOrdem(field ? [{ field, sort: sort as 'asc' }] : []);
+                }}
+                SelectProps={{ displayEmpty: true }}
+                inputProps={{ 'aria-label': 'Ordenar' }}
+                sx={{
+                  width: { xs: '100%', sm: 208 },
+                  order: { sm: 1, lg: 0 },
+                }}
+              >
+                <MenuItem value="">Ordenar</MenuItem>
+                {ORDENS.map(([valor, rotulo]) => (
+                  <MenuItem key={valor} value={valor}>
+                    {rotulo}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ),
+            depois: !celular && (
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                aria-label="Visão"
+                value={emCards ? 'cards' : 'tabela'}
+                onChange={(_, visao) => visao && setEscolhida(visao)}
+                sx={{
+                  ml: { sm: 'auto', lg: 0.5 },
+                  '& svg': { fontSize: 20 },
+                }}
+              >
+                <ToggleButton value="tabela" aria-label="Tabela" title="Tabela">
+                  <TableRowsOutlined />
+                </ToggleButton>
+                <ToggleButton value="cards" aria-label="Cards" title="Cards">
+                  <GridView />
+                </ToggleButton>
+              </ToggleButtonGroup>
+            ),
             printOptions: { getRowsToExport: getSelectedRowsToExport },
           },
         }}
-        columnHeaderHeight={44}
-        initialState={{
-          pagination: { paginationModel: { pageSize: 5 } },
-          columns: {
-            columnVisibilityModel: {
-              birthday: false,
-              notes: false,
-              // profession: false,
-              // religion: false,
-              // indicatedBy: false,
-              // emergencyContact: false,
-              // email: false,
-              // cpf: false,
-              // cellphone: false,
-              // badgeName: false,
-              // diabetes: false,
-              // hypertensive: false,
-              // notes: false,
-              // leadershipPosition: false,
-              // createdAt: false,
+        sx={[
+          dataGridSx(theme),
+          {
+            '--DataGrid-overlayHeight': isLoading ? '280px' : '260px',
+            '& .MuiDataGrid-cell, & .MuiDataGrid-columnHeader': { px: 0.75 },
+            '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
+              minHeight: 56,
+              py: 1,
+              fontSize: 13,
             },
+            '&.MuiDataGrid-root--densityCompact .MuiDataGrid-row > .MuiDataGrid-cell':
+              { minHeight: 44, py: 0.5 },
+            '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-row > .MuiDataGrid-cell':
+              { minHeight: 72, py: 2 },
+            // a seta de ordenar à vista em toda coluna, e não só com o mouse
+            '& .MuiDataGrid-columnHeader--sortable .MuiDataGrid-iconButtonContainer':
+              { visibility: 'visible', width: 'auto' },
+            '& .MuiDataGrid-columnHeader--sortable:not(.MuiDataGrid-columnHeader--sorted) .MuiDataGrid-sortIcon':
+              { opacity: 0.5 },
+          },
+          emCards && emCardsSx,
+        ]}
+        localeText={{
+          ...ptBR.components.MuiDataGrid.defaultProps.localeText,
+          MuiTablePagination: {
+            labelRowsPerPage: 'Linhas por página',
+            labelDisplayedRows: ({ from, to, count }) =>
+              `${from}–${to} de ${count}`,
           },
         }}
-        sx={{
-          ...dataGridSx(theme),
-          // os 65px de antes viram piso: linha sem chips não encolhe
-          '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
-            minHeight: 65,
-            py: 1,
-          },
-        }}
-        localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
+      />
+
+      <MenuDoUsuario
+        aberto={menu}
+        onFechar={() => setMenu(null)}
+        onPermissoes={(user) => setJanela({ qual: 'permissoes', user })}
+        onBloqueio={(user) => setJanela({ qual: 'bloqueio', user })}
+        onExcluir={(user) => setJanela({ qual: 'excluir', user })}
       />
       <ModalPermissaoEmMassa
-        open={emMassaAberto}
+        open={janela?.qual === 'emMassa'}
         userIds={selecionados.map(String)}
-        onClose={() => setEmMassaAberto(false)}
+        pessoas={todos.filter(({ id }) => selecionados.includes(id))}
+        onClose={() => setJanela(null)}
         onConcluir={(recusados) => {
-          setEmMassaAberto(false);
+          setJanela(null);
           setSelecionados(recusados);
         }}
       />
       <ModalBloqueio
-        user={paraBloqueio}
-        onFechar={() => setParaBloqueio(null)}
+        user={naJanela('bloqueio')}
+        onFechar={() => setJanela(null)}
       />
       <ModalExcluirConta
-        user={paraExcluir}
-        onFechar={() => setParaExcluir(null)}
+        user={naJanela('excluir')}
+        onFechar={() => setJanela(null)}
       />
       <ModalEditRole
-        open={openModalEditRole}
-        user={selectedUser}
-        handleClose={() => setOpenModalEditRole(false)}
-        userId={rowSelected?.id || ''}
+        open={!!naJanela('permissoes')}
+        user={naJanela('permissoes')}
+        handleClose={() => setJanela(null)}
+        userId={naJanela('permissoes')?.id ?? ''}
       />
-      <Menu
-        id="basic-menu-user-options"
-        anchorEl={anchorEl}
-        open={openMenu}
-        onClose={handleClose}
-        MenuListProps={{
-          'aria-labelledby': 'options-button',
-        }}
-      >
-        <MenuItem onClick={handleClickEdit} disabled={devRowBlocked}>
-          <ListItemIcon>
-            <VisibilityOutlined fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText>Ver detalhes do usuário</ListItemText>
-        </MenuItem>
-        <MenuItem onClick={handleClickEditRole} disabled={devRowBlocked}>
-          <ListItemIcon>
-            <Key fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText>Editar Permissões</ListItemText>
-        </MenuItem>
-        {podeBloquear && (
-          <MenuItem
-            onClick={(event) => {
-              event.stopPropagation();
-              setParaBloqueio(rowSelected);
-              handleClose();
-            }}
-          >
-            <ListItemIcon>
-              {rowSelected?.block ? (
-                <LockOpenOutlined fontSize="small" color="success" />
-              ) : (
-                <BlockOutlined fontSize="small" color="error" />
-              )}
-            </ListItemIcon>
-            <ListItemText>
-              {rowSelected?.block ? 'Desbloquear conta' : 'Bloquear conta'}
-            </ListItemText>
-          </MenuItem>
-        )}
-        {isSuperAdmin &&
-          (travadoAte(rowSelected) || rowSelected?.loginExigeRedefinicao) && (
-            <MenuItem
-              disabled={liberarLogin.isLoading}
-              onClick={(event) => {
-                event.stopPropagation();
-                liberarLogin.mutate(rowSelected!.id, {
-                  onSuccess: () => {
-                    toast.success('Login liberado');
-                  },
-                  onError: () => {
-                    toast.error('Não foi possível liberar o login');
-                  },
-                });
-                handleClose();
-              }}
-            >
-              <ListItemIcon>
-                <LockOpenOutlined fontSize="small" color="warning" />
-              </ListItemIcon>
-              <ListItemText>Liberar login</ListItemText>
-            </MenuItem>
-          )}
-        {podeExcluir && (
-          <MenuItem
-            onClick={(event) => {
-              event.stopPropagation();
-              setParaExcluir(rowSelected);
-              handleClose();
-            }}
-          >
-            <ListItemIcon>
-              <PersonRemoveOutlined fontSize="small" color="error" />
-            </ListItemIcon>
-            <ListItemText>Excluir conta</ListItemText>
-          </MenuItem>
-        )}
-        {devRowBlocked && (
-          <Typography
-            fontSize={12}
-            color="text.secondary"
-            sx={{ px: 2, py: 1, maxWidth: 240 }}
-          >
-            Conta Dev: somente outro Dev pode alterar.
-          </Typography>
-        )}
-      </Menu>
     </Card>
   );
 }
+
 export { List };

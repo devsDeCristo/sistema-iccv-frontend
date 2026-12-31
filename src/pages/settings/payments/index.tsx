@@ -1,8 +1,11 @@
-import { Stack } from '@mui/material';
+import { Box } from '@mui/material';
 
 import { PageStyle } from '../../../components/pageStyle';
 import { Header } from '../../../components/header';
+import { Impressora } from '../../../features/settings/payments/components/impressora';
 import { PaymentProviders } from '../../../features/settings/payments/components/paymentProviders';
+import { ProviderLogo } from '../../../features/settings/payments/components/providerLogo';
+import { useGetPaymentProviders } from '../../../features/settings/payments/api/getPaymentProviders';
 import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
 
@@ -15,28 +18,72 @@ import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrej
  */
 function PaymentsSettings() {
   const escopo = useIgrejaSelecionada(false);
+  const { data } = useGetPaymentProviders(escopo.churchId);
+
+  const igreja = escopo.igrejas.find(({ id }) => id === escopo.churchId);
+  const recebe = data?.modulePayment
+    ? data.integracoes.find((integracao) => integracao.isDefault)
+    : undefined;
+  const pela = recebe && ['INFINITEPAY', 'TON'].includes(recebe.provider);
 
   return (
     <PageStyle>
-      {/*
-        O alternador de igreja vai no cabeçalho, na mesma linha do título: ele
-        não é um passo da tela, é o recorte dela — "Pagamentos **de qual
-        igreja**". Numa faixa própria abaixo do título ele parecia o primeiro
-        campo de um formulário.
-      */}
       <Header
         title="Pagamentos"
         description="Por onde cada igreja cobra as inscrições"
+        modulo="configuracoes"
+        lugarDaMarcaDagua={{ left: 470 }}
       >
-        <ChurchScopeBar
-          escopo={escopo}
-          oQueMuda="a própria conta de recebimento"
-        />
+        {/* a borda de baixo da faixa é a boca da maquininha */}
+        {igreja && data?.eventosNoPlano && data.cofreDisponivel && (
+          <Impressora
+            // outra igreja ou outro gateway: imprime de novo
+            key={`${igreja.id}${recebe?.provider}`}
+            sx={{
+              display: { xs: 'none', sm: 'block' },
+              flexShrink: 0,
+              alignSelf: 'flex-end',
+              width: { sm: 236, lg: 264 },
+              my: -2,
+            }}
+          >
+            <Box sx={{ textAlign: 'center' }}>
+              <Box sx={{ fontSize: 12, lineHeight: 1.3 }}>
+                {igreja.name}
+                {recebe && ` recebe ${pela ? 'pela' : 'pelo'}`}
+              </Box>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 1,
+                  minHeight: 32,
+                  fontSize: recebe ? 16 : 14,
+                  fontWeight: 600,
+                }}
+              >
+                {recebe ? (
+                  <>
+                    <ProviderLogo provider={recebe.provider} size={22} />
+                    {recebe.label}
+                  </>
+                ) : data.modulePayment ? (
+                  'Nenhum gateway recebendo'
+                ) : (
+                  'Cobrança online desligada'
+                )}
+              </Box>
+            </Box>
+          </Impressora>
+        )}
       </Header>
+      <ChurchScopeBar
+        escopo={escopo}
+        oQueMuda="a própria conta de recebimento"
+      />
 
-      <Stack spacing={2.5}>
-        <PaymentProviders escopo={escopo} />
-      </Stack>
+      <PaymentProviders escopo={escopo} />
     </PageStyle>
   );
 }

@@ -1,5 +1,5 @@
 import { MutationOptions, useMutation } from 'react-query';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { API_URL } from '../../../config/env';
 import { handleResponseThrowError } from '../../../utils/service';
 
@@ -16,7 +16,10 @@ const postVerifyResetCode = (data: VerifyResetCodeParams) =>
       data
     )
     .then((response) => response.data)
-    .catch(handleResponseThrowError());
+    // o código recusado (400) aparece embaixo do campo, e não em toast
+    .catch((error: AxiosError<any>) =>
+      handleResponseThrowError(undefined, error.response?.status !== 400)(error)
+    );
 
 type PostVerifyResetCodeData = Awaited<ReturnType<typeof postVerifyResetCode>>;
 

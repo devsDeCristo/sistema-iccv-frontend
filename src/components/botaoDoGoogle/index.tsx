@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { SVGProps, useEffect, useRef, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 
 /**
@@ -62,9 +62,9 @@ function carregarScript() {
 }
 
 /** O "G" de quatro cores, como manda o guia de marca do Google */
-function LogoDoGoogle() {
+export function LogoDoGoogle(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden {...props}>
       <path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -88,8 +88,8 @@ function LogoDoGoogle() {
 /** Tamanho em que o botão oficial é desenhado (`size: 'large'`, largura máxima) */
 const LARGURA_OFICIAL = 400;
 const ALTURA_OFICIAL = 40;
-/** A mesma altura do "Entrar" do login */
-const ALTURA = 46;
+/** A mesma altura do "Entrar" do login: maior onde se usa o dedo */
+const ALTURA = { xs: 48, lg: 44 };
 
 interface BotaoDoGoogleProps {
   onCredencial: (credential: string) => void;
@@ -113,7 +113,10 @@ function BotaoDoGoogle({
   const moldura = useRef<HTMLDivElement>(null);
   const oficial = useRef<HTMLDivElement>(null);
   const [carregou, setCarregou] = useState(false);
-  const [largura, setLargura] = useState(LARGURA_OFICIAL);
+  const [medida, setMedida] = useState({
+    largura: LARGURA_OFICIAL,
+    altura: ALTURA_OFICIAL,
+  });
   const aoToken = useRef(onCredencial);
   aoToken.current = onCredencial;
 
@@ -143,11 +146,14 @@ function BotaoDoGoogle({
     };
   }, [texto]);
 
-  // o oficial tem largura fixa: acompanha a moldura quando a tela muda
+  // o oficial tem tamanho fixo: acompanha a moldura quando a tela muda
   useEffect(() => {
     if (!moldura.current) return;
     const observador = new ResizeObserver(([entrada]) =>
-      setLargura(entrada.contentRect.width)
+      setMedida({
+        largura: entrada.contentRect.width,
+        altura: entrada.contentRect.height,
+      })
     );
     observador.observe(moldura.current);
     return () => observador.disconnect();
@@ -162,10 +168,10 @@ function BotaoDoGoogle({
         position: 'relative',
         height: ALTURA,
         display: carregou ? 'block' : 'none',
-        borderRadius: 1,
+        borderRadius: '10px',
         '&:hover .botao-visual': {
           backgroundColor: theme.palette.action.hover,
-          borderColor: theme.palette.text.secondary,
+          borderColor: theme.palette.primary.main,
         },
         '&:focus-within': {
           outline: `2px solid ${theme.palette.primary.main}`,
@@ -182,13 +188,11 @@ function BotaoDoGoogle({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 1.25,
-          borderRadius: 1,
-          border: `1px solid ${theme.palette.divider}`,
-          backgroundColor: 'background.paper',
+          borderRadius: '10px',
+          border: `1px solid ${theme.palette.border}`,
           color: 'text.primary',
-          fontSize: '0.9375rem',
-          fontWeight: 600,
-          letterSpacing: '0.2px',
+          fontSize: 14,
+          fontWeight: 500,
           transition: theme.transitions.create([
             'background-color',
             'border-color',
@@ -211,8 +215,8 @@ function BotaoDoGoogle({
           // transparente, mas clicável: opacidade 0 ainda recebe o clique
           opacity: 0.0001,
           transformOrigin: '0 0',
-          transform: `scale(${largura / LARGURA_OFICIAL}, ${
-            ALTURA / ALTURA_OFICIAL
+          transform: `scale(${medida.largura / LARGURA_OFICIAL}, ${
+            medida.altura / ALTURA_OFICIAL
           })`,
         }}
       />

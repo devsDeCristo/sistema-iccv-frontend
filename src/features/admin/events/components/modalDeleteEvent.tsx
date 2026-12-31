@@ -1,45 +1,27 @@
-import {
-  alpha,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { WarningAmberOutlined } from '@mui/icons-material';
+import { Alert, Button, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { useDeleteEvent } from '../api/deleteEvent';
+import { Event } from '../types';
+import { EventoNaJanela } from './pecasDaLista';
 
 /** O que a pessoa digita para liberar o botão */
 const PALAVRA_DE_CONFIRMACAO = 'APAGAR';
 
-type EventoParaApagar = { id: string; name: string };
-
-type ModalDeleteEventProps = {
-  /** evento escolhido; `null` fecha o diálogo */
-  evento: EventoParaApagar | null;
-  onFechar: () => void;
-};
-
 /**
- * Confirmação de exclusão de evento.
- *
- * Apagar evento não é desfazível e não é rotina — é o perfil de desenvolvimento
- * resolvendo um evento criado errado. Por isso a lista do que vai junto está
- * escrita, e não resumida em "tem certeza?": o risco aqui é a pessoa achar que
- * apaga só a linha da tabela.
- *
- * A palavra digitada existe para separar o clique da intenção. Num menu onde as
- * outras ações são ver e editar, "apagar" fica a um pixel de distância delas.
+ * Apagar evento não se desfaz e não é rotina. O que vai junto está escrito, e a
+ * palavra digitada separa o clique da intenção: no menu, "Excluir" fica a um
+ * pixel das outras ações.
  */
-function ModalDeleteEvent({ evento, onFechar }: ModalDeleteEventProps) {
-  const theme = useTheme();
+function ModalDeleteEvent({
+  evento,
+  onFechar,
+}: {
+  /** evento escolhido; `null` fecha a janela */
+  evento: Event | null;
+  onFechar: () => void;
+}) {
   const [confirmacao, setConfirmacao] = useState('');
-
   const { mutate: apagar, isLoading } = useDeleteEvent({
     onSuccess: () => onFechar(),
   });
@@ -48,95 +30,67 @@ function ModalDeleteEvent({ evento, onFechar }: ModalDeleteEventProps) {
     if (evento) setConfirmacao('');
   }, [evento]);
 
+  // o servidor recusa: nem pede a palavra
+  const temInscritos = !!evento?.users;
   const liberado =
-    confirmacao.trim().toUpperCase() === PALAVRA_DE_CONFIRMACAO && !isLoading;
+    !temInscritos &&
+    confirmacao.trim().toUpperCase() === PALAVRA_DE_CONFIRMACAO &&
+    !isLoading;
 
   return (
-    <Dialog
+    <ResponsiveModal
       open={!!evento}
-      onClose={isLoading ? undefined : onFechar}
-      fullWidth
+      onClose={onFechar}
+      disableClose={isLoading}
+      title="Apagar evento?"
       maxWidth="xs"
-      aria-labelledby="titulo-apagar-evento"
-      PaperProps={{ sx: { borderRadius: 3 } }}
-    >
-      <DialogContent
-        sx={{
-          p: { xs: 2, sm: 2.5 },
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-        }}
-      >
-        <Stack direction="row" gap={1.5} alignItems="flex-start">
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              flexShrink: 0,
-              borderRadius: 1.5,
-              display: 'grid',
-              placeItems: 'center',
-              color: theme.palette.error.main,
-              bgcolor: alpha(theme.palette.error.main, 0.12),
-            }}
+      actions={
+        <>
+          <Button size="large" onClick={onFechar} disabled={isLoading}>
+            Cancelar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            color="error"
+            disabled={!liberado}
+            onClick={() =>
+              evento && apagar({ eventId: evento.id, eventName: evento.name })
+            }
           >
-            <WarningAmberOutlined />
-          </Box>
-
-          <Box sx={{ minWidth: 0 }}>
-            <Typography id="titulo-apagar-evento" variant="h6" fontSize={18}>
-              Apagar evento
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {evento?.name}
-            </Typography>
-          </Box>
-        </Stack>
-
-        <Typography variant="body2">
-          Vão junto os grupos e regras de inscrição, quartos, equipes, lista de
-          espera, produtos e o histórico de cobrança do evento. Não há como
-          desfazer.
+            {isLoading ? 'Apagando…' : 'Apagar evento'}
+          </Button>
+        </>
+      }
+    >
+      {evento && <EventoNaJanela event={evento} />}
+      <Typography sx={{ my: 1.5, fontSize: 14, color: 'text.secondary' }}>
+        Vão junto os grupos e regras de inscrição, quartos, equipes, lista de
+        espera, produtos e o histórico de cobrança.{' '}
+        <Typography
+          component="b"
+          sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}
+        >
+          Não há como desfazer.
         </Typography>
-
-        <Typography variant="caption" color="text.secondary">
-          Evento com inscritos não é apagado — o servidor recusa.
-        </Typography>
-
+      </Typography>
+      {temInscritos ? (
+        <Alert severity="warning">
+          Evento com inscritos não pode ser apagado.
+        </Alert>
+      ) : (
         <TextField
-          size="small"
           fullWidth
           autoFocus
+          autoComplete="off"
           value={confirmacao}
           onChange={(evt) => setConfirmacao(evt.target.value)}
           label={`Digite ${PALAVRA_DE_CONFIRMACAO} para confirmar`}
           disabled={isLoading}
         />
-      </DialogContent>
-
-      <DialogActions sx={{ px: { xs: 2, sm: 2.5 }, pb: 2, gap: 1 }}>
-        <Button color="inherit" onClick={onFechar} disabled={isLoading}>
-          Cancelar
-        </Button>
-        <Button
-          variant="contained"
-          color="error"
-          disabled={!liberado}
-          onClick={() =>
-            evento && apagar({ eventId: evento.id, eventName: evento.name })
-          }
-        >
-          {isLoading ? 'Apagando…' : 'Apagar evento'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      )}
+    </ResponsiveModal>
   );
 }
 
 export { ModalDeleteEvent };
-export type { EventoParaApagar };

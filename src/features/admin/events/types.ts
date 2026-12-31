@@ -92,6 +92,7 @@ export interface Event {
   status: EventStatus;
   bedroom: number;
   team: number;
+  transport?: number;
   waitlist: number;
   users: number;
   capacity: number;

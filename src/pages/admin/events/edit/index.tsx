@@ -1,80 +1,78 @@
-import { Header } from '../../../../components/header';
-import { useForm, FormProvider } from 'react-hook-form';
-import { PageStyle } from '../../../../components/pageStyle';
-import { NavTabs } from '../../../../components/navTabs';
-// import { Form } from '../../../../features/admin/events/components/formGeneralInfo';
-import {
-  Box,
-  Button,
-  Paper,
-  Skeleton,
-} from '@mui/material';
-import {
-  EquipeFormType,
-  EventDetails,
-} from '../../../../features/admin/events/types';
+import { useEffect, useState } from 'react';
+import { useForm, FormProvider, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  DateAndLocalFormType,
-  EventLogoFormType,
-  GeneralInfoFormType,
-  ProductsFormType,
-  RegistrationSettingsFormType,
-  ModulesFormType,
-  TermsFormType,
-} from '../../../../features/admin/events/types';
-import {
-  DATE_AND_LOCAL_SCHEMA,
-  EVENT_LOGO_SCHEMA,
-  GENERAL_INFO_SCHEMA,
-  PANELS,
-  PRODUCTS_SCHEMA,
-  REGISTRATION_SETTINGS_SCHEMA,
-  MODULES_SCHEMA,
-  TERMS_SCHEMA,
-  idadeDoTermo,
-} from '../../../../features/admin/events/constants';
-import { FormProducts } from '../../../../features/admin/events/components/formProducts';
-import {
-  produtosParaEnvio,
-  produtosParaFormulario,
-} from '../../../../features/admin/events/products';
-import { FormRegistrationSettings } from '../../../../features/admin/events/components/formRegistrationSettings';
-import { FormDateAndLocal } from '../../../../features/admin/events/components/formDateAndLocal';
-
-import { FormLogoAndCover } from '../../../../features/admin/events/components/formLogoAndCover';
-import { FormTerms } from '../../../../features/admin/events/components/formTerms';
-import { FormEventModules } from '../../../../features/admin/events/components/formEventModules';
-import { textoDoTermo } from '../../../../features/admin/events/terms';
-import { moduloAtivo } from '../../../../features/admin/events/eventModules';
-import { coresParaSalvar } from '../../../../features/admin/events/eventColors';
-import { AvisoDePendencias } from '../../../../features/admin/events/components/avisoDePendencias';
-import { pendenciasDoFormulario } from '../../../../features/admin/events/pendencias';
+import { Box, Button, Typography } from '@mui/material';
+import { Check, CheckCircleOutlined, ChevronLeft } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useGetEvents } from '../../../../features/admin/events/api/getEvents';
+import { toast } from 'react-toastify';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
+import { Role } from '../../../../constants/roles';
 import {
   SEM_CERTIFICADO,
   certificadoParaEnvio,
   useGetCertificado,
 } from '../../../../features/admin/events/api/certificado';
+import { useGetEvents } from '../../../../features/admin/events/api/getEvents';
 import { usePutUpdateEvent } from '../../../../features/admin/events/api/putEvent';
-import React, { useEffect, useMemo, useState } from 'react';
-import { FormGeneralInfo } from '../../../../features/admin/events/components/formGeneralInfo';
+import { MolduraDoCadastro } from '../../../../features/admin/events/components/cadastro/moldura';
+import { OQueMudou } from '../../../../features/admin/events/components/cadastro/oQueMudou';
+import { PreviaDoIngresso } from '../../../../features/admin/events/components/cadastro/previaDoIngresso';
 import {
-  FormEquipe,
-  equipeParaEnvio,
-} from '../../../../features/admin/events/components/formEquipe';
+  Pendencia,
+  RodapeDoCadastro,
+} from '../../../../features/admin/events/components/cadastro/rodape';
+import { useAvisoAoSair } from '../../../../features/admin/events/components/cadastro/useAvisoAoSair';
+import { useIgrejas } from '../../../../features/admin/events/components/cadastro/useIgrejas';
+import { FormDateAndLocal } from '../../../../features/admin/events/components/formDateAndLocal';
+import { FormEquipe } from '../../../../features/admin/events/components/formEquipe';
+import { FormEventModules } from '../../../../features/admin/events/components/formEventModules';
+import { FormGeneralInfo } from '../../../../features/admin/events/components/formGeneralInfo';
+import { FormLogoAndCover } from '../../../../features/admin/events/components/formLogoAndCover';
+import { FormProducts } from '../../../../features/admin/events/components/formProducts';
+import { FormRegistrationSettings } from '../../../../features/admin/events/components/formRegistrationSettings';
+import { FormTerms } from '../../../../features/admin/events/components/formTerms';
+import { SelectCategoryEvent } from '../../../../features/admin/events/components/selectCategoryEvent';
+import {
+  DATE_AND_LOCAL_SCHEMA,
+  EVENT_LOGO_SCHEMA,
+  GENERAL_INFO_SCHEMA,
+  MODULES_SCHEMA,
+  PRODUCTS_SCHEMA,
+  REGISTRATION_SETTINGS_SCHEMA,
+  STEPS,
+  TERMS_SCHEMA,
+  idadeDoTermo,
+} from '../../../../features/admin/events/constants';
+import { equipeParaEnvio } from '../../../../features/admin/events/equipe';
+import { coresParaSalvar } from '../../../../features/admin/events/eventColors';
+import { moduloAtivo } from '../../../../features/admin/events/eventModules';
+import { mudancasDoEvento } from '../../../../features/admin/events/mudancas';
+import { pendenciasDoFormulario } from '../../../../features/admin/events/pendencias';
+import {
+  produtosParaEnvio,
+  produtosParaFormulario,
+} from '../../../../features/admin/events/products';
+import { textoDoTermo } from '../../../../features/admin/events/terms';
+import {
+  DateAndLocalFormType,
+  EquipeFormType,
+  EventDetails,
+  EventLogoFormType,
+  GeneralInfoFormType,
+  GroupRole,
+  ModulesFormType,
+  ProductsFormType,
+  RegistrationSettingsFormType,
+  TermsFormType,
+} from '../../../../features/admin/events/types';
+import { BotaoEnviando } from '../../../../features/events/components/botaoEnviando';
 import { useRole } from '../../../../hooks/useRole';
-import { Role } from '../../../../constants/roles';
-
-import { toast } from 'react-toastify';
-import { Check } from '@mui/icons-material';
-import Swal from 'sweetalert2';
+import { COR_DA_MARCA } from '../../../../themes/cores';
 
 function Edit() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: eventData, isLoading } = useGetEvents(
+  const { data: eventData, refetch: buscarEvento } = useGetEvents(
     {
       eventId: id,
       painel: true,
@@ -85,7 +83,9 @@ function Edit() {
   );
   const event = eventData as EventDetails;
   // o certificado vem à parte: tem a assinatura de gente, e não vai no evento
-  const { data: certificado } = useGetCertificado(id || '');
+  const { data: certificado, refetch: buscarCertificado } = useGetCertificado(
+    id || ''
+  );
   // a equipe do evento é do admin da igreja; o admin de evento não a vê aqui
   const { isSuperAdmin, perfilNaIgreja } = useRole();
   const defineEquipe =
@@ -113,6 +113,7 @@ function Edit() {
     name: event?.name || '',
     description: event?.data?.description || '',
     shortDescription: event?.data?.shortDescription || '',
+    hideVacancies: !!event?.data?.hideVacancies,
     groupLink: event?.groupLink || '',
     status: event?.status ?? 'ACTIVE',
     // só o super admin enxerga e altera o campo; o backend ignora o que vier
@@ -182,13 +183,12 @@ function Edit() {
     minorAgeLimit: idadeDoTermo(event?.data),
   });
 
-  const [currentStep, setCurrentStep] = useState(1);
-  // const methodsCategoryEvent = useForm<CategoryEventFormType>({
-  //   resolver: zodResolver(CATEGORY_EVENT_SCHEMA),
-  //   defaultValues: {
-  //     eventType: event?.type,
-  //   },
-  // });
+  const { nomeDaIgreja } = useIgrejas();
+  const [passo, setPasso] = useState(1);
+  const [conferindo, setConferindo] = useState(false);
+  /** Para onde a pessoa ia quando o aviso de sair sem salvar abriu */
+  const [saida, setSaida] = useState<(() => void) | null>(null);
+  const [salvou, setSalvou] = useState(false);
   const methodsGeneralInfo = useForm<GeneralInfoFormType>({
     resolver: zodResolver(GENERAL_INFO_SCHEMA),
     defaultValues: getDefaultGeneralInfoValues(event),
@@ -230,32 +230,51 @@ function Edit() {
   const methodsEquipe = useForm<EquipeFormType>({
     defaultValues: getDefaultEquipeValues(event),
   });
-  const eventTypeSelected = useMemo(() => event?.type, [event]);
+  const preencher = (event: EventDetails) => {
+    methodsGeneralInfo.reset(getDefaultGeneralInfoValues(event));
+    methodsDateAndTime.reset(getDefaultDateAndLocalValues(event));
+    methodsRegistrationSettings.reset(
+      getDefaultRegistrationSettingsValues(event)
+    );
+    methodsEventLogo.reset(getDefaultEventLogoValues(event));
+    methodsTerms.reset(getDefaultTermsValues(event));
+    methodsModules.reset(getDefaultModulesValues(event));
+    methodsProducts.reset({
+      publicStore: !!event.data?.publicStore,
+      products: produtosParaFormulario(event.products),
+    });
+    methodsEquipe.reset(getDefaultEquipeValues(event));
+  };
+  /** Vem à parte, antes ou depois do evento, e não mexe no resto do passo */
+  const preencherCertificado = (
+    certificate: ModulesFormType['certificate']
+  ) => {
+    methodsModules.reset(
+      {
+        ...(methodsModules.formState.defaultValues as ModulesFormType),
+        certificate,
+      },
+      { keepValues: true }
+    );
+    methodsModules.setValue('certificate', certificate);
+  };
   useEffect(() => {
-    if (event) {
-      methodsGeneralInfo.reset(getDefaultGeneralInfoValues(event));
-      methodsDateAndTime.reset(getDefaultDateAndLocalValues(event));
-      methodsRegistrationSettings.reset(
-        getDefaultRegistrationSettingsValues(event)
-      );
-      methodsEventLogo.reset(getDefaultEventLogoValues(event));
-      methodsTerms.reset(getDefaultTermsValues(event));
-      methodsModules.reset(getDefaultModulesValues(event));
-      methodsProducts.reset({
-        publicStore: !!event.data?.publicStore,
-        products: produtosParaFormulario(event.products),
-      });
-      methodsEquipe.reset(getDefaultEquipeValues(event));
-    }
+    if (event) preencher(event);
   }, [event]);
-  // chega quando chegar, antes ou depois do evento
   useEffect(() => {
-    if (certificado) methodsModules.setValue('certificate', certificado);
+    if (certificado) preencherCertificado(certificado);
   }, [certificado]);
   const { mutate: mutatePutUpdateEvent, isLoading: isLoadingEdit } =
     usePutUpdateEvent({
-      onSuccess: () => {
-        navigate('/admin/eventos');
+      // a página continua aberta, com o que o servidor guardou
+      onSuccess: async () => {
+        const [{ data: novo }, { data: certificadoNovo }] = await Promise.all([
+          buscarEvento(),
+          buscarCertificado(),
+        ]);
+        if (novo) preencher(novo as EventDetails);
+        if (certificadoNovo) preencherCertificado(certificadoNovo);
+        setSalvou(true);
       },
     });
 
@@ -287,13 +306,6 @@ function Edit() {
       !validRegistrationSettings ||
       !validProducts
     ) {
-      console.log(
-        methodsDateAndTime.formState.errors,
-        methodsGeneralInfo.formState.errors,
-        methodsEventLogo.formState.errors,
-        methodsRegistrationSettings.formState.errors
-      );
-
       toast.error(
         'Não foi possível editar o evento. Verifique se todos os dados foram preenchidos corretamente.'
       );
@@ -319,7 +331,6 @@ function Edit() {
               })),
             })
           );
-        registrationSettingsData.groupRoles = groupRolesWithouRegistered;
         try {
           const finalData = {
             name: generalInfoData.name,
@@ -328,8 +339,8 @@ function Edit() {
             churchId: generalInfoData.churchId,
             startDate: new Date(dateAndTimeData.startDate),
             endDate: new Date(dateAndTimeData.endDate),
-            type: eventTypeSelected!,
-            groupRoles: registrationSettingsData.groupRoles,
+            type: event.type,
+            groupRoles: groupRolesWithouRegistered,
             products: produtosParaEnvio(methodsProducts.getValues().products),
             ...(defineEquipe ? equipeParaEnvio(methodsEquipe.getValues()) : {}),
             // sem a configuração carregada, não manda: o servidor não mexe
@@ -364,23 +375,8 @@ function Edit() {
                 transport: methodsModules.getValues().moduleTransport,
               },
               showQuadrante: methodsModules.getValues().showQuadrante,
-              // ...(methodsEventLogo.getValues().eventLogo?.[0]
-              //   ? methodsEventLogo.getValues().logoUrl
-              //     ? {
-              //         logoUrl: methodsEventLogo.getValues().logoUrl,
-              //       }
-              //     : {}
-              //   : {}),
-              // ...(methodsEventLogo.getValues().eventCover?.[0]
-              //   ? methodsEventLogo.getValues().coverUrl
-              //     ? {
-              //         coverUrl: methodsEventLogo.getValues().coverUrl,
-              //       }
-              //     : {}
-              //   : {}),
             },
           };
-          // console.log(finalData);
           mutatePutUpdateEvent({
             data: finalData,
             id: id!,
@@ -398,162 +394,292 @@ function Edit() {
     });
   }
 
-  const handleClose = () => {
-    navigate(-1);
-  };
+  const passos = STEPS.filter((step) => step.id !== 9 || defineEquipe);
+  const igreja =
+    nomeDaIgreja(methodsGeneralInfo.watch('churchId')) || event?.church?.name;
+  const nome = methodsGeneralInfo.watch('name');
+  const telas = [
+    { tela: <SelectCategoryEvent tipo={event?.type} /> },
+    {
+      schema: GENERAL_INFO_SCHEMA,
+      metodos: methodsGeneralInfo,
+      tela: <FormGeneralInfo igreja={igreja} />,
+    },
+    {
+      schema: DATE_AND_LOCAL_SCHEMA,
+      metodos: methodsDateAndTime,
+      tela: <FormDateAndLocal status={methodsGeneralInfo.watch('status')} />,
+    },
+    {
+      schema: MODULES_SCHEMA,
+      metodos: methodsModules,
+      tela: <FormEventModules eventName={nome} />,
+    },
+    {
+      schema: EVENT_LOGO_SCHEMA,
+      metodos: methodsEventLogo,
+      tela: <FormLogoAndCover eventName={nome} eventType={event?.type} />,
+    },
+    { schema: TERMS_SCHEMA, metodos: methodsTerms, tela: <FormTerms /> },
+    {
+      schema: REGISTRATION_SETTINGS_SCHEMA,
+      metodos: methodsRegistrationSettings,
+      tela: <FormRegistrationSettings />,
+    },
+    {
+      schema: PRODUCTS_SCHEMA,
+      metodos: methodsProducts,
+      tela: <FormProducts />,
+    },
+    {
+      metodos: methodsEquipe,
+      tela: <FormEquipe churchId={event?.churchId ?? null} />,
+    },
+  ] as {
+    schema?: typeof GENERAL_INFO_SCHEMA;
+    metodos?: UseFormReturn<any>;
+    tela: JSX.Element;
+  }[];
 
-  const panelsMethods = [
-    {
-      step: 1,
-      formMethods: methodsGeneralInfo,
-      onSubmit: registrationSettingsSubmit,
-      component: FormGeneralInfo,
-      props: {},
-    },
-    {
-      step: 2,
-      formMethods: methodsDateAndTime,
-      onSubmit: registrationSettingsSubmit,
-      component: FormDateAndLocal,
-      props: { status: methodsGeneralInfo.getValues().status },
-    },
-    {
-      step: 3,
-      formMethods: methodsModules,
-      onSubmit: registrationSettingsSubmit,
-      component: FormEventModules,
-      props: {},
-    },
-    {
-      step: 4,
-      formMethods: methodsEventLogo,
-      onSubmit: registrationSettingsSubmit,
-      component: FormLogoAndCover,
-      props: {
-        eventName: methodsGeneralInfo.getValues().name,
-        eventType: eventTypeSelected,
-      },
-    },
-    {
-      step: 5,
-      formMethods: methodsTerms,
-      onSubmit: registrationSettingsSubmit,
-      component: FormTerms,
-      props: {},
-    },
-    {
-      step: 6,
-      formMethods: methodsRegistrationSettings,
-      onSubmit: registrationSettingsSubmit,
-      component: FormRegistrationSettings,
-      props: {},
-    },
-    {
-      step: 7,
-      formMethods: methodsProducts,
-      onSubmit: registrationSettingsSubmit,
-      component: FormProducts,
-      props: {},
-    },
-    {
-      step: 8,
-      formMethods: methodsEquipe,
-      onSubmit: registrationSettingsSubmit,
-      component: FormEquipe,
-      props: { churchId: event?.churchId ?? null },
-    },
-  ];
-  /**
-   * O "Salvar alterações" confere todas as abas de uma vez, então a trava e o
-   * aviso também valem para todas — com o nome da aba, já que o erro pode
-   * estar numa que não está aberta
-   */
-  const pendencias = (
-    [
-      [GENERAL_INFO_SCHEMA, methodsGeneralInfo],
-      [DATE_AND_LOCAL_SCHEMA, methodsDateAndTime],
-      [MODULES_SCHEMA, methodsModules],
-      [EVENT_LOGO_SCHEMA, methodsEventLogo],
-      [TERMS_SCHEMA, methodsTerms],
-      [REGISTRATION_SETTINGS_SCHEMA, methodsRegistrationSettings],
-      [PRODUCTS_SCHEMA, methodsProducts],
-    ] as const
-  ).flatMap(([schema, metodos], i) =>
-    pendenciasDoFormulario(schema, metodos.watch(), PANELS[i].label)
-  );
-  function onError(errors: any) {
-    const firstError = JSON.stringify(errors);
-    console.log(firstError);
-    Swal.fire({
-      title: 'Erro ao cadastrar evento',
-      text: firstError,
-      icon: 'error',
-    }).then(() => {});
-    // Toast('error', 'Erro!', firstError);
+  // o "Salvar" envia todos os passos de uma vez, então confere todos. O
+  // `watch` também é o que faz a página acompanhar cada mudança
+  const pendencias = telas.flatMap(({ schema, metodos }, i): Pendencia[] => {
+    const valores = metodos?.watch();
+    return schema
+      ? pendenciasDoFormulario(schema, valores).map((texto) => ({
+          passo: i + 1,
+          texto,
+        }))
+      : [];
+  });
+  const mudancas = event
+    ? mudancasDoEvento(
+        {
+          geral: methodsGeneralInfo,
+          local: methodsDateAndTime,
+          modulos: methodsModules,
+          imagens: methodsEventLogo,
+          termos: methodsTerms,
+          inscricoes: methodsRegistrationSettings,
+          produtos: methodsProducts,
+          equipe: methodsEquipe,
+        },
+        (churchId) => nomeDaIgreja(churchId) || 'sem igreja'
+      )
+    : [];
+  useAvisoAoSair(mudancas.length > 0);
+
+  /** Abre o passo da pendência com os erros marcados */
+  function mostrarPendencia({ passo: idDoPasso }: Pendencia) {
+    setPasso(idDoPasso);
+    telas[idDoPasso - 1].metodos?.handleSubmit(() => undefined)();
   }
+
+  const sair = (para: () => void) =>
+    mudancas.length ? setSaida(() => para) : para();
+  const irParaOPainel = () =>
+    navigate(`/admin/eventos/${id}/detalhes/usuarios`);
+
+  function salvar() {
+    setConferindo(false);
+    registrationSettingsSubmit();
+  }
+
+  // a guarda da rota já esperou o evento chegar
+  if (!event) return null;
+
+  const { metodos, tela } = telas[passo - 1];
+  const doPasso = passos.findIndex((step) => step.id === passo);
+  const proximo = passos[doPasso + 1];
+  const quantas = `${mudancas.length} ${mudancas.length === 1 ? 'mudança' : 'mudanças'}`;
+
   return (
-    <PageStyle>
-      <Header title="Editar evento" buttonBack />
-      {isLoading ? (
-        <Skeleton variant="rounded" height={495} />
-      ) : (
-        <Paper
-          sx={{ padding: 3, gap: 3, display: 'flex', flexDirection: 'column' }}
-        >
-          <NavTabs
-            bare
-            value={currentStep}
-            onChange={setCurrentStep}
-            options={PANELS.filter(({ id }) => id !== 8 || defineEquipe).map(
-              ({ label, id, icon: Icon }) => ({
-                value: id,
-                label,
-                icon: <Icon />,
-              })
-            )}
-          />
-          <FormProvider
-            {...(panelsMethods[currentStep - 1].formMethods as any)}
-            key={currentStep - 1}
+    <>
+      <MolduraDoCadastro
+        titulo="Editar evento"
+        descricao={event.name}
+        acao={
+          <Button
+            variant="outlined"
+            startIcon={<ChevronLeft />}
+            onClick={() => sair(irParaOPainel)}
+            aria-label="Painel do evento"
+            sx={(theme) => ({
+              backgroundColor: 'background.paper',
+              // no celular fica só a seta, no canto da faixa
+              [theme.breakpoints.down('sm')]: {
+                position: 'absolute',
+                top: 14,
+                right: 16,
+                minWidth: 44,
+                p: 0,
+                '& .MuiButton-startIcon': { m: 0 },
+                '& .nome': { display: 'none' },
+              },
+            })}
           >
-            <form
-              onSubmit={(
-                panelsMethods[currentStep - 1].formMethods as any
-              ).handleSubmit(panelsMethods[currentStep - 1].onSubmit, onError)}
-            >
-              {React.createElement(
-                panelsMethods[currentStep - 1].component as any,
-                panelsMethods[currentStep - 1].props as any
-              )}
-              <AvisoDePendencias pendencias={pendencias} />
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                }}
-              >
+            <span className="nome">Painel do evento</span>
+          </Button>
+        }
+        escolheNaLista
+        passos={passos}
+        atual={passo}
+        onPasso={setPasso}
+        estado={(idDoPasso) => ({
+          mudancas: mudancas.filter((m) => m.passo === idDoPasso).length,
+          falta: pendencias.some((p) => p.passo === idDoPasso),
+        })}
+        tituloDoIngresso="O ingresso do evento"
+        ingresso={
+          <PreviaDoIngresso
+            tipo={event.type}
+            geral={methodsGeneralInfo.watch()}
+            local={methodsDateAndTime.watch()}
+            modulos={methodsModules.watch()}
+            imagens={methodsEventLogo.watch()}
+            grupos={
+              methodsRegistrationSettings.watch('groupRoles') as GroupRole[]
+            }
+            temProdutos={methodsProducts.watch('products').length > 0}
+            igreja={igreja}
+          />
+        }
+        rodape={
+          <RodapeDoCadastro
+            pendencias={pendencias}
+            onPendencia={mostrarPendencia}
+            voltar={
+              doPasso === 0 ? (
                 <Button
                   variant="outlined"
-                  sx={{ marginTop: 2, width: '120px' }}
-                  onClick={handleClose}
+                  onClick={() => sair(() => navigate(-1))}
                 >
                   Cancelar
                 </Button>
+              ) : (
                 <Button
-                  variant="contained"
-                  sx={{ marginTop: 2, width: '200px' }}
-                  type="submit"
-                  disabled={isLoadingEdit || pendencias.length > 0}
-                  endIcon={<Check />}
+                  variant="outlined"
+                  onClick={() => setPasso(passos[doPasso - 1].id)}
                 >
-                  Salvar alterações
+                  Voltar
                 </Button>
-              </Box>
-            </form>
-          </FormProvider>
-        </Paper>
-      )}
-    </PageStyle>
+              )
+            }
+            recado={
+              mudancas.length ? (
+                <Button
+                  className="aviso"
+                  onClick={() => setConferindo(true)}
+                  sx={{
+                    gap: 1,
+                    px: 1,
+                    color: 'text.primary',
+                    backgroundColor: `color-mix(in srgb, ${COR_DA_MARCA.laranja} 14%, transparent)`,
+                  }}
+                >
+                  <Box
+                    component="span"
+                    sx={{
+                      minWidth: 24,
+                      px: 0.75,
+                      borderRadius: 1,
+                      lineHeight: '24px',
+                      fontSize: 13,
+                      color: '#16141B',
+                      backgroundColor: COR_DA_MARCA.laranja,
+                    }}
+                  >
+                    {mudancas.length}
+                  </Box>
+                  {mudancas.length === 1 ? 'mudança' : 'mudanças'}
+                  <Box component="span" sx={{ color: 'primary.main' }}>
+                    Conferir
+                  </Box>
+                </Button>
+              ) : (
+                <Typography
+                  role="status"
+                  sx={{
+                    display: { xs: salvou ? 'flex' : 'none', sm: 'flex' },
+                    alignItems: 'center',
+                    gap: 0.75,
+                    fontSize: 14,
+                    color: 'text.secondary',
+                    '& svg': { fontSize: 20, color: 'success.main' },
+                  }}
+                >
+                  {salvou ? (
+                    <>
+                      <CheckCircleOutlined />
+                      Tudo salvo
+                    </>
+                  ) : (
+                    'Nenhuma mudança'
+                  )}
+                </Typography>
+              )
+            }
+          >
+            {proximo && (
+              <Button
+                className="direita"
+                variant="outlined"
+                onClick={() => setPasso(proximo.id)}
+              >
+                Próximo
+              </Button>
+            )}
+            <BotaoEnviando
+              className="direita"
+              enviando={isLoadingEdit}
+              frase="Salvando..."
+              disabled={!mudancas.length || pendencias.length > 0}
+              endIcon={!isLoadingEdit && <Check />}
+              // o que mexe com outras pessoas passa pela conferência
+              onClick={() =>
+                mudancas.some(({ efeito }) => efeito)
+                  ? setConferindo(true)
+                  : salvar()
+              }
+            >
+              Salvar
+            </BotaoEnviando>
+          </RodapeDoCadastro>
+        }
+      >
+        <fieldset disabled={isLoadingEdit} style={{ display: 'contents' }}>
+          {metodos ? (
+            <FormProvider {...metodos} key={passo}>
+              {tela}
+            </FormProvider>
+          ) : (
+            tela
+          )}
+        </fieldset>
+      </MolduraDoCadastro>
+
+      <OQueMudou
+        open={conferindo}
+        onClose={() => setConferindo(false)}
+        mudancas={mudancas}
+        falta={pendencias.length > 0}
+        onSalvar={salvar}
+        onVerOQueFalta={() => {
+          setConferindo(false);
+          mostrarPendencia(pendencias[0]);
+        }}
+      />
+      <ConfirmModal
+        open={!!saida}
+        onClose={() => setSaida(null)}
+        title="Sair sem salvar?"
+        message={`${quantas} ainda não ${mudancas.length === 1 ? 'foi salva e se perde' : 'foram salvas e se perdem'}.`}
+        onConfirm={() => saida?.()}
+        cancelLabel="Continuar"
+        confirmLabel="Sair sem salvar"
+        perigo
+      />
+    </>
   );
 }
 

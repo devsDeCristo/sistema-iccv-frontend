@@ -1,16 +1,12 @@
 import { useRef, useState } from 'react';
 import {
-  alpha,
   Box,
   Button,
   IconButton,
-  Paper,
   Stack,
-  Switch,
   TextField,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import {
   Add,
@@ -22,6 +18,8 @@ import { toast } from 'react-toastify';
 import { Controller, useFormContext } from 'react-hook-form';
 import { ModulesFormType } from '../types';
 import { AssinaturaDoCertificado } from '../api/certificado';
+import { CartaoDoModulo } from './cadastro/cartaoDoModulo';
+import { Nota } from './cadastro/pecas';
 
 const MAXIMO_DE_ASSINATURAS = 2;
 /** Mesmo teto do servidor, com folga: a assinatura já reduzida cabe nele */
@@ -58,14 +56,86 @@ const vazia = (): AssinaturaDoCertificado => ({
   signature: null,
 });
 
+/** O certificado como vai sair, resumido: papel claro nos dois temas */
+function PreviaDoCertificado({
+  evento,
+  config,
+}: {
+  evento?: string;
+  config: ModulesFormType['certificate'];
+}) {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        maxWidth: 360,
+        p: 2,
+        borderRadius: '6px',
+        backgroundColor: '#fffdf7',
+        color: '#5c5563',
+        textAlign: 'center',
+        fontSize: 13,
+        lineHeight: 1.4,
+        overflowWrap: 'anywhere',
+        boxShadow:
+          '0 0 0 1px #d9cdb8, inset 0 0 0 5px #fffdf7, inset 0 0 0 6px #c9a55a, 0 10px 22px rgba(40, 24, 50, .14)',
+        '& b': { fontWeight: 600, color: '#16131e' },
+      }}
+    >
+      <Box sx={{ fontWeight: 600, color: '#76501f' }}>
+        Certificado de participação
+      </Box>
+      Certificamos que
+      <Box
+        sx={{
+          my: 0.25,
+          font: 'italic 600 18px/1.3 "Playfair Display", Georgia, serif',
+          color: '#16131e',
+        }}
+      >
+        Nome de quem participou
+      </Box>
+      esteve em <b>{evento?.trim() || 'Nome do evento'}</b>
+      {config.workload?.trim() &&
+        `, com carga horária de ${config.workload.trim()}`}
+      .
+      {config.signers.length > 0 && (
+        <Box
+          sx={{ display: 'flex', justifyContent: 'center', gap: 2, mt: 1.5 }}
+        >
+          {config.signers.map(({ name, role, signature }, i) => (
+            <Box key={i} sx={{ flex: 1, maxWidth: 130, lineHeight: 1.25 }}>
+              <Box
+                sx={{
+                  height: 36,
+                  mb: 0.5,
+                  borderBottom: '1px solid #8d8494',
+                  '& img': {
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                  },
+                }}
+              >
+                {signature && <img src={signature} alt="" />}
+              </Box>
+              <b>{name.trim() || 'Nome'}</b>
+              <br />
+              {role}
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 /**
- * O certificado de participação, na etapa "O que este evento tem" do cadastro
- * e da edição: se o evento emite certificado e, ligado, a carga horária e quem
- * assina (até duas pessoas, com a imagem da assinatura). Vai junto com o
- * evento, e é na aba Presença e certificados que eles são gerados.
+ * O certificado de participação: se o evento emite e, ligado, a carga horária e
+ * quem assina (até duas pessoas, com a imagem da assinatura). É na aba Presença
+ * e certificados do painel que eles são gerados.
  */
-export function CartaoCertificado({ cartaoSx }: { cartaoSx: object }) {
-  const theme = useTheme();
+export function CartaoCertificado({ eventName }: { eventName?: string }) {
   const { control } = useFormContext<ModulesFormType>();
   const arquivoRef = useRef<HTMLInputElement>(null);
   const [assinaturaDoArquivo, setAssinaturaDoArquivo] = useState(0);
@@ -109,197 +179,138 @@ export function CartaoCertificado({ cartaoSx }: { cartaoSx: object }) {
         };
 
         return (
-          <Paper sx={cartaoSx}>
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                flexShrink: 0,
-                borderRadius: 2,
-                display: 'grid',
-                placeItems: 'center',
-                ...(config.enabled
-                  ? {
-                      color: theme.palette.primary.main,
-                      bgcolor: alpha(theme.palette.primary.main, 0.12),
-                    }
-                  : {
-                      color: 'text.disabled',
-                      bgcolor: alpha(theme.palette.text.primary, 0.06),
-                    }),
-              }}
-            >
-              <WorkspacePremiumOutlined />
-            </Box>
-            <Box sx={{ flex: '1 1 0', minWidth: 0 }}>
-              <Typography fontWeight={600}>
-                Certificado de participação
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Para quem fez check-in, com código e QR que confirmam que ele é
-                verdadeiro. O participante baixa o dele em Minhas inscrições
-                depois que o evento termina.
-              </Typography>
-            </Box>
-            <Switch
-              checked={config.enabled}
-              onChange={(evento) => mudar({ enabled: evento.target.checked })}
-              inputProps={{ 'aria-label': 'Certificado de participação' }}
-            />
-
-            {/* o rodapé do cartão, como o quadrante no de Equipes */}
+          <CartaoDoModulo
+            largo
+            Icone={WorkspacePremiumOutlined}
+            nome="Certificado de participação"
+            descricao="Para quem fez check-in, com código e QR que confirmam que ele é verdadeiro. O participante baixa o dele em Minhas inscrições depois que o evento termina."
+            ligado={config.enabled}
+            onMudar={(enabled) => mudar({ enabled })}
+          >
             {config.enabled && (
-              <Stack gap={2} sx={{ flexBasis: '100%' }}>
-                <TextField
-                  label="Carga horária"
-                  placeholder="Ex.: 20 horas"
-                  size="small"
-                  value={config.workload ?? ''}
-                  inputProps={{ maxLength: 40 }}
-                  helperText="Opcional. Aparece no texto do certificado."
-                  onChange={(e) => mudar({ workload: e.target.value })}
-                  sx={{ maxWidth: 320 }}
-                />
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    md: 'minmax(0, 1fr) 316px',
+                  },
+                  gap: 2,
+                  alignItems: 'start',
+                }}
+              >
+                <Stack gap={1.5} alignItems="flex-start">
+                  <TextField
+                    fullWidth
+                    label={
+                      <>
+                        Carga horária
+                        <Nota>opcional</Nota>
+                      </>
+                    }
+                    placeholder="Ex.: 20 horas"
+                    value={config.workload ?? ''}
+                    inputProps={{ maxLength: 40 }}
+                    onChange={(e) => mudar({ workload: e.target.value })}
+                  />
 
-                <Box>
-                  <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                    Quem assina
-                  </Typography>
-                  <Stack gap={1.5}>
-                    {config.signers.map((assinatura, indice) => (
+                  {config.signers.map((assinatura, indice) => (
+                    <Box
+                      key={indice}
+                      sx={{
+                        width: '100%',
+                        display: 'grid',
+                        gridTemplateColumns: { sm: '1fr 1fr' },
+                        columnGap: 1.25,
+                        rowGap: { xs: 1.5, sm: 0.5 },
+                      }}
+                    >
+                      <TextField
+                        label="Quem assina"
+                        placeholder="Nome"
+                        value={assinatura.name}
+                        inputProps={{ maxLength: 80 }}
+                        error={assinatura.name.trim().length < 2}
+                        onChange={(e) =>
+                          mudarAssinatura(indice, { name: e.target.value })
+                        }
+                      />
+                      <TextField
+                        label="Cargo"
+                        placeholder="Ex.: Pastor presidente"
+                        value={assinatura.role}
+                        inputProps={{ maxLength: 80 }}
+                        onChange={(e) =>
+                          mudarAssinatura(indice, { role: e.target.value })
+                        }
+                      />
                       <Stack
-                        key={indice}
-                        direction={{ xs: 'column', md: 'row' }}
-                        gap={1.5}
-                        alignItems={{ xs: 'stretch', md: 'center' }}
-                        sx={{
-                          p: 1.5,
-                          borderRadius: 2,
-                          border: `1px solid ${theme.palette.divider}`,
-                        }}
+                        direction="row"
+                        flexWrap="wrap"
+                        alignItems="center"
+                        sx={{ gridColumn: '1 / -1' }}
                       >
-                        <TextField
-                          label="Nome"
+                        <Button
                           size="small"
-                          value={assinatura.name}
-                          inputProps={{ maxLength: 80 }}
-                          error={assinatura.name.trim().length < 2}
-                          onChange={(e) =>
-                            mudarAssinatura(indice, { name: e.target.value })
-                          }
-                          sx={{ flex: 1 }}
-                        />
-                        <TextField
-                          label="Cargo"
-                          placeholder="Ex.: Pastor presidente"
-                          size="small"
-                          value={assinatura.role}
-                          inputProps={{ maxLength: 80 }}
-                          onChange={(e) =>
-                            mudarAssinatura(indice, { role: e.target.value })
-                          }
-                          sx={{ flex: 1 }}
-                        />
-                        {/* a assinatura sobre branco, como sai no papel */}
-                        <Box
-                          sx={{
-                            width: { xs: '100%', md: 180 },
-                            height: 56,
-                            flexShrink: 0,
-                            borderRadius: 1.5,
-                            bgcolor: '#fff',
-                            border: `1px dashed ${theme.palette.divider}`,
-                            display: 'grid',
-                            placeItems: 'center',
-                            overflow: 'hidden',
+                          startIcon={<Draw />}
+                          onClick={() => {
+                            setAssinaturaDoArquivo(indice);
+                            if (arquivoRef.current) {
+                              arquivoRef.current.value = '';
+                            }
+                            arquivoRef.current?.click();
                           }}
                         >
-                          {assinatura.signature ? (
-                            <Box
-                              component="img"
-                              src={assinatura.signature}
-                              alt={`Assinatura de ${assinatura.name}`}
-                              sx={{
-                                maxWidth: '100%',
-                                maxHeight: '100%',
-                                objectFit: 'contain',
-                              }}
-                            />
-                          ) : (
-                            <Typography variant="caption" color="#8a8aa0">
-                              Sem imagem: só a linha
-                            </Typography>
-                          )}
-                        </Box>
-                        <Stack direction="row" gap={0.5} sx={{ flexShrink: 0 }}>
+                          {assinatura.signature
+                            ? 'Trocar assinatura'
+                            : 'Enviar assinatura'}
+                        </Button>
+                        {assinatura.signature && (
                           <Button
                             size="small"
-                            startIcon={<Draw />}
-                            onClick={() => {
-                              setAssinaturaDoArquivo(indice);
-                              if (arquivoRef.current) {
-                                arquivoRef.current.value = '';
-                              }
-                              arquivoRef.current?.click();
-                            }}
+                            color="inherit"
+                            onClick={() =>
+                              mudarAssinatura(indice, { signature: null })
+                            }
                           >
-                            {assinatura.signature
-                              ? 'Trocar'
-                              : 'Enviar assinatura'}
+                            Tirar imagem
                           </Button>
-                          {assinatura.signature && (
-                            <Button
-                              size="small"
-                              color="inherit"
-                              onClick={() =>
-                                mudarAssinatura(indice, { signature: null })
-                              }
-                            >
-                              Tirar imagem
-                            </Button>
-                          )}
-                          <Tooltip title="Remover quem assina">
-                            <IconButton
-                              size="small"
-                              aria-label="Remover quem assina"
-                              onClick={() =>
-                                mudar({
-                                  signers: config.signers.filter(
-                                    (_, i) => i !== indice
-                                  ),
-                                })
-                              }
-                            >
-                              <DeleteOutline fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </Stack>
+                        )}
+                        <Tooltip title="Remover quem assina">
+                          <IconButton
+                            aria-label="Remover quem assina"
+                            sx={{ ml: 'auto' }}
+                            onClick={() =>
+                              mudar({
+                                signers: config.signers.filter(
+                                  (_, i) => i !== indice
+                                ),
+                              })
+                            }
+                          >
+                            <DeleteOutline sx={{ fontSize: 20 }} />
+                          </IconButton>
+                        </Tooltip>
                       </Stack>
-                    ))}
-                    {config.signers.length < MAXIMO_DE_ASSINATURAS && (
-                      <Button
-                        startIcon={<Add />}
-                        sx={{ alignSelf: 'flex-start' }}
-                        onClick={() =>
-                          mudar({ signers: [...config.signers, vazia()] })
-                        }
-                      >
-                        Adicionar quem assina
-                      </Button>
-                    )}
-                  </Stack>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    component="p"
-                    sx={{ mt: 1 }}
-                  >
+                    </Box>
+                  ))}
+                  {config.signers.length < MAXIMO_DE_ASSINATURAS && (
+                    <Button
+                      startIcon={<Add />}
+                      onClick={() =>
+                        mudar({ signers: [...config.signers, vazia()] })
+                      }
+                    >
+                      Adicionar quem assina
+                    </Button>
+                  )}
+                  <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                     Até duas pessoas. A imagem é opcional: PNG com fundo
                     transparente fica melhor. Ela só aparece no PDF, e não na
                     página do evento.
                   </Typography>
-                </Box>
-
+                </Stack>
+                <PreviaDoCertificado evento={eventName} config={config} />
                 <input
                   ref={arquivoRef}
                   hidden
@@ -307,9 +318,9 @@ export function CartaoCertificado({ cartaoSx }: { cartaoSx: object }) {
                   accept="image/png,image/jpeg"
                   onChange={(e) => aoEscolher(e.target.files?.[0])}
                 />
-              </Stack>
+              </Box>
             )}
-          </Paper>
+          </CartaoDoModulo>
         );
       }}
     />

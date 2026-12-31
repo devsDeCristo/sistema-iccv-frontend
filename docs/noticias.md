@@ -5,24 +5,26 @@ para criar, editar, excluir e disparar no WhatsApp. As regras de servidor
 (igreja dona, disparo automático, sessão do WhatsApp) estão em
 `ic-backend/docs/noticias-e-whatsapp.md`; este arquivo cobre as duas telas.
 
-## Feed (`NewsFeed`, tela de eventos)
+## Feed (`NewsFeed`, página inicial)
 
-- Aparece ao lado da lista de eventos, em coluna estreita — é recado curto,
-  não a tela principal.
+- Cartão "Notícias" na coluna da direita da `/home`, abaixo da agenda (em tela
+  menor que `lg`, abaixo dos eventos). É recado curto, não a tela principal.
 - Carrega até 6 notícias (`LIMITE_DO_FEED`) por `useGetNews`, sempre as já
   publicadas, mais recentes primeiro.
 - Cada item mostra a data (`dataDaNoticia`: "Hoje, HH:mm", "Ontem", ou a data
-  por extenso), o evento associado quando houver (notícia restrita a um
-  evento), o título e a chamada, cortados em duas linhas cada.
-- Sem notícia nenhuma, mostra o aviso "Nenhuma notícia por aqui ainda...".
-- Clicar num item abre o texto inteiro em modal (`NewsModal`), renderizado
-  pelo mesmo viewer do editor rico (Quill) usado no formulário.
+  por extenso), a origem, o título e a chamada, cortados em duas linhas cada.
+- **Origem:** notícia restrita a um evento mostra o evento; aviso para todos
+  mostra a igreja de onde saiu.
+- **Imagem:** na mais nova, na largura toda; nas outras, miniatura ao lado.
+- Sem notícia nenhuma: "Nenhuma notícia por aqui ainda. Os avisos da secretaria
+  aparecem neste espaço."
+- Clicar num item abre o texto inteiro numa janela (`NewsModal`): imagem,
+  título, data, origem, autor e o texto, pelo mesmo viewer do editor rico
+  (Quill) usado no formulário.
 
 Arquivos: `src/features/news/components/newsFeed.tsx`,
 `src/features/news/components/newsModal.tsx`, `src/features/news/utils.ts`
 (`dataDaNoticia`).
-
-- **De qual igreja:** o aviso para todos mostra o nome da igreja de onde saiu, na linha da data (feed e modal). O anúncio de evento mostra o evento.
 
 ## Administração (`/admin/noticias`)
 

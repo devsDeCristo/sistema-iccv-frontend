@@ -109,7 +109,11 @@ export { RequireRole };
 function RequireEventRole({
   children,
   redirectTo = '/admin/inicio',
-}: Omit<RequireRoleProps, 'allowedRoles'>) {
+  carregando = <Carregando />,
+}: Omit<RequireRoleProps, 'allowedRoles'> & {
+  /** O que aparece até o evento chegar */
+  carregando?: ReactNode;
+}) {
   const { id } = useParams();
   const { data, isError } = useGetEvents(
     { eventId: id, painel: true },
@@ -125,7 +129,7 @@ function RequireEventRole({
   // sem a igreja não dá para decidir, e chutar aqui é redirecionar quem tem
   // permissão ou piscar a tela para quem não tem. O super admin sai
   // "resolvido" antes de o evento chegar: o plano abaixo precisa dele
-  if (!resolvido || !event) return <Carregando />;
+  if (!resolvido || !event) return <>{carregando}</>;
 
   if (!isAdminDoEvento) return <Navigate to={redirectTo} replace />;
 

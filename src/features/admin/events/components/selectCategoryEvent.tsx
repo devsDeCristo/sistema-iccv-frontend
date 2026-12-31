@@ -1,224 +1,187 @@
-import {
-  alpha,
-  Box,
-  ButtonBase,
-  Chip,
-  Grid,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { CheckCircle, RadioButtonUnchecked } from '@mui/icons-material';
-import { useEffect } from 'react';
-import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { GRUPOS_DO_TIPO, ICONE_DO_TIPO } from '../constants';
-import { CategoryEventFormType, EventType } from '../types';
+import { alpha, Box, ButtonBase, Chip, Typography } from '@mui/material';
+import { Check } from '@mui/icons-material';
+import cenaCursilho from '../../../../assets/eventos/cursilho.svg';
+import cenaOutro from '../../../../assets/eventos/outro.svg';
+import cenaRetiro from '../../../../assets/eventos/retiro.svg';
+import { EVENT_TYPE_LABELS, GRUPOS_DO_TIPO, ICONE_DO_TIPO } from '../constants';
+import { EventType } from '../types';
+import { TituloDoPasso } from './cadastro/pecas';
 
-const TIPOS: {
-  valor: EventType;
-  nome: string;
-  descricao: string;
-}[] = [
+const TIPOS: { valor: EventType; cena: string; descricao: string }[] = [
   {
     valor: 'CURSILHO',
-    nome: 'Cursilho',
+    cena: cenaCursilho,
     descricao:
-      'Inscrições separadas entre quem vai participar pela primeira vez e quem já fez e vai trabalhar.',
+      'Inscrições separadas entre quem participa pela primeira vez e quem já fez e vai trabalhar.',
   },
   {
     valor: 'RETIRO',
-    nome: 'Retiro',
+    cena: cenaRetiro,
     descricao:
       'Inscrição completa ou por diária, com o preço separado por faixa de idade.',
   },
   {
     valor: 'OUTRO',
-    nome: 'Outro',
+    cena: cenaOutro,
     descricao:
-      'Qualquer outro evento. Sem pré-configuração: você cria os grupos de inscrição do zero.',
+      'Qualquer outro evento. Você cria os grupos de inscrição do zero.',
   },
 ];
 
 interface SelectCategoryEventProps {
-  selectEventType: (eventType: EventType) => void;
+  tipo?: EventType;
+  /** Sem ele, a categoria só aparece: depois de criado o evento, não muda */
+  onEscolher?: (tipo: EventType) => void;
 }
 
 /**
- * Passo 1 do cadastro: o tipo do evento. O tipo só decide os grupos de
- * inscrição que já vêm prontos (`GRUPOS_DO_TIPO`) — e o cartão mostra quais,
- * lidos da mesma constante, para a tela não prometer o que o passo de grupos
- * não traz.
+ * Passo 1: a categoria do evento. Ela só decide os grupos de inscrição que já
+ * vêm prontos (`GRUPOS_DO_TIPO`), e o cartão mostra quais, lidos da mesma
+ * constante, para a tela não prometer o que o passo de grupos não traz.
  */
-function SelectCategoryEvent({ selectEventType }: SelectCategoryEventProps) {
-  const {
-    control,
-    formState: { errors },
-  } = useFormContext<CategoryEventFormType>();
-  const eventSelected = useWatch({ control, name: 'eventType' });
-
-  useEffect(() => {
-    if (eventSelected) {
-      selectEventType(eventSelected);
-    }
-  }, [eventSelected]);
-
-  const theme = useTheme();
-  const destaque = theme.palette.primary.main;
-  const escuro = theme.palette.mode === 'dark';
-
+function SelectCategoryEvent({ tipo, onEscolher }: SelectCategoryEventProps) {
   return (
-    <Controller
-      name="eventType"
-      control={control}
-      rules={{ required: 'Selecione o tipo de evento' }}
-      render={({ field }) => (
-        <Stack gap={2}>
-          <Box>
-            <Typography variant="h6" fontSize={18}>
-              Que tipo de evento é?
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              O tipo define os grupos de inscrição que já vêm prontos. No passo
-              de grupos dá para mudar tudo.
-            </Typography>
-          </Box>
+    <>
+      <TituloDoPasso titulo="Que evento é este?">
+        {onEscolher
+          ? 'A categoria só decide os grupos de inscrição que já vêm prontos.'
+          : 'A categoria não muda depois que o evento é criado.'}
+      </TituloDoPasso>
+      <Box
+        role="radiogroup"
+        aria-label="Categoria do evento"
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { md: 'repeat(3, minmax(0, 1fr))' },
+          gap: 1.5,
+        }}
+      >
+        {TIPOS.map(({ valor, cena, descricao }) => {
+          const Icone = ICONE_DO_TIPO[valor];
+          const marcado = tipo === valor;
+          const grupos = GRUPOS_DO_TIPO[valor];
 
-          <Grid
-            container
-            spacing={2}
-            role="radiogroup"
-            aria-label="Tipo do evento"
-          >
-            {TIPOS.map(({ valor, nome, descricao }) => {
-              const Icone = ICONE_DO_TIPO[valor];
-              const marcado = field.value === valor;
-              const grupos = GRUPOS_DO_TIPO[valor];
-
-              return (
-                <Grid item xs={12} md={4} key={valor}>
-                  <ButtonBase
-                    role="radio"
-                    aria-checked={marcado}
-                    onClick={() => field.onChange(valor)}
-                    sx={{
-                      width: '100%',
-                      height: '100%',
-                      p: 2,
-                      borderRadius: 3,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      textAlign: 'left',
-                      // o contorno é sombra por dentro: engrossar ao marcar
-                      // não empurra o conteúdo
-                      boxShadow: marcado
-                        ? `inset 0 0 0 2px ${destaque}`
-                        : `inset 0 0 0 1px ${theme.palette.divider}`,
-                      bgcolor: marcado
-                        ? alpha(destaque, escuro ? 0.14 : 0.06)
-                        : 'background.paper',
-                      transition: theme.transitions.create([
-                        'box-shadow',
-                        'background-color',
-                        'transform',
-                      ]),
-                      '&:hover': {
-                        transform: 'translateY(-2px)',
-                        ...(!marcado && {
-                          boxShadow: `inset 0 0 0 1px ${alpha(destaque, 0.5)}, ${theme.shadows[3]}`,
-                        }),
-                      },
-                      '&.Mui-focusVisible': {
-                        outline: `2px solid ${destaque}`,
-                        outlineOffset: 2,
-                      },
-                      '@media (prefers-reduced-motion: reduce)': {
-                        '&:hover': { transform: 'none' },
-                      },
-                    }}
-                  >
-                    <Stack
-                      direction="row"
-                      alignItems="flex-start"
-                      justifyContent="space-between"
-                      sx={{ mb: 1.5 }}
-                    >
-                      <Box
-                        sx={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 2,
-                          display: 'grid',
-                          placeItems: 'center',
-                          color: marcado ? '#fff' : destaque,
-                          bgcolor: marcado ? destaque : alpha(destaque, 0.12),
-                          transition: theme.transitions.create([
-                            'background-color',
-                            'color',
-                          ]),
-                        }}
-                      >
-                        <Icone />
-                      </Box>
-                      {marcado ? (
-                        <CheckCircle sx={{ color: destaque }} />
-                      ) : (
-                        <RadioButtonUnchecked sx={{ color: 'text.disabled' }} />
-                      )}
-                    </Stack>
-
-                    <Typography fontWeight={700} fontSize={17}>
-                      {nome}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 0.5, mb: 2 }}
-                    >
-                      {descricao}
-                    </Typography>
-
-                    <Box
-                      sx={{
-                        mt: 'auto',
-                        pt: 1.5,
-                        borderTop: `1px dashed ${theme.palette.divider}`,
-                      }}
-                    >
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: 'block', mb: 0.75 }}
-                      >
-                        {grupos.length ? 'Já vem com' : 'Nenhum grupo pronto'}
-                      </Typography>
-                      {grupos.length > 0 && (
-                        <Stack direction="row" gap={0.75} flexWrap="wrap">
-                          {grupos.map((grupo) => (
-                            <Chip
-                              key={grupo.name}
-                              label={grupo.name}
-                              size="small"
-                              color="secondary"
-                            />
-                          ))}
-                        </Stack>
-                      )}
-                    </Box>
-                  </ButtonBase>
-                </Grid>
-              );
-            })}
-          </Grid>
-
-          {errors.eventType ? (
-            <Typography color="error" variant="caption">
-              {errors.eventType.message as string}
-            </Typography>
-          ) : null}
-        </Stack>
-      )}
-    />
+          return (
+            <ButtonBase
+              key={valor}
+              role="radio"
+              aria-checked={marcado}
+              disabled={!onEscolher}
+              onClick={() => onEscolher?.(valor)}
+              sx={({ palette }) => ({
+                position: 'relative',
+                display: 'grid',
+                gridTemplate: {
+                  xs: 'auto 1fr / 96px minmax(0, 1fr)',
+                  md: '118px auto 1fr / minmax(0, 1fr)',
+                },
+                alignItems: 'stretch',
+                justifyItems: 'stretch',
+                overflow: 'hidden',
+                borderRadius: 3,
+                border: '2px solid',
+                borderColor: marcado ? 'primary.main' : 'divider',
+                backgroundColor: marcado
+                  ? `color-mix(in srgb, ${palette.primary.main} 7%, ${palette.background.paper})`
+                  : 'background.paper',
+                textAlign: 'left',
+                transition: 'translate .2s, border-color .2s',
+                '&:hover': { translate: { md: '0 -2px' } },
+                '&.Mui-focusVisible': {
+                  outline: `2px solid ${palette.primary.main}`,
+                  outlineOffset: 2,
+                },
+                '&.Mui-disabled': { opacity: marcado ? 1 : 0.5 },
+                '@media (prefers-reduced-motion: reduce)': {
+                  transition: 'none',
+                },
+              })}
+            >
+              <Box
+                component="span"
+                sx={{
+                  gridRow: { xs: '1 / 3', md: 'auto' },
+                  display: 'grid',
+                  placeItems: 'center',
+                  background: `linear-gradient(rgba(16, 10, 28, .3), rgba(16, 10, 28, .3)), url("${cena}") center / cover`,
+                  color: '#fff',
+                  '& svg': {
+                    fontSize: { xs: 36, md: 44 },
+                    filter: 'drop-shadow(0 2px 8px rgba(0, 0, 0, .6))',
+                  },
+                }}
+              >
+                <Icone />
+              </Box>
+              <Box
+                sx={{ p: { xs: '12px 44px 8px 12px', md: '12px 16px 10px' } }}
+              >
+                <Typography sx={{ fontSize: 18, fontWeight: 700 }}>
+                  {EVENT_TYPE_LABELS[valor]}
+                </Typography>
+                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                  {descricao}
+                </Typography>
+              </Box>
+              <Box
+                sx={{
+                  alignSelf: 'end',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 0.75,
+                  mx: { xs: 1.5, md: 2 },
+                  py: 1.25,
+                  borderTop: '2px dashed',
+                  borderColor: 'border',
+                }}
+              >
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  {grupos.length ? 'Já vem com' : 'Nenhum grupo pronto'}
+                </Typography>
+                {grupos.map(({ name }) => (
+                  <Chip
+                    key={name}
+                    label={name}
+                    size="small"
+                    sx={({ palette }) => ({
+                      color: 'primary.main',
+                      backgroundColor: alpha(palette.primary.main, 0.14),
+                    })}
+                  />
+                ))}
+              </Box>
+              {(onEscolher || marcado) && (
+                <Box
+                  component="span"
+                  sx={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    border: '2px solid',
+                    borderColor: {
+                      xs: marcado ? 'primary.main' : 'text.secondary',
+                      md: '#fff',
+                    },
+                    color: 'primary.contrastText',
+                    backgroundColor: marcado
+                      ? 'primary.main'
+                      : { md: 'rgba(16, 10, 28, .55)' },
+                  }}
+                >
+                  {marcado && <Check sx={{ fontSize: 18 }} />}
+                </Box>
+              )}
+            </ButtonBase>
+          );
+        })}
+      </Box>
+    </>
   );
 }
 

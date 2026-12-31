@@ -1,3 +1,5 @@
+import { contagemRegressiva } from '../../../events/utils';
+
 /**
  * Um evento está em andamento quando hoje cai entre o início e o fim, contando
  * o dia inteiro nas duas pontas.
@@ -31,4 +33,21 @@ export function faseDoEvento(event: {
 }): FaseDoEvento {
   if (emAndamento(event)) return 'ongoing';
   return new Date(event.startDate) > new Date() ? 'upcoming' : 'finished';
+}
+
+/** "Acontecendo agora", "Faltam 12 dias", "Encerrado" — a fase com o prazo */
+export function faseEmTexto(event: {
+  startDate: Date | string;
+  endDate: Date | string;
+}): string {
+  const fase = faseDoEvento(event);
+  if (fase === 'ongoing') return 'Acontecendo agora';
+  if (fase === 'finished') return 'Encerrado';
+  return (
+    // longe demais para a contagem da página pública, que só cria urgência
+    contagemRegressiva(event.startDate, event.endDate) ??
+    `Faltam ${Math.ceil(
+      (new Date(event.startDate).setHours(0, 0, 0, 0) - Date.now()) / 864e5
+    )} dias`
+  );
 }

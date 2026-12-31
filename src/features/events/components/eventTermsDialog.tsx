@@ -1,21 +1,17 @@
 import {
-  alpha,
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Dialog,
-  DialogActions,
   DialogContent,
-  DialogTitle,
   FormControlLabel,
-  Stack,
+  IconButton,
   Typography,
-  useTheme,
 } from '@mui/material';
-import { GavelOutlined } from '@mui/icons-material';
+import { Check, Close, VerticalAlignBottom } from '@mui/icons-material';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactQuillViewer from '../../../components/reactQuill';
+import { BotaoEnviando } from './botaoEnviando';
 
 interface EventTermsDialogProps {
   open: boolean;
@@ -50,7 +46,6 @@ function EventTermsDialog({
   onAccept,
   onCancel,
 }: EventTermsDialogProps) {
-  const theme = useTheme();
   const [aceito, setAceito] = useState(false);
   const [leuAteOFim, setLeuAteOFim] = useState(false);
   const caixaDoTermo = useRef<HTMLDivElement | null>(null);
@@ -135,119 +130,141 @@ function EventTermsDialog({
       open={open}
       onClose={() => !loading && onCancel()}
       fullWidth
-      maxWidth="sm"
+      maxWidth={false}
       aria-labelledby="titulo-termo-do-evento"
-      PaperProps={{ sx: { borderRadius: 3 } }}
+      PaperProps={{ sx: { maxWidth: 640 } }}
     >
-      <DialogTitle id="titulo-termo-do-evento" sx={{ pb: 1.5 }}>
-        <Stack direction="row" gap={1.5} alignItems="center">
-          <Box
-            sx={{
-              width: 42,
-              height: 42,
-              flexShrink: 0,
-              borderRadius: '50%',
-              display: 'grid',
-              placeItems: 'center',
-              color: 'primary.main',
-              bgcolor: alpha(theme.palette.primary.main, 0.12),
-            }}
+      <Box
+        component="header"
+        sx={{
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+          pl: { xs: 2, sm: 2.5 },
+          pr: 1.5,
+          py: 1.25,
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            id="titulo-termo-do-evento"
+            component="h2"
+            sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.25 }}
           >
-            <GavelOutlined fontSize="small" />
-          </Box>
-
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h6" fontWeight={600} lineHeight={1.3}>
-              Termos da inscrição
+            Termos da inscrição
+          </Typography>
+          {eventName && (
+            <Typography noWrap sx={{ fontSize: 14, color: 'text.secondary' }}>
+              {eventName}
             </Typography>
-            {eventName && (
-              <Typography variant="body2" color="text.secondary" noWrap>
-                {eventName}
-              </Typography>
-            )}
-          </Box>
-        </Stack>
-      </DialogTitle>
+          )}
+        </Box>
+        <IconButton
+          aria-label="Fechar"
+          onClick={onCancel}
+          disabled={loading}
+          sx={{ width: { xs: 44, lg: 36 }, height: { xs: 44, lg: 36 } }}
+        >
+          <Close sx={{ fontSize: 22 }} />
+        </IconButton>
+      </Box>
 
       <DialogContent
         dividers
         ref={montarCaixa}
         onScroll={conferirRolagem}
-        sx={{ maxHeight: '55vh' }}
+        tabIndex={0}
+        sx={{
+          px: { xs: 2, sm: 2.5 },
+          overscrollBehavior: 'contain',
+          '& .ql-container': { fontFamily: 'inherit' },
+          '& .ql-editor': {
+            p: 0,
+            fontSize: 16,
+            lineHeight: 1.6,
+          },
+          '&:focus-visible': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: -2,
+          },
+        }}
       >
         <ReactQuillViewer value={term} />
       </DialogContent>
 
-      <DialogActions
-        sx={{
-          flexDirection: 'column',
-          alignItems: 'stretch',
-          gap: 1.5,
-          px: { xs: 2.5, sm: 3 },
-          py: 2,
-        }}
+      <Box
+        component="footer"
+        sx={{ flexShrink: 0, px: { xs: 2, sm: 2.5 }, pt: 1.5, pb: 2 }}
       >
-        <Box>
-          <FormControlLabel
-            sx={{ mr: 0 }}
-            control={
-              <Checkbox
-                checked={aceito}
-                disabled={loading || !leuAteOFim}
-                onChange={(e) => setAceito(e.target.checked)}
-              />
-            }
-            label={
-              <Typography
-                variant="body2"
-                color={leuAteOFim ? 'text.primary' : 'text.disabled'}
-              >
-                Li e aceito todos os termos
-              </Typography>
-            }
-          />
-
-          {/*
-            Sempre no layout, só escondido depois da leitura. Tirar a linha
-            mudava a altura do rodapé no exato momento em que o aceite libera,
-            e a caixa do termo crescia junto — no iPhone, no meio da rolagem.
-          */}
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            aria-hidden={leuAteOFim}
-            sx={{
-              display: 'block',
-              pl: 1.5,
-              visibility: leuAteOFim ? 'hidden' : 'visible',
-            }}
-          >
-            Role o termo até o fim para liberar o aceite.
-          </Typography>
-        </Box>
-
-        <Stack
-          direction={{ xs: 'column-reverse', sm: 'row' }}
-          justifyContent="flex-end"
-          gap={1}
+        {/*
+          Sempre no layout: tirar a linha mudava a altura do rodapé no exato
+          momento em que o aceite libera, e a caixa do termo crescia junto — no
+          iPhone, no meio da rolagem.
+        */}
+        <Box
+          role="status"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            minHeight: 20,
+            fontSize: 14,
+            fontWeight: 500,
+            lineHeight: 1.35,
+            color: leuAteOFim ? 'success.main' : 'warning.main',
+            '& svg': {
+              fontSize: 19,
+              '@keyframes descer': { '50%': { translate: '0 4px' } },
+              '@media (prefers-reduced-motion: no-preference)': {
+                animation: leuAteOFim ? 'none' : 'descer 1.4s infinite',
+              },
+            },
+          }}
         >
-          <Button color="inherit" onClick={onCancel} disabled={loading}>
+          {leuAteOFim ? <Check /> : <VerticalAlignBottom />}
+          {leuAteOFim
+            ? 'Você chegou ao fim do termo.'
+            : 'Role o termo até o fim para liberar o aceite.'}
+        </Box>
+        <FormControlLabel
+          sx={{ mt: 0.75, mb: 1, ml: -1.25, mr: 0, minHeight: 44 }}
+          control={
+            <Checkbox
+              checked={aceito}
+              disabled={loading || !leuAteOFim}
+              onChange={(e) => setAceito(e.target.checked)}
+            />
+          }
+          label="Li e aceito todos os termos"
+        />
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 1.25,
+            '& button': {
+              flex: { xs: 1, sm: 'none' },
+              minHeight: { xs: 44, lg: 40 },
+              px: { xs: 1, sm: 2 },
+              whiteSpace: 'nowrap',
+            },
+          }}
+        >
+          <Button variant="outlined" onClick={onCancel} disabled={loading}>
             Cancelar
           </Button>
-          <Button
-            variant="contained"
+          <BotaoEnviando
             onClick={onAccept}
-            disabled={!aceito || loading}
-            endIcon={
-              loading ? (
-                <CircularProgress size={16} color="inherit" />
-              ) : undefined
-            }
+            disabled={!aceito}
+            enviando={loading}
           >
-            Prosseguir
-          </Button>
-        </Stack>
-      </DialogActions>
+            Confirmar inscrição
+          </BotaoEnviando>
+        </Box>
+      </Box>
     </Dialog>
   );
 }

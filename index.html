@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR" translate="no">
   <head>
     <meta charset="UTF-8" />
@@ -6,19 +6,18 @@
          "removeChild" (tela "Erro inesperado do aplicativo!"). A página já é
          pt-BR: nada de oferecer tradução. -->
     <meta name="google" content="notranslate" />
-    <!-- o mesmo logo do sistema, em SVG; índigo no navegador claro e branco no
-         escuro (a aba escura engoliria o índigo) -->
+    <!-- a coroa da marca: as cores dela se veem na aba clara e na escura -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>ICCV Eventos</title>
+    <title>Purim</title>
 
     <!-- cartão que WhatsApp, Telegram e afins montam ao colar o link. Sem estas
          tags o robô escolhe sozinho uma imagem (era a borboleta antiga). Os
          robôs não rodam JavaScript, então vale só o que está neste HTML, e a
          imagem precisa de URL absoluta. -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="ICCV Eventos" />
-    <meta property="og:title" content="ICCV Eventos" />
+    <meta property="og:site_name" content="Purim" />
+    <meta property="og:title" content="Purim" />
     <meta
       property="og:description"
       content="Inscrições e eventos da Igreja de Cristo Cidade Verde."
@@ -26,27 +25,40 @@
     <meta property="og:url" content="https://eventos.iccidadeverde.com/" />
     <meta
       property="og:image"
-      content="https://eventos.iccidadeverde.com/og-iccv-eventos.png"
+      content="https://eventos.iccidadeverde.com/og-purim.png"
     />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
 
+    <!-- a letra do sistema (Outfit) e a da palavra de destaque (Playfair em
+         itálico): abre a conexão antes, porque toda tela as usa -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Playfair+Display:ital,wght@0,400;0,700;1,600&display=swap"
+    />
+    <!-- os títulos da página do evento e da loja dele -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&display=swap"
+    />
+    <!-- as fontes do editor de texto rico (src/components/reactQuill/fontes.ts)
+         e a do quadrante (Nunito): o navegador só baixa o arquivo de uma fonte
+         quando algum texto a usa -->
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap"
     />
-    <!-- fonte do quadrante: mais arredondada que a Roboto do resto do sistema -->
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
     />
-    <!-- fontes do editor de texto rico (src/components/reactQuill/fontes.ts):
-         o navegador só baixa o arquivo de uma fonte quando algum texto a usa -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&family=Raleway:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:wght@400;700&family=Merriweather:wght@400;700&family=Lora:wght@400;700&family=Dancing+Script:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&family=Raleway:wght@400;700&family=Oswald:wght@400;700&family=Merriweather:wght@400;700&family=Lora:wght@400;700&family=Dancing+Script:wght@400;700&display=swap"
     />
   </head>
   <body>

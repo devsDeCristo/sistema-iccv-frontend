@@ -1,47 +1,27 @@
-import { ReactNode } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { ElementType, ReactNode } from 'react';
+import { TituloDaSecao } from '../../../../components/tituloDaSecao';
 
 interface SecaoDaHomeProps {
   titulo: string;
-  /** Botão do canto direito — normalmente o caminho para a tela cheia */
+  Icone?: ElementType;
+  /** À direita do título: quantos são, ou o caminho para a tela cheia */
   acao?: ReactNode;
   children: ReactNode;
 }
 
-/**
- * Cabeçalho das seções da home.
- *
- * O rótulo segue a tipografia dos cabeçalhos de tabela e da régua lateral
- * (11px, caixa alta, espaçada): a home tem três ou quatro blocos empilhados, e
- * títulos grandes competiriam com os números, que são o conteúdo da tela.
- */
-export function SecaoDaHome({ titulo, acao, children }: SecaoDaHomeProps) {
+/** Uma seção da home que não é de um módulo só, com o título em cima */
+export function SecaoDaHome({
+  titulo,
+  Icone,
+  acao,
+  children,
+}: SecaoDaHomeProps) {
   return (
-    <Box>
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={1}
-        sx={{ mb: 1.25, minHeight: 32 }}
-      >
-        <Typography
-          component="h2"
-          sx={{
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
-            color: 'text.secondary',
-          }}
-        >
-          {titulo}
-        </Typography>
-
-        {acao}
-      </Stack>
-
+    <section>
+      <TituloDaSecao Icone={Icone} lado={acao}>
+        {titulo}
+      </TituloDaSecao>
       {children}
-    </Box>
+    </section>
   );
 }

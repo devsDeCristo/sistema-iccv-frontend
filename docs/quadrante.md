@@ -1,6 +1,6 @@
 # Quadrante do evento (`/eventos/:id/quadrante` e `/admin/eventos/:id/quadrante`)
 
-Painel com as equipes do evento e o contato de cada pessoa (foto, celular, e-mail, aniversário). As duas rotas — a do inscrito e a do admin — renderizam o mesmo componente (`QuadrantePage`), com o que muda sendo a permissão e para onde o botão "Voltar" leva.
+Painel com as equipes do evento e o contato de cada pessoa (foto, celular, e-mail, aniversário). As duas rotas — a do inscrito e a do admin — renderizam o mesmo componente (`QuadrantePage`), com o que muda sendo a permissão e para onde o botão de voltar leva ("Página do evento" ou "Equipes do evento").
 
 ## Quem vê o quê
 
@@ -13,25 +13,27 @@ Arquivos: `src/pages/events/quadrante/index.tsx`, `src/pages/admin/events/quadra
 ## Dados e estados
 
 - **Fonte:** `useGetQuadrante` → `GET /events/:eventId/quadrante`. A chave de cache começa com o mesmo prefixo de `GET_TEAMS`: qualquer edição de equipe invalida o quadrante junto.
-- **Carregando:** spinner sobre o cartaz vazio.
-- **Erro ou evento sem quadrante liberado:** mensagem "O quadrante deste evento não está disponível.", sem listar nada.
-- **Sem equipes:** "Este evento ainda não possui equipes cadastradas.", mesmo com o quadrante liberado.
+- **Carregando:** a capa do evento (buscada à parte, em `useGetEvents`) e "Abrindo o quadrante".
+- **Erro ou evento sem quadrante liberado:** "O quadrante deste evento não está disponível", com o motivo que o servidor mandou (não liberado, antes do primeiro dia, inscrição não confirmada).
+- **Sem equipes:** "As equipes ainda não foram montadas", mesmo com o quadrante liberado.
 
 Arquivo: `src/features/admin/events/api/getQuadrante.tsx`.
 
 ## A tela
 
-- **Cartaz:** mesmo desenho da página do evento — capa do evento (ou padrão), filtro escuro, véu que funde com o fundo da página, fichas subindo sobre a virada. Fichas de resumo: "Quando" (período do evento), "Equipes" (contagem) e "Pessoas" (soma de todos os integrantes de todas as equipes).
-- **Cores:** a paleta do evento (`event.colors`) pinta o risco de título de cada equipe e o destaque dos cartões, em rodízio entre as três cores cadastradas (ou o azul-violeta padrão, repetido, sem paleta). Cada tom é ajustado (`corLegivel`) até garantir contraste de leitura (4,5:1) contra o fundo do cartão, no claro e no escuro.
-- **Busca:** filtra pessoas por nome, e-mail ou celular (a partir de 3 dígitos para celular); equipe sem ninguém que bata some da lista.
-- **Atalhos de equipe:** chips com o nome de cada equipe (só quando há mais de uma) rolam a página até a seção dela.
-- **Cartão de pessoa:** foto (ou iniciais, quando não há foto ou ela falha ao carregar), nome, selo de "Líder" quando `roleTeam === 'LEADER'`, celular (com atalho de ligar e, se o número parece celular, atalho de WhatsApp), e-mail e data de aniversário (dia e mês, sem ano).
+- **Capa:** a faixa do evento (`FaixaDoEvento`, a mesma da inscrição) com data, número de equipes e de pessoas, "Baixar PDF" e os rostos das equipes, um de cada por vez, que se revezam. No celular os rostos viram uma pilha no canto.
+- **Cores:** cada equipe é uma pasta com a aba numa das cores do evento, em rodízio entre quatro tons (as três cadastradas e a mistura das duas primeiras; `coresDaInscricao` e `tom`, em `src/features/events/coresDaPagina.ts`). Sem cores no cadastro, as do Purim.
+- **Busca:** presa no alto com o índice das equipes. Filtra pessoas por nome, e-mail ou celular (a partir de 3 dígitos para celular); equipe sem ninguém que bata some da lista, e a contagem da aba vira "N encontradas".
+- **Índice das equipes:** só quando há mais de uma. Leva até a pasta e acende a que está na tela.
+- **Cartão de pessoa:** foto (ou iniciais, quando não há foto ou ela falha ao carregar), nome, selo de "Líder" quando `roleTeam === 'LEADER'`, celular (liga), WhatsApp (quando o número parece válido), e-mail e aniversário (dia e mês, sem ano), em destaque quando cai num dia do evento. Dado que a pessoa não tem não aparece.
+- **Janela da pessoa:** tocar no cartão abre a foto grande, "Ligar", "WhatsApp" e "E-mail", e passa para as vizinhas pelos botões ou pelas setas do teclado, na ordem em que estão na tela (com busca, só as encontradas).
+- **Muitas pessoas:** as pastas são HTML puro com variáveis de CSS e `memo`. Trocar entre claro e escuro não re-renderiza os cartões.
 
-Arquivo: `src/components/quadrante/index.tsx`.
+Arquivos: `src/components/quadrante/`.
 
 ## Geração do PDF
 
-Botão "Baixar PDF" no cartaz, desabilitado enquanto não há equipe nenhuma. Chama `GET /events/:eventId/quadrante/pdf` (resposta em blob) e salva o arquivo com o nome que vier no cabeçalho `Content-Disposition`, ou `quadrante.pdf` como padrão. A tela não monta o PDF: ele sai pronto do servidor — a versão em tela é um documento à parte, pensado para navegar e buscar, não uma cópia do PDF. Falha na geração mostra toast de erro, sem travar a tela.
+Botão "Baixar PDF" na capa, só quando há equipe montada. Chama `GET /events/:eventId/quadrante/pdf` (resposta em blob) e salva o arquivo com o nome que vier no cabeçalho `Content-Disposition`, ou `quadrante.pdf` como padrão. A tela não monta o PDF: ele sai pronto do servidor — a versão em tela é um documento à parte, pensado para navegar e buscar, não uma cópia do PDF. Falha na geração mostra a mensagem do servidor num toast, sem travar a tela (`baixarPdfNaFila`).
 
 **Fila de geração:** o servidor gera um PDF de cada vez (dois ao mesmo tempo estouravam a memória do container). O pedido vai por `pedirPdfNaFila` (`src/utils/pdfNaFila.ts`), que sorteia um código, manda no cabeçalho `X-Pedido-Pdf` e, enquanto o arquivo não chega, pergunta a posição em `GET /pdf/fila/:codigo` a cada 1,5s. Com gente na frente aparece um aviso — "Você está na fila para gerar o PDF: 2º lugar…", que vira "Sua vez! Gerando o PDF…" — e ele some quando o pedido termina, dando certo ou não. Sem fila, o aviso nem aparece. Falhar ao consultar a posição não atrapalha o PDF; com mais de 20 na fila, o servidor recusa na hora com "tente de novo em instantes".
 
@@ -39,4 +41,4 @@ Regras de geração do arquivo (crachás, memória, layout de página) ficam no 
 
 ## Impressão pelo navegador
 
-Existe suporte a `window.print()` (estilos `@media print` que escondem o resto do sistema e mostram só o quadrante, em grade de 4 colunas por página A4 paisagem), mas o botão "Imprimir" que chamaria essa função está comentado no código (`src/components/quadrante/index.tsx`, junto com o estilo `vidroSx` que ele usava) — hoje a única forma de tirar o quadrante do sistema é pelo botão "Baixar PDF".
+Imprimir a página pelo navegador (Ctrl+P) esconde o resto do sistema e mostra só o quadrante, em grade de 4 colunas por página A4 paisagem (`ESTILOS_DE_IMPRESSAO`, em `folhaDoQuadrante.ts`). Não há botão para isso: o caminho oferecido é o "Baixar PDF".

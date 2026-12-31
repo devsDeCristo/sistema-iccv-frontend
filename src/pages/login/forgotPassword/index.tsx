@@ -1,22 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  CircularProgress,
-  IconButton,
-  InputAdornment,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import { ArrowBack, Visibility, VisibilityOff } from '@mui/icons-material';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import { ErrorOutline } from '@mui/icons-material';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
 
-import { Input } from '../../../components/input';
 import { CodeInput } from '../../../components/codeInput';
 import { formatCPF, removeMask } from '../../../utils';
 import {
@@ -32,38 +20,50 @@ import {
 import { usePostForgotPassword } from '../../../features/login/api/postForgotPassword';
 import { usePostVerifyResetCode } from '../../../features/login/api/postVerifyResetCode';
 import { usePostResetPassword } from '../../../features/login/api/postResetPassword';
-import Logo from '../../../assets/logo-ic.svg?react';
+import { MolduraDaEntrada } from '../../../features/login/components/molduraDaEntrada';
+import { Convite } from '../../../features/login/components/convite';
+import {
+  BotaoDaEntrada,
+  CampoDaEntrada,
+  OlhoDaSenha,
+  RegrasDaSenha,
+  TituloDoPasso,
+  TrilhaDePassos,
+} from '../../../features/login/components/pecas';
+import { sobe } from '../../../features/login/components/estilos';
+import { senhaValida } from '../../../features/login/utils';
+import { useAbertura } from '../../../features/login/useAbertura';
+import type { Figura } from '../../../components/coroa/figuras';
+import type { Frase } from '../../../features/login/components/cenaDaCoroa/frases';
 
 /** Espelha o cooldown do backend: novo código só depois de 60s. */
 const RESEND_COOLDOWN_SECONDS = 60;
+const DIGITOS_DO_CODIGO = 8;
 
 enum Etapa {
   CPF,
   CODIGO,
   SENHA,
+  PRONTA,
 }
 
-const TEXTOS = {
-  [Etapa.CPF]: {
-    titulo: 'Esqueceu sua senha?',
-    subtitulo:
-      'Informe o CPF do seu cadastro. Enviaremos um código de 8 dígitos para o e-mail cadastrado.',
-  },
-  [Etapa.CODIGO]: {
-    titulo: 'Digite o código',
-    subtitulo:
-      'Confira sua caixa de entrada — e o spam. O código vale por 1 hora.',
-  },
-  [Etapa.SENHA]: {
-    titulo: 'Crie a nova senha',
-    subtitulo: 'Use pelo menos 8 caracteres. Guarde-a em um lugar seguro.',
-  },
+const NOMES_DAS_ETAPAS = ['CPF', 'Código', 'Nova senha'];
+
+const SENHA_SO_SUA: Frase = {
+  antes: 'Uma senha nova, só',
+  forte: 'sua.',
+  cor: 'dourado',
 };
+
+/** Só o fim do CPF: dá para conferir sem deixar o número na tela */
+const cpfOculto = (cpf: string) => `•••.•••.${formatCPF(cpf)?.slice(8) ?? ''}`;
+
+const mensagemDoServidor = (error: any): string | undefined =>
+  error?.response?.data?.message;
 
 function ForgotPassword() {
   const navigate = useNavigate();
-  const theme = useTheme();
-  const escuro = theme.palette.mode === 'dark';
+  const { abrindo, encerrar } = useAbertura();
 
   const [etapa, setEtapa] = useState<Etapa>(Etapa.CPF);
   /** CPF sem máscara, guardado para as etapas seguintes. */
@@ -72,6 +72,10 @@ function ForgotPassword() {
   const [ticket, setTicket] = useState('');
   const [segundosParaReenviar, setSegundosParaReenviar] = useState(0);
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  /** Por que a pessoa voltou para a primeira etapa */
+  const [aviso, setAviso] = useState('');
+  const [recusas, setRecusas] = useState(0);
+  const recusa = () => setRecusas((quantas) => quantas + 1);
 
   const formCpf = useForm<ForgotPasswordFormType>({
     resolver: zodResolver(FORGOT_PASSWORD_SCHEMA),
@@ -85,6 +89,8 @@ function ForgotPassword() {
     resolver: zodResolver(NEW_PASSWORD_SCHEMA),
     defaultValues: { password: '', confirmPassword: '' },
   });
+  const [senha, repetida] = formSenha.watch(['password', 'confirmPassword']);
+  const codigo = formCodigo.watch('code');
 
   useEffect(() => {
     if (segundosParaReenviar <= 0) return;
@@ -100,35 +106,43 @@ function ForgotPassword() {
   const { mutate: solicitarCodigo, isLoading: enviando } =
     usePostForgotPassword({
       onSuccess: () => {
+        setAviso('');
+        // o código anterior deixa de valer quando sai um novo
+        formCodigo.reset();
         setEtapa(Etapa.CODIGO);
         setSegundosParaReenviar(RESEND_COOLDOWN_SECONDS);
       },
     });
 
-  const { mutate: validarCodigo, isLoading: validando } = usePostVerifyResetCode(
-    {
+  const { mutate: validarCodigo, isLoading: validando } =
+    usePostVerifyResetCode({
       onSuccess: (response) => {
         setTicket(response.ticket);
         setEtapa(Etapa.SENHA);
       },
-    }
-  );
+      onError: (error: any) => {
+        if (error?.response?.status !== 400) return;
+        recusa();
+        formCodigo.setError('code', {
+          type: 'servidor',
+          message: mensagemDoServidor(error),
+        });
+      },
+    });
 
   const { mutate: redefinirSenha, isLoading: salvando } = usePostResetPassword({
-    onSuccess: () => {
-      Swal.fire({
-        title: 'Senha redefinida',
-        text: 'Entre com sua nova senha.',
-        icon: 'success',
-        confirmButtonText: 'Ir para o login',
-      }).then(() => navigate('/login'));
-    },
+    onSuccess: () => setEtapa(Etapa.PRONTA),
     onError: (error: any) => {
       // 401 aqui é ticket vencido ou já usado: não adianta tentar de novo com a
       // mesma credencial, o caminho é pedir um código novo.
       if (error?.response?.status === 401) {
         setTicket('');
         formCodigo.reset();
+        formSenha.reset();
+        setAviso(
+          mensagemDoServidor(error) ??
+            'Sessão de redefinição expirada. Comece o processo de novo.'
+        );
         setEtapa(Etapa.CPF);
       }
     },
@@ -137,6 +151,7 @@ function ForgotPassword() {
   function onSubmitCpf(data: ForgotPasswordFormType) {
     const cpfLimpo = removeMask(data.cpf);
 
+    encerrar();
     setDocumento(cpfLimpo);
     solicitarCodigo({ document: cpfLimpo });
   }
@@ -158,280 +173,292 @@ function ForgotPassword() {
     // Da tela de senha para trás o ticket não serve mais: o usuário refaz a
     // validação do código.
     setTicket('');
+    formSenha.reset();
+    formCodigo.reset();
     setEtapa(etapa === Etapa.SENHA ? Etapa.CODIGO : Etapa.CPF);
   }
 
-  const styles = {
-    raiz: {
-      minHeight: '100vh',
-      '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'background.default',
-      px: { xs: 2.5, sm: 4 },
-      py: { xs: 4, sm: 6 },
-    },
-    cartao: {
-      width: '100%',
-      maxWidth: 440,
-      backgroundColor: 'background.paperSecondary',
-      borderRadius: 4,
-      p: { xs: 3, sm: 4 },
-      boxShadow: escuro
-        ? `0 24px 50px ${alpha('#000000', 0.5)}`
-        : `0 24px 50px ${alpha('#1C0F4D', 0.14)}`,
-    },
-    marca: {
-      width: 40,
-      height: 'auto',
-      mb: 2,
-    },
-    logo: {
-      width: '100%',
-      height: '100%',
-      fill: theme.palette.primary.main,
-    },
-    titulo: {
-      fontWeight: 600,
-      fontSize: { xs: '1.5rem', md: '1.75rem' },
-      letterSpacing: '-0.5px',
-      lineHeight: 1.2,
-    },
-    subtitulo: {
-      color: 'text.secondary',
-      fontSize: '0.875rem',
-      lineHeight: 1.6,
-      mt: 1,
-    },
-    /** Passo atual em texto: três etapas não pedem um stepper inteiro. */
-    passo: {
-      color: 'text.secondary',
-      fontSize: '0.75rem',
-      fontWeight: 600,
-      letterSpacing: '1.5px',
-      textTransform: 'uppercase',
-    },
-    acao: {
-      height: 46,
-      mt: 3,
-      fontSize: '0.9375rem',
-      fontWeight: 600,
-    },
-    textoRodape: {
-      textTransform: 'none',
-      fontWeight: 600,
-      minWidth: 'auto',
-      px: 0.75,
-    },
-  };
-
   const carregando = enviando || validando || salvando;
 
+  const figuraDaEtapa: Record<Etapa, Figura> = {
+    [Etapa.CPF]: abrindo ? 'purim' : 'chave',
+    [Etapa.CODIGO]:
+      codigo.length === DIGITOS_DO_CODIGO ? 'cartaAberta' : 'carta',
+    [Etapa.SENHA]: senhaValida(senha, repetida) ? 'fechado' : 'aberto',
+    [Etapa.PRONTA]: 'purim',
+  };
+  const figura = carregando ? 'giro' : figuraDaEtapa[etapa];
+
+  const lembrou = (
+    <Convite
+      pergunta="Lembrou a senha?"
+      acao="Entrar"
+      para="/login"
+      sx={{ justifyContent: 'center', mt: 1.5, ...sobe(3) }}
+    />
+  );
+  const campoDeSenha = {
+    type: mostrarSenha ? 'text' : 'password',
+    autoComplete: 'new-password',
+  };
+
   return (
-    <Box sx={styles.raiz}>
-      <Box sx={styles.cartao}>
-        <Stack direction="row" spacing={1} alignItems="center" mb={1.5}>
-          <IconButton onClick={voltar} size="small" aria-label="Voltar">
-            <ArrowBack fontSize="small" />
-          </IconButton>
-          <Typography sx={styles.passo}>
-            Etapa {etapa + 1} de 3
-          </Typography>
-        </Stack>
+    <MolduraDaEntrada
+      passo={etapa}
+      cena={{
+        figura,
+        frase: figura === 'aberto' ? SENHA_SO_SUA : undefined,
+        recusas,
+      }}
+    >
+      {etapa !== Etapa.PRONTA && (
+        <TrilhaDePassos
+          passo={etapa}
+          total={3}
+          situacao={`Etapa ${etapa + 1} de 3`}
+          nomes={NOMES_DAS_ETAPAS}
+          aoVoltar={voltar}
+          ocupada={carregando}
+        />
+      )}
 
-        <Box sx={styles.marca}>
-          <Logo style={styles.logo} />
-        </Box>
+      {etapa === Etapa.CPF && (
+        <>
+          <TituloDoPasso titulo="Esqueceu sua senha?">
+            Informe o CPF do seu cadastro. Enviaremos um código de 8 dígitos
+            para o e-mail cadastrado.
+          </TituloDoPasso>
 
-        <Typography component="h1" sx={styles.titulo}>
-          {TEXTOS[etapa].titulo}
-        </Typography>
-        <Typography sx={styles.subtitulo}>{TEXTOS[etapa].subtitulo}</Typography>
-
-        {etapa === Etapa.CPF && (
-          <form onSubmit={formCpf.handleSubmit(onSubmitCpf)}>
-            <Box mt={3}>
-              <Controller
-                name="cpf"
-                control={formCpf.control}
-                render={({ field: { onChange, value } }) => (
-                  <Input
-                    required
-                    autoFocus
-                    label="CPF"
-                    value={value}
-                    error={!!formCpf.formState.errors.cpf}
-                    errorMessage={formCpf.formState.errors.cpf?.message}
-                    onChange={(event) => onChange(formatCPF(event.target.value))}
-                  />
-                )}
-              />
-            </Box>
-
-            <Button
-              variant="contained"
-              fullWidth
-              type="submit"
-              sx={styles.acao}
-              disabled={carregando}
-            >
-              {enviando ? (
-                <CircularProgress size={20} color="inherit" />
-              ) : (
-                'Enviar código'
+          <Box
+            component="form"
+            noValidate
+            onSubmit={formCpf.handleSubmit(onSubmitCpf, recusa)}
+            sx={sobe(2)}
+          >
+            {aviso && (
+              <Alert
+                severity="warning"
+                icon={<ErrorOutline />}
+                sx={{ mb: 2.5, lineHeight: 1.45 }}
+              >
+                {aviso}
+              </Alert>
+            )}
+            <Controller
+              name="cpf"
+              control={formCpf.control}
+              render={({ field: { onChange, value, ref } }) => (
+                <CampoDaEntrada
+                  autoFocus
+                  label="CPF"
+                  placeholder="000.000.000-00"
+                  autoComplete="username"
+                  inputProps={{ inputMode: 'numeric' }}
+                  inputRef={ref}
+                  value={value}
+                  error={!!formCpf.formState.errors.cpf}
+                  errorMessage={formCpf.formState.errors.cpf?.message}
+                  onChange={(event) => {
+                    encerrar();
+                    onChange(formatCPF(event.target.value));
+                  }}
+                />
               )}
-            </Button>
-          </form>
-        )}
+            />
 
-        {etapa === Etapa.CODIGO && (
-          <form onSubmit={formCodigo.handleSubmit(onSubmitCodigo)}>
-            <Box mt={3}>
-              <Controller
-                name="code"
-                control={formCodigo.control}
-                render={({ field: { onChange, value } }) => (
-                  <CodeInput
-                    autoFocus
-                    value={value}
-                    onChange={onChange}
-                    disabled={carregando}
-                    error={!!formCodigo.formState.errors.code}
-                    errorMessage={formCodigo.formState.errors.code?.message}
-                  />
-                )}
-              />
-            </Box>
+            <BotaoDaEntrada ocupado={enviando && 'Enviando'}>
+              Enviar código
+            </BotaoDaEntrada>
+          </Box>
+          {lembrou}
+        </>
+      )}
 
-            <Button
-              variant="contained"
-              fullWidth
-              type="submit"
-              sx={styles.acao}
-              disabled={carregando}
+      {etapa === Etapa.CODIGO && (
+        <>
+          <TituloDoPasso titulo="Digite o código">
+            Se o CPF{' '}
+            <Box
+              component="strong"
+              sx={{
+                fontWeight: 600,
+                color: 'text.primary',
+                whiteSpace: 'nowrap',
+              }}
             >
-              {validando ? (
-                <CircularProgress size={20} color="inherit" />
-              ) : (
-                'Validar código'
+              {cpfOculto(documento)}
+            </Box>{' '}
+            estiver cadastrado, o código chegou no e-mail do cadastro. Confira
+            também o spam. Ele vale por 1 hora.
+          </TituloDoPasso>
+
+          <Box
+            component="form"
+            noValidate
+            onSubmit={formCodigo.handleSubmit(onSubmitCodigo, recusa)}
+            sx={sobe(2)}
+          >
+            <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 500 }}>
+              Código de 8 dígitos
+            </Typography>
+            <Controller
+              name="code"
+              control={formCodigo.control}
+              render={({ field: { onChange, value } }) => (
+                <CodeInput
+                  autoFocus
+                  value={value}
+                  onChange={(novo) => {
+                    formCodigo.clearErrors('code');
+                    onChange(novo);
+                  }}
+                  length={DIGITOS_DO_CODIGO}
+                  disabled={carregando}
+                  error={!!formCodigo.formState.errors.code}
+                  errorMessage={formCodigo.formState.errors.code?.message}
+                />
               )}
-            </Button>
+            />
 
-            <Stack
-              direction="row"
-              spacing={0.5}
-              justifyContent="center"
-              alignItems="center"
-              mt={2}
+            <BotaoDaEntrada
+              ocupado={validando && 'Validando'}
+              disabled={enviando}
             >
-              <Typography variant="body2" color="text.secondary">
-                Não recebeu?
-              </Typography>
+              Validar código
+            </BotaoDaEntrada>
+          </Box>
+
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 0.5,
+              mt: 1.5,
+              minHeight: { xs: 44, lg: 32 },
+              fontSize: 14,
+              color: 'text.secondary',
+              ...sobe(3),
+            }}
+          >
+            Não recebeu?
+            {segundosParaReenviar > 0 ? (
+              <Box
+                component="span"
+                sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+              >
+                Reenviar em {segundosParaReenviar}s
+              </Box>
+            ) : (
               <Button
                 variant="text"
-                sx={styles.textoRodape}
-                disabled={segundosParaReenviar > 0 || carregando}
+                disabled={carregando}
                 onClick={() => solicitarCodigo({ document: documento })}
+                sx={{
+                  px: 0.5,
+                  minWidth: 'auto',
+                  minHeight: { xs: 44, lg: 32 },
+                  fontSize: 14,
+                }}
               >
-                {segundosParaReenviar > 0
-                  ? `Reenviar em ${segundosParaReenviar}s`
-                  : 'Reenviar código'}
+                Reenviar código
               </Button>
-            </Stack>
-          </form>
-        )}
+            )}
+          </Stack>
+        </>
+      )}
 
-        {etapa === Etapa.SENHA && (
-          <form onSubmit={formSenha.handleSubmit(onSubmitSenha)}>
-            <Stack spacing={2} mt={3}>
-              <Controller
-                name="password"
-                control={formSenha.control}
-                render={({ field: { onChange, value } }) => (
-                  <Input
-                    required
-                    autoFocus
-                    label="Nova senha"
-                    autoComplete="new-password"
-                    type={mostrarSenha ? 'text' : 'password'}
-                    value={value}
-                    error={!!formSenha.formState.errors.password}
-                    errorMessage={formSenha.formState.errors.password?.message}
-                    onChange={onChange}
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            aria-label="Mostrar ou esconder a senha"
-                            onClick={() => setMostrarSenha((atual) => !atual)}
-                            onMouseDown={(event) => event.preventDefault()}
-                          >
-                            {mostrarSenha ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
+      {etapa === Etapa.SENHA && (
+        <>
+          <TituloDoPasso titulo="Crie a nova senha">
+            Use pelo menos 8 caracteres. Guarde-a em um lugar seguro.
+          </TituloDoPasso>
 
-              <Controller
-                name="confirmPassword"
-                control={formSenha.control}
-                render={({ field: { onChange, value } }) => (
-                  <Input
-                    required
-                    label="Digite a senha novamente"
-                    autoComplete="new-password"
-                    type={mostrarSenha ? 'text' : 'password'}
-                    value={value}
-                    error={!!formSenha.formState.errors.confirmPassword}
-                    errorMessage={
-                      formSenha.formState.errors.confirmPassword?.message
-                    }
-                    onChange={onChange}
-                  />
-                )}
-              />
-            </Stack>
-
-            <Button
-              variant="contained"
-              fullWidth
-              type="submit"
-              sx={styles.acao}
-              disabled={carregando}
-            >
-              {salvando ? (
-                <CircularProgress size={20} color="inherit" />
-              ) : (
-                'Redefinir senha'
-              )}
-            </Button>
-          </form>
-        )}
-
-        <Stack
-          direction="row"
-          spacing={0.5}
-          justifyContent="center"
-          alignItems="center"
-          mt={2}
-        >
-          <Typography variant="body2" color="text.secondary">
-            Lembrou a senha?
-          </Typography>
-          <Button
-            variant="text"
-            sx={styles.textoRodape}
-            onClick={() => navigate('/login')}
+          <Box
+            component="form"
+            noValidate
+            onSubmit={formSenha.handleSubmit(onSubmitSenha, recusa)}
+            sx={sobe(2)}
           >
-            Entrar
-          </Button>
-        </Stack>
-      </Box>
-    </Box>
+            {/* o gerenciador de senhas precisa saber de quem é a senha nova */}
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={documento}
+              readOnly
+              hidden
+            />
+            <Controller
+              name="password"
+              control={formSenha.control}
+              render={({ field: { onChange, value, ref } }) => (
+                <CampoDaEntrada
+                  {...campoDeSenha}
+                  autoFocus
+                  label="Nova senha"
+                  inputRef={ref}
+                  value={value}
+                  error={!!formSenha.formState.errors.password}
+                  errorMessage={formSenha.formState.errors.password?.message}
+                  onChange={onChange}
+                  InputProps={{
+                    endAdornment: (
+                      <OlhoDaSenha
+                        aberta={mostrarSenha}
+                        aoAlternar={() => setMostrarSenha((atual) => !atual)}
+                      />
+                    ),
+                  }}
+                />
+              )}
+            />
+            <Controller
+              name="confirmPassword"
+              control={formSenha.control}
+              render={({ field: { onChange, value, ref } }) => (
+                <CampoDaEntrada
+                  {...campoDeSenha}
+                  label="Digite a senha novamente"
+                  inputRef={ref}
+                  value={value}
+                  error={!!formSenha.formState.errors.confirmPassword}
+                  errorMessage={
+                    formSenha.formState.errors.confirmPassword?.message
+                  }
+                  onChange={onChange}
+                  sx={{ mt: 2.5 }}
+                />
+              )}
+            />
+            <Box sx={{ mt: 2 }}>
+              <RegrasDaSenha senha={senha} repetida={repetida} />
+            </Box>
+
+            <BotaoDaEntrada ocupado={salvando && 'Salvando'}>
+              Redefinir senha
+            </BotaoDaEntrada>
+          </Box>
+          {lembrou}
+        </>
+      )}
+
+      {etapa === Etapa.PRONTA && (
+        <Box role="status">
+          <TituloDoPasso titulo="Senha redefinida">
+            Tudo certo. Entre com sua nova senha.
+          </TituloDoPasso>
+          <BotaoDaEntrada
+            type="button"
+            autoFocus
+            onClick={() => navigate('/login')}
+            sx={{ mt: 0 }}
+          >
+            Ir para o login
+          </BotaoDaEntrada>
+        </Box>
+      )}
+    </MolduraDaEntrada>
   );
 }
 

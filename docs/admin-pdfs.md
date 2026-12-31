@@ -30,7 +30,7 @@ cobre só a tela.
 | Crachás sem nome | quantidade de crachás em branco a gerar, sem vincular a ninguém |
 | Ordem alfabética | ordena os nomes dentro de cada seção (desligado nos crachás em branco) |
 | QR code | inclui o QR do crachá; sem ele, o aviso explica que a entrada não pode ser bipada e a conferência tem que ser manual, na lista |
-| Agrupar por | Não agrupar / Grupo de inscrição / Equipe — cada grupo sai em uma folha nova, com o nome do grupo em letra minúscula no cabeçalho de todas as folhas geradas |
+| Agrupar por | Não agrupar / Grupo de inscrição / Equipe — cada grupo sai em uma folha nova, com o nome do grupo, como foi cadastrado, no cabeçalho de todas as folhas geradas |
 | Formatação do nome | Primeira letra maiúscula / MAIÚSCULO / minúsculo |
 
 - **Escopo padrão:** abre em "Somente selecionados" se há linhas marcadas na

@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Box,
@@ -6,10 +6,11 @@ import {
   Skeleton,
   Stack,
   Typography,
-  useTheme,
 } from '@mui/material';
+import { LockOutlined } from '@mui/icons-material';
 
 import { useRole } from '../../../../hooks/useRole';
+import { Secao } from '../../shared/secao';
 import { EscopoDeIgreja } from '../../shared/useIgrejaSelecionada';
 import { ModuloDePagamento } from './moduloDePagamento';
 import { useGetPaymentProviders } from '../api/getPaymentProviders';
@@ -23,30 +24,17 @@ interface Props {
   escopo: EscopoDeIgreja;
 }
 
-/** Título de uma das duas seções da tela */
-function Secao({
-  titulo,
-  descricao,
-  children,
-}: {
-  titulo: string;
-  descricao: string;
-  children: ReactNode;
-}) {
-  return (
-    <Stack spacing={1.5}>
-      <Box>
-        <Typography fontSize={17} fontWeight={600}>
-          {titulo}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {descricao}
-        </Typography>
-      </Box>
-      {children}
-    </Stack>
-  );
-}
+/** `auto-fill` pela largura do cartão: a maquininha e o texto pedem 336px */
+const gradeDosGateways = {
+  display: 'grid',
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr)',
+    sm: 'repeat(auto-fill, minmax(336px, 1fr))',
+  },
+  gap: { xs: 1.5, sm: 2 },
+  // a tabela de taxas aberta num cartão não estica os vizinhos
+  alignItems: 'start',
+};
 
 /**
  * Por onde cada igreja cobra.
@@ -60,7 +48,6 @@ function Secao({
  * mesma pergunta, e trocar a igreja num não mudaria o outro.
  */
 function PaymentProviders({ escopo }: Props) {
-  const theme = useTheme();
   const { isSuperAdmin } = useRole();
   const [editando, setEditando] = useState<PaymentProviderIntegration | null>(
     null
@@ -95,7 +82,7 @@ function PaymentProviders({ escopo }: Props) {
   const disponiveis = integracoes.filter((i) => !i.configured);
 
   return (
-    <Stack spacing={4}>
+    <Stack spacing={2.5}>
       {data && !data.cofreDisponivel && (
         <Alert severity="error">
           O servidor está sem a chave que protege as credenciais (
@@ -107,8 +94,12 @@ function PaymentProviders({ escopo }: Props) {
 
       {isLoading || escopo.carregando ? (
         <Stack spacing={2}>
-          <Skeleton variant="rounded" height={92} />
-          <Skeleton variant="rounded" height={220} />
+          <Skeleton variant="rounded" height={120} />
+          <Box sx={gradeDosGateways}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} variant="rounded" height={218} />
+            ))}
+          </Box>
         </Stack>
       ) : data && !data.eventosNoPlano ? (
         <Alert severity="info">
@@ -134,9 +125,10 @@ function PaymentProviders({ escopo }: Props) {
               <Stack
                 divider={<Divider />}
                 sx={{
-                  borderRadius: 2,
-                  border: `1px solid ${theme.palette.divider}`,
-                  backgroundColor: theme.palette.background.paperSecondary,
+                  borderRadius: '14px',
+                  border: 1,
+                  borderColor: 'divider',
+                  bgcolor: 'background.paper',
                   overflow: 'hidden',
                 }}
               >
@@ -172,21 +164,7 @@ function PaymentProviders({ escopo }: Props) {
                   </Alert>
                 )}
 
-                <Box
-                  sx={{
-                    display: 'grid',
-                    // Três por linha no desktop. Cabe desde que o cartão não
-                    // carregue texto largo — as URLs de notificação saíram dele
-                    // justamente por isso, e a tabela de taxas vive recolhida.
-                    gridTemplateColumns: {
-                      xs: '1fr',
-                      sm: '1fr 1fr',
-                      lg: 'repeat(3, 1fr)',
-                    },
-                    gap: 2,
-                    alignItems: 'stretch',
-                  }}
-                >
+                <Box sx={gradeDosGateways}>
                   {cadastradas.map((integracao) => (
                     <ProviderCard
                       key={integracao.provider}
@@ -207,7 +185,16 @@ function PaymentProviders({ escopo }: Props) {
         )
       )}
 
-      <Typography variant="caption" color="text.secondary">
+      <Typography
+        sx={{
+          display: 'flex',
+          gap: 1,
+          maxWidth: '110ch',
+          fontSize: 13,
+          color: 'text.secondary',
+        }}
+      >
+        <LockOutlined aria-hidden sx={{ fontSize: 16, mt: '2px' }} />
         As credenciais ficam cifradas no banco e não são exibidas depois de
         salvas. Só quem administra a igreja alcança esta tela — a tesouraria dá
         baixa em pagamento, mas não escolhe a conta que recebe.

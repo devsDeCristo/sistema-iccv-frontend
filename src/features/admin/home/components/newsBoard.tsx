@@ -1,23 +1,13 @@
-import {
-  alpha,
-  Box,
-  Button,
-  Card,
-  Chip,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { ArrowForward, CampaignOutlined } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
-import { cardTabelaSx } from '../../../../components/listPageStyles';
+import { Box, Button, ButtonBase, Typography, useTheme } from '@mui/material';
+import { ChevronRight, NewspaperOutlined } from '@mui/icons-material';
+import { Link } from 'react-router-dom';
+import { CaixaDoModulo } from '../../../../components/caixaDoModulo';
+import CustomChip from '../../../../components/customChip';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { corDoModulo } from '../../../../constants/identidadeDosModulos';
+import { COR_DA_MARCA } from '../../../../themes/cores';
 import { formatDate } from '../../../../utils';
 import { NewsBoard as NewsBoardData } from '../types';
-import { SecaoDaHome } from './secao';
-
-interface NewsBoardProps {
-  news: NewsBoardData;
-}
 
 /**
  * O mural da igreja: o que foi anunciado por último e o que ficou pela metade.
@@ -26,118 +16,122 @@ interface NewsBoardProps {
  * publicada é a que ninguém lembra que existe, porque some no meio das
  * publicadas na tela de notícias.
  */
-export function NewsBoard({ news }: NewsBoardProps) {
+export function NewsBoard({ news }: { news: NewsBoardData }) {
   const theme = useTheme();
-  const navigate = useNavigate();
+  const { items, drafts } = news;
+  const vazio = items.length === 0;
 
   return (
-    <SecaoDaHome
+    <CaixaDoModulo
+      modulo="noticias"
       titulo="Mural"
       acao={
-        <Button
-          size="small"
-          endIcon={<ArrowForward />}
-          onClick={() => navigate('/admin/noticias')}
-          sx={{ textTransform: 'none' }}
-        >
-          Ver todas
-        </Button>
+        !vazio && (
+          <Button
+            component={Link}
+            to="/admin/noticias"
+            sx={{ color: corDoModulo(theme, 'noticias') }}
+          >
+            Ver todas
+          </Button>
+        )
       }
     >
-      <Card elevation={0} sx={{ ...cardTabelaSx, height: '100%' }}>
-        {news.drafts > 0 && (
-          <Stack
-            component="button"
-            type="button"
-            onClick={() => navigate('/admin/noticias')}
-            direction="row"
-            alignItems="center"
-            gap={1}
-            sx={{
-              width: '100%',
-              border: 0,
-              cursor: 'pointer',
-              font: 'inherit',
-              color: 'inherit',
-              textAlign: 'left',
-              px: 2,
-              py: 1.25,
-              borderBottom: `1px solid ${theme.palette.divider}`,
-              bgcolor: alpha(theme.palette.chips.pending, 0.1),
-              '&:hover': { bgcolor: alpha(theme.palette.chips.pending, 0.18) },
-            }}
-          >
-            <CampaignOutlined
-              sx={{ fontSize: 18, color: theme.palette.chips.pending }}
-            />
-            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-              {news.drafts} rascunho(s) sem publicar
-            </Typography>
-          </Stack>
-        )}
+      {drafts > 0 && (
+        <ButtonBase
+          component={Link}
+          to="/admin/noticias"
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-start',
+            gap: 1.25,
+            width: '100%',
+            minHeight: { xs: 44, lg: 40 },
+            px: 2,
+            borderBottom: `1px solid ${theme.palette.divider}`,
+            backgroundColor: `color-mix(in srgb, ${COR_DA_MARCA.dourado} 17%, transparent)`,
+            '&:hover, &.Mui-focusVisible': {
+              backgroundColor: `color-mix(in srgb, ${COR_DA_MARCA.dourado} 28%, transparent)`,
+            },
+            '& svg': { fontSize: 20, color: theme.palette.chips.alert },
+          }}
+        >
+          <NewspaperOutlined />
+          <Typography sx={{ flex: 1, fontSize: 14, fontWeight: 600 }}>
+            {drafts === 1
+              ? '1 rascunho sem publicar'
+              : `${drafts} rascunhos sem publicar`}
+          </Typography>
+          <ChevronRight />
+        </ButtonBase>
+      )}
 
-        {news.items.length === 0 ? (
-          /*
-            O mural vazio ganha um convite, e não uma frase de ausência: o
-            recurso é novo e quem abre o painel não sabe que ele existe.
-          */
-          <Stack alignItems="center" gap={1} sx={{ py: 4.5, px: 2 }}>
-            <CampaignOutlined sx={{ fontSize: 32, color: 'text.disabled' }} />
-            <Typography color="text.secondary" fontSize={14}>
-              Nenhuma notícia publicada ainda.
-            </Typography>
+      {vazio ? (
+        <EstadoVazio
+          solto
+          modulo="noticias"
+          titulo="Nenhuma notícia publicada"
+          acao={
             <Button
+              component={Link}
+              to="/admin/noticias"
               variant="outlined"
-              size="small"
-              onClick={() => navigate('/admin/noticias')}
-              sx={{ mt: 0.5, textTransform: 'none', borderRadius: 2 }}
+              size="large"
             >
               Publicar a primeira
             </Button>
-          </Stack>
-        ) : (
-          news.items.map((noticia) => (
-            <Stack
-              key={noticia.id}
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              gap={1.5}
+          }
+        >
+          Avisos e notícias aparecem no mural de todos os inscritos.
+        </EstadoVazio>
+      ) : (
+        items.map((noticia) => (
+          <Box
+            key={noticia.id}
+            sx={{
+              mx: 2,
+              py: 1.5,
+              '& + &': { borderTop: `1px solid ${theme.palette.divider}` },
+            }}
+          >
+            <Typography
+              sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}
+            >
+              {noticia.title}
+            </Typography>
+            <Box
               sx={{
-                px: 2,
-                py: 1.4,
-                borderBottom: `1px solid ${alpha(theme.palette.divider, 0.55)}`,
-                '&:last-of-type': { borderBottom: 'none' },
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+                mt: 0.5,
               }}
             >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
-                  {noticia.title}
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-                  {noticia.publishedAt
-                    ? formatDate(new Date(noticia.publishedAt))
-                    : 'sem data'}
-                </Typography>
-              </Box>
-
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {noticia.publishedAt
+                  ? formatDate(new Date(noticia.publishedAt))
+                  : 'sem data'}
+              </Typography>
               {/* sem evento é aviso geral, que vai para o mural de todo mundo */}
-              <Chip
+              <CustomChip
                 size="small"
                 variant={noticia.eventName ? 'filled' : 'outlined'}
                 label={noticia.eventName ?? 'Aviso geral'}
+                customColor={
+                  noticia.eventName
+                    ? corDoModulo(theme, 'noticias')
+                    : theme.palette.text.secondary
+                }
                 sx={{
-                  flexShrink: 0,
-                  maxWidth: 180,
-                  height: 22,
-                  fontSize: 11,
-                  fontWeight: 600,
+                  minWidth: 0,
+                  '&.MuiChip-outlined': { backgroundColor: 'transparent' },
                 }}
               />
-            </Stack>
-          ))
-        )}
-      </Card>
-    </SecaoDaHome>
+            </Box>
+          </Box>
+        ))
+      )}
+    </CaixaDoModulo>
   );
 }

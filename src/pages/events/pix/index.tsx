@@ -1,75 +1,44 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  Box,
-  Button,
-  ButtonBase,
-  CircularProgress,
-  Divider,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import {
-  Check,
-  CheckCircleOutline,
-  ChevronRight,
-  ContentCopy,
-  ErrorOutline,
-  HourglassEmpty,
-  ReceiptLong,
-  UploadFile,
-  WhatsApp,
-} from '@mui/icons-material';
-import { QRCodeCanvas } from 'qrcode.react';
+import { Box, Button, Paper, Typography, useTheme } from '@mui/material';
 import { toast } from 'react-toastify';
 
-import { Header } from '../../../components/header';
-import { getStoredUser } from '../../../auth/session';
+import { SimboloCarregando } from '../../../components/loading';
 import { PageStyle } from '../../../components/pageStyle';
-import { ProviderLogo } from '../../../features/settings/payments/components/providerLogo';
+import { CORES_DO_MODULO } from '../../../constants/coresDosModulos';
+import { useGetEvents } from '../../../features/admin/events/api/getEvents';
+import { EventDetails } from '../../../features/admin/events/types';
 import {
-  PixCheckout,
   useGetPixCheckout,
   usePostComprovantePix,
   usePostConferirPix,
 } from '../../../features/events/api/pixCheckout';
+import { FaixaDoEvento } from '../../../features/events/components/faixaDoEvento';
+import { cartaoDoPix } from '../../../features/events/components/pix/cartaoDoPix';
 import {
-  formatCurrency,
-  formatNameCase,
-  limitToTwoNames,
-} from '../../../utils';
-import CustomChip from '../../../components/customChip';
-import { formatarPercentual } from '../../../features/events/taxaDeServico';
-import { primeiroNome } from '../../../features/events/utils';
-import { linkDoWhatsApp } from '../../../features/oportunidades/formulario';
-
-/** O verde do WhatsApp, o mesmo do botão do grupo na página do evento */
-const VERDE_DO_WHATSAPP = '#25D366';
-
-type Situacao =
-  'aguardando' | 'pago' | 'analise' | 'expirado' | 'substituido' | 'encerrado';
-
-/** Em que pé está a cobrança, na ordem em que uma coisa ganha da outra */
-function situacaoDe(pix: PixCheckout, agora: number): Situacao {
-  if (pix.status === 'PAID') return 'pago';
-  if (pix.status === 'IN_ANALYSIS') return 'analise';
-  if (pix.status !== 'WAITING') return 'encerrado';
-  if (!pix.active) return 'substituido';
-  // Pix estático não vence: o código é fixo, e a baixa é de quem administra
-  if (!pix.manual && new Date(pix.expiresAt).getTime() <= agora) {
-    return 'expirado';
-  }
-  return 'aguardando';
-}
-
-const relogio = (segundos: number) =>
-  `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(
-    segundos % 60
-  ).padStart(2, '0')}`;
+  AnexarComprovante,
+  EnviarComprovante,
+} from '../../../features/events/components/pix/comprovante';
+import { CopiarCodigo } from '../../../features/events/components/pix/copiarCodigo';
+import {
+  AbrindoOPix,
+  PixNaoEncontrado,
+} from '../../../features/events/components/pix/estadosDaPagina';
+import { QrComPrazo } from '../../../features/events/components/pix/qrDoPix';
+import {
+  Recebedor,
+  Valor,
+} from '../../../features/events/components/pix/recebedorEValor';
+import {
+  ResultadoDoPix,
+  TextoDoResultado,
+} from '../../../features/events/components/pix/resultadoDoPix';
+import { coresDaInscricao } from '../../../features/events/coresDaPagina';
+import { EventoNoTopo } from '../../../features/events/eventoNoTopo';
+import {
+  avisoDoPix,
+  situacaoDoPix,
+} from '../../../features/events/situacaoDoPix';
 
 /**
  * O Pix pago aqui dentro — no PayPal, no Mercado Pago, no PagBank e no Ton,
@@ -85,38 +54,34 @@ const relogio = (segundos: number) =>
  * a cada cinco segundos existe para a tela virar "pago" sozinha, e o "Já
  * paguei" para quando o aviso demora — ele manda o servidor perguntar ao
  * gateway na hora.
- *
- * A marca do gateway e a frase "processado pelo…" ficam em todos os estados:
- * é o nome que o inscrito vai ver como recebedor no app do banco.
  */
 function EventPixPayment() {
   const { id: eventId = '', referenceId = '' } = useParams();
   const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
   const navigate = useNavigate();
-  const theme = useTheme();
+  const escuro = useTheme().palette.mode === 'dark';
 
   const [agora, setAgora] = useState(Date.now());
-  const [copiado, setCopiado] = useState(false);
-
   useEffect(() => {
     const tique = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(tique);
   }, []);
 
   const params = { eventId, userId, referenceId };
-
-  const {
-    data: pix,
-    isLoading,
-    isError,
-  } = useGetPixCheckout(params, {
+  const { data: pix, isLoading } = useGetPixCheckout(params, {
     enabled: !!userId && !!referenceId,
     retry: false,
     // só enquanto há o que esperar: pago, expirado ou substituído não mudam
     // sozinhos, e a aba pode ficar aberta o dia inteiro
     refetchInterval: (dados) =>
-      dados && situacaoDe(dados, Date.now()) === 'aguardando' ? 5000 : false,
+      dados && situacaoDoPix(dados, Date.now()) === 'aguardando' ? 5000 : false,
   });
+  // só para a capa e as cores: sem ele, a tela segue com o nome que veio no Pix
+  const { data: dadosDoEvento, isLoading: carregandoEvento } = useGetEvents(
+    { eventId },
+    { enabled: !!eventId }
+  );
+  const event = dadosDoEvento as EventDetails | undefined;
 
   const { mutate: conferir, isLoading: conferindo } = usePostConferirPix({
     onSuccess: (dados) => {
@@ -127,511 +92,201 @@ function EventPixPayment() {
       }
     },
   });
-
   const { mutate: anexar, isLoading: anexando } = usePostComprovantePix();
 
-  const copiar = async () => {
-    if (!pix) return;
+  const cores = useMemo(() => {
+    const { primaria, secundaria } =
+      CORES_DO_MODULO.eventos[escuro ? 'escuro' : 'claro'];
+    return {
+      ...coresDaInscricao(event?.data?.colors, escuro),
+      '--modulo': secundaria,
+      '--moduloForte': primaria,
+    };
+  }, [event, escuro]);
 
-    try {
-      await navigator.clipboard.writeText(pix.code);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      // navegador sem permissão de área de transferência: o código continua
-      // visível na tela para copiar na mão
-      toast.info('Selecione o código e copie manualmente.');
-    }
-  };
-
-  const styles = {
-    cartao: {
-      maxWidth: 460,
-      mx: 'auto',
-      p: { xs: 2.5, sm: 3.5 },
-      borderRadius: 3,
+  const destinos = {
+    evento: {
+      rotulo: 'Voltar ao evento',
+      ir: () => navigate(`/eventos/${eventId}`),
     },
-    // Aguardando, a tela tem QR e código lado a lado: numa coluna só, com a
-    // largura de 460, ela passava da altura da tela e pedia rolagem
-    cartaoLargo: { maxWidth: { xs: 460, md: 880 } },
-    colunas: {
-      display: 'grid',
-      gridTemplateColumns: { xs: '1fr', md: 'auto 1fr' },
-      gap: { xs: 2.5, md: 4 },
-      alignItems: 'center',
-    },
-    // fundo branco fixo: no tema escuro o leitor do banco não engata num QR
-    // desenhado sobre cinza
-    qr: {
-      justifySelf: 'center',
-      p: 1.5,
-      lineHeight: 0,
-      borderRadius: 2,
-      backgroundColor: '#fff',
-      border: `1px solid ${theme.palette.divider}`,
-    },
-    codigo: {
-      p: 1.25,
-      borderRadius: 1,
-      border: `1px solid ${theme.palette.divider}`,
-      backgroundColor: theme.palette.background.default,
-      fontFamily: 'monospace',
-      fontSize: 12,
-      color: theme.palette.text.secondary,
-      wordBreak: 'break-all' as const,
-      maxHeight: 76,
-      overflowY: 'auto' as const,
-    },
-    // a caixa do comprovante, num verde claro para separar do QR e do código
-    comprovante: {
-      display: 'flex',
-      flexDirection: 'column' as const,
-      gap: 1,
-      p: 1.5,
-      borderRadius: 2,
-      border: `1px solid ${alpha(VERDE_DO_WHATSAPP, 0.35)}`,
-      backgroundColor: alpha(VERDE_DO_WHATSAPP, 0.06),
-    },
-    contato: {
-      justifyContent: 'flex-start',
-      gap: 1,
-      px: 1,
-      py: 0.75,
-      borderRadius: 1.5,
-      textAlign: 'left' as const,
-      border: `1px solid ${theme.palette.divider}`,
-      backgroundColor: theme.palette.background.paper,
-      transition: 'border-color .15s, transform .15s',
-      '&:hover': {
-        borderColor: VERDE_DO_WHATSAPP,
-        transform: 'translateY(-1px)',
-      },
-      '&.Mui-focusVisible': {
-        outline: `2px solid ${VERDE_DO_WHATSAPP}`,
-        outlineOffset: 2,
-      },
-    },
-    seloDoWhatsApp: {
-      width: 28,
-      height: 28,
-      flexShrink: 0,
-      borderRadius: '50%',
-      display: 'grid',
-      placeItems: 'center',
-      color: '#fff',
-      backgroundColor: VERDE_DO_WHATSAPP,
+    minhasInscricoes: {
+      rotulo: 'Ir para Minhas inscrições',
+      ir: () => navigate('/minhasInscricoes'),
     },
   };
 
-  const irParaMinhasInscricoes = () => navigate('/minhasInscricoes');
-  const voltarAoEvento = () => navigate(`/eventos/${eventId}`);
+  if (isLoading || carregandoEvento) {
+    return (
+      <PageStyle sx={cores}>
+        <AbrindoOPix />
+      </PageStyle>
+    );
+  }
+
+  const evento: EventoNoTopo | null =
+    event ?? (pix ? { name: pix.eventName, data: {} } : null);
+  const faixa = evento && (
+    <FaixaDoEvento
+      event={evento}
+      rotulo="Pagamento por Pix"
+      onVoltar={destinos.evento.ir}
+    />
+  );
+
+  if (!pix || !evento) {
+    return (
+      <PageStyle sx={cores}>
+        <Box sx={{ display: 'grid', gap: 2 }}>
+          {faixa}
+          <PixNaoEncontrado onIr={destinos.minhasInscricoes.ir} />
+        </Box>
+      </PageStyle>
+    );
+  }
+
+  const situacao = situacaoDoPix(pix, agora);
+  const altura = { minHeight: { xs: 44, lg: 40 } };
 
   // Pix estático: não há o que conferir — quem confirma é a organização
-  const jaPaguei = pix?.manual ? null : (
+  const jaPaguei = !pix.manual && (
     <Button
       variant="outlined"
-      fullWidth
       disabled={conferindo}
       onClick={() => conferir(params)}
+      startIcon={
+        conferindo ? <SimboloCarregando tamanho={28} umaCor /> : undefined
+      }
+      sx={{ ...altura, minWidth: 142, backgroundColor: 'background.paper' }}
     >
-      {conferindo ? 'Conferindo…' : 'Já paguei'}
+      {conferindo ? 'Conferindo...' : 'Já paguei'}
     </Button>
   );
-
-  /**
-   * Pix estático: ninguém fica sabendo do pagamento sozinho, então o inscrito
-   * manda o comprovante a um tesoureiro(a) do evento (ou admin, sem
-   * tesoureiro). Link comum (`href`), e não `window.open`: abre o WhatsApp
-   * também no iPhone. Sem ninguém com celular, fica o aviso em texto.
-   */
-  const contatos = (pix?.manual ? (pix.comprovantePara ?? []) : []).flatMap(
-    ({ nome, celular }) => {
-      const link = linkDoWhatsApp(celular);
-      // o cadastro vem em CAIXA ALTA e com o nome inteiro: no botão, dois nomes
-      const curto = formatNameCase(limitToTwoNames(nome), 'capitalize');
-      return link ? [{ nome: curto, link }] : [];
-    }
+  const anexarComprovante = pix.receiptRequired && (
+    <AnexarComprovante
+      enviando={anexando}
+      onAnexar={(arquivo) => anexar({ ...params, arquivo })}
+    />
   );
 
-  // Quem recebe confere pelo extrato: o valor, o evento e de quem é o
-  // pagamento já vão escritos, para a pessoa só anexar o comprovante
-  const quemPagou = formatNameCase(
-    limitToTwoNames(getStoredUser()?.fullName ?? ''),
-    'capitalize'
-  );
-  const mensagemDoComprovante = (contato: string) =>
-    [
-      `Olá, ${primeiroNome(contato)}! Segue o comprovante do Pix`,
-      pix?.amountCents ? ` de ${formatCurrency(pix.amountCents / 100)}` : '',
-      ` do evento ${pix?.eventName}`,
-      // em nome do inscrito, e não "meu": às vezes quem paga é outra pessoa
-      quemPagou ? `, em nome de ${quemPagou}.` : '.',
-    ].join('');
-
-  /**
-   * Inscrição só com pagamento: aqui o comprovante não vai por WhatsApp, é
-   * anexado — e é ele que conclui a inscrição. Imagem ou PDF, até 10 MB.
-   * `label` com o input dentro: abrir o seletor é o próprio clique (iPhone).
-   */
-  const anexarComprovante = (
-    <Box sx={styles.comprovante}>
-      <Stack direction="row" spacing={1} alignItems="flex-start">
-        <ReceiptLong
-          sx={{ fontSize: 20, mt: 0.25, color: VERDE_DO_WHATSAPP }}
-        />
-        <Box>
-          <Typography variant="body2" fontWeight={700}>
-            Já pagou? Anexe o comprovante
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            A inscrição é confirmada quando você envia o comprovante, e a
-            organização confere o pagamento depois.
-          </Typography>
-        </Box>
-      </Stack>
-      <Button
-        component="label"
-        variant="contained"
-        fullWidth
-        disabled={anexando}
-        startIcon={<UploadFile />}
-      >
-        {anexando ? 'Enviando…' : 'Anexar comprovante'}
-        <input
-          hidden
-          type="file"
-          accept="image/*,application/pdf"
-          onChange={(evento) => {
-            const arquivo = evento.target.files?.[0];
-            evento.target.value = '';
-            if (arquivo) anexar({ ...params, arquivo });
+  const aguardando = (
+    <>
+      <Valor pix={pix} rotulo="Valor a pagar" />
+      <CopiarCodigo codigo={pix.code} />
+      {/* Pix estático: sem prazo e sem confirmação automática, não há o que
+          contar nem esperar na tela */}
+      {!pix.manual && (
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            alignItems: 'center',
+            gap: 1.5,
+            px: 1.5,
+            py: 1.25,
+            borderRadius: '11px',
+            backgroundColor:
+              'color-mix(in srgb, var(--modulo) 8%, transparent)',
+            color: 'var(--moduloForte)',
+            '& > button': { flexGrow: { xs: 1, sm: 0 } },
           }}
-        />
-      </Button>
-    </Box>
-  );
-
-  const enviarComprovante = pix?.manual && (
-    <Box sx={styles.comprovante}>
-      <Stack direction="row" spacing={1} alignItems="flex-start">
-        <ReceiptLong
-          sx={{ fontSize: 20, mt: 0.25, color: VERDE_DO_WHATSAPP }}
-        />
-        <Box>
-          <Typography variant="body2" fontWeight={700}>
-            Já pagou? Envie o comprovante
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {contatos.length
-              ? 'É com ele que a organização confirma o seu pagamento. Envie para o nosso financeiro:'
-              : 'Envie para a administração do evento. É com ele que a organização confirma o seu pagamento.'}
-          </Typography>
-        </Box>
-      </Stack>
-      {contatos.map(({ nome, link }) => (
-        <ButtonBase
-          key={link}
-          component="a"
-          href={`${link}?text=${encodeURIComponent(mensagemDoComprovante(nome))}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          sx={styles.contato}
         >
-          <Box sx={styles.seloDoWhatsApp}>
-            <WhatsApp sx={{ fontSize: 16 }} />
-          </Box>
-          <Typography
-            variant="body2"
-            fontWeight={600}
-            noWrap
-            sx={{ flex: 1, minWidth: 0 }}
+          <SimboloCarregando tamanho={34} umaCor />
+          <Box
+            role="status"
+            sx={{ flex: { xs: '1 0 70%', sm: 1 }, minWidth: 0 }}
           >
-            {nome}
-          </Typography>
-          <ChevronRight fontSize="small" sx={{ color: 'text.secondary' }} />
-        </ButtonBase>
-      ))}
-    </Box>
-  );
-
-  const aviso = (
-    icone: ReactNode,
-    titulo: string,
-    texto: string,
-    acoes: ReactNode
-  ) => (
-    <Stack spacing={1.5} alignItems="center" textAlign="center" sx={{ py: 1 }}>
-      {icone}
-      <Typography fontWeight={700} fontSize={18}>
-        {titulo}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {texto}
-      </Typography>
-      <Stack spacing={1} width="100%" sx={{ pt: 1 }}>
-        {acoes}
-      </Stack>
-    </Stack>
-  );
-
-  /** Evento e valor: centralizados nos avisos, à esquerda na coluna do QR */
-  const valorDoEvento = (alinhamento: 'left' | 'center') =>
-    pix && (
-      <Box textAlign={alinhamento}>
-        <Typography variant="body2" color="text.secondary">
-          {pix.eventName}
-        </Typography>
-        {pix.amountCents !== null && (
-          <Typography fontSize={28} fontWeight={700}>
-            {formatCurrency(pix.amountCents / 100)}
-          </Typography>
-        )}
-        {!!pix.serviceFeeCents && (
-          <CustomChip
-            size="small"
-            icon={<ReceiptLong sx={{ fontSize: 14 }} />}
-            label={`inclui ${formatCurrency(pix.serviceFeeCents / 100)} de taxa de serviço${
-              pix.amountCents
-                ? ` (${formatarPercentual(
-                    Math.round(
-                      (pix.serviceFeeCents / pix.amountCents) * 10000
-                    ) / 100
-                  )})`
-                : ''
-            }`}
-            customColor={theme.palette.chips.alert}
-            sx={{ mt: 0.5, '& .MuiChip-icon': { color: 'inherit' } }}
-          />
-        )}
-      </Box>
-    );
-
-  const aguardando = !!pix && situacaoDe(pix, agora) === 'aguardando';
-
-  const corpo = () => {
-    if (!pix) return null;
-
-    const situacao = situacaoDe(pix, agora);
-
-    if (pix.notIncluded) {
-      return aviso(
-        <ErrorOutline sx={{ fontSize: 56, color: 'warning.main' }} />,
-        'Inscrição não concluída',
-        pix.status === 'REFUNDED'
-          ? 'A vaga ou o estoque acabou enquanto você pagava. O valor foi estornado e enviamos os detalhes por e-mail.'
-          : 'A vaga ou o estoque acabou enquanto você pagava. A organização do evento vai devolver o valor; enviamos os detalhes por e-mail.',
-        <Button variant="contained" fullWidth onClick={voltarAoEvento}>
-          Voltar ao evento
-        </Button>
-      );
-    }
-
-    if (situacao === 'pago' && pix.receiptSent) {
-      return aviso(
-        <CheckCircleOutline sx={{ fontSize: 56, color: 'success.main' }} />,
-        'Comprovante recebido',
-        'Sua inscrição está confirmada. A organização do evento ainda vai conferir o comprovante.',
-        <Button variant="contained" fullWidth onClick={voltarAoEvento}>
-          Voltar ao evento
-        </Button>
-      );
-    }
-
-    // tentativa trocada por uma nova: quem já pagou este Pix ainda conclui
-    if (situacao !== 'aguardando' && pix.receiptRequired) {
-      return aviso(
-        <ErrorOutline sx={{ fontSize: 56, color: 'warning.main' }} />,
-        'Esta tentativa foi substituída',
-        'Se você já pagou este Pix, anexe o comprovante para concluir a inscrição. Se não, use o pagamento mais recente.',
-        <>
-          {anexarComprovante}
-          <Button variant="outlined" fullWidth onClick={voltarAoEvento}>
-            Voltar ao evento
-          </Button>
-        </>
-      );
-    }
-
-    if (situacao === 'pago') {
-      return aviso(
-        <CheckCircleOutline sx={{ fontSize: 56, color: 'success.main' }} />,
-        'Pagamento confirmado',
-        'Recebemos o seu Pix. Não é preciso fazer mais nada.',
-        <Button variant="contained" fullWidth onClick={voltarAoEvento}>
-          Voltar ao evento
-        </Button>
-      );
-    }
-
-    if (situacao === 'analise') {
-      return aviso(
-        <HourglassEmpty sx={{ fontSize: 56, color: 'warning.main' }} />,
-        'Pagamento em análise',
-        'O pagamento chegou e está sendo conferido pela organização do evento.',
-        <Button variant="outlined" fullWidth onClick={irParaMinhasInscricoes}>
-          Ir para Minhas inscrições
-        </Button>
-      );
-    }
-
-    if (situacao === 'encerrado') {
-      return aviso(
-        <ErrorOutline sx={{ fontSize: 56, color: 'text.secondary' }} />,
-        'Pagamento encerrado',
-        'Este pagamento não está mais disponível. Veja a situação em Minhas inscrições.',
-        <Button variant="contained" fullWidth onClick={irParaMinhasInscricoes}>
-          Ir para Minhas inscrições
-        </Button>
-      );
-    }
-
-    if (situacao === 'expirado' || situacao === 'substituido') {
-      return aviso(
-        <ErrorOutline sx={{ fontSize: 56, color: 'warning.main' }} />,
-        situacao === 'expirado'
-          ? 'Este código expirou'
-          : 'Este código foi substituído',
-        pix.manual
-          ? 'Um pagamento mais novo foi gerado para esta inscrição. Use o mais recente, em Minhas inscrições.'
-          : situacao === 'expirado'
-            ? 'Se você já pagou, toque em "Já paguei". Se não, gere um novo pagamento em Minhas inscrições.'
-            : 'Um pagamento mais novo foi gerado para esta inscrição. Use o mais recente, em Minhas inscrições. Se você já pagou este, toque em "Já paguei".',
-        <>
-          <Button
-            variant="contained"
-            fullWidth
-            onClick={irParaMinhasInscricoes}
-          >
-            Ir para Minhas inscrições
-          </Button>
-          {jaPaguei}
-        </>
-      );
-    }
-
-    const restante = Math.max(
-      0,
-      Math.floor((new Date(pix.expiresAt).getTime() - agora) / 1000)
-    );
-
-    return (
-      <Box sx={styles.colunas}>
-        {/* o QR vem primeiro: ao lado no computador, em cima no celular */}
-        <Box sx={styles.qr} role="img" aria-label="QR Code do Pix">
-          <QRCodeCanvas value={pix.code} size={240} level="M" />
-        </Box>
-
-        <Stack spacing={2} sx={{ minWidth: 0 }}>
-          {valorDoEvento('left')}
-
-          <Typography variant="body2" color="text.secondary">
-            Abra o app do seu banco, escolha pagar com Pix e leia o QR Code — ou
-            copie o código e cole na opção Pix Copia e Cola.
-          </Typography>
-
-          <Box sx={styles.codigo}>{pix.code}</Box>
-
-          <Button
-            variant="contained"
-            fullWidth
-            startIcon={copiado ? <Check /> : <ContentCopy />}
-            onClick={copiar}
-          >
-            {copiado ? 'Código copiado' : 'Copiar código Pix'}
-          </Button>
-
-          {/* Pix estático: sem prazo e sem confirmação automática, não há
-              o que contar nem esperar na tela */}
-          {!pix.manual && (
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
+            <Typography
+              sx={{ fontWeight: 500, lineHeight: 1.35, color: 'text.primary' }}
             >
-              <Stack direction="row" spacing={1} alignItems="center">
-                <CircularProgress size={14} />
-                <Typography variant="body2" color="text.secondary">
-                  Aguardando pagamento
-                </Typography>
-              </Stack>
-              <Typography variant="body2" color="text.secondary">
-                Expira em <strong>{relogio(restante)}</strong>
-              </Typography>
-            </Stack>
-          )}
-
+              Aguardando pagamento...
+            </Typography>
+            <Typography
+              sx={{ fontSize: 13, lineHeight: 1.35, color: 'text.secondary' }}
+            >
+              Quando o banco confirmar, esta tela muda sozinha.
+            </Typography>
+          </Box>
           {jaPaguei}
-          {pix.receiptRequired ? anexarComprovante : enviarComprovante}
-        </Stack>
-      </Box>
+        </Box>
+      )}
+      {anexarComprovante || (pix.manual && <EnviarComprovante pix={pix} />)}
+    </>
+  );
+
+  const resultado = () => {
+    if (situacao === 'aguardando') return null;
+    const { titulo, texto, destino } = avisoDoPix(situacao, pix);
+    const { rotulo, ir } = destinos[destino];
+    // o botão cheio é o caminho natural; com o comprovante por anexar, ou nada
+    // a fazer além de esperar, ele fica quieto
+    const quieto = situacao === 'faltaComprovante' || situacao === 'analise';
+    return (
+      <>
+        <TextoDoResultado titulo={titulo} texto={texto} />
+        <Valor pix={pix} rotulo="Valor" />
+        {situacao === 'faltaComprovante' && anexarComprovante}
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: 1.5,
+            '& > button': { minWidth: { sm: 210 } },
+          }}
+        >
+          <Button
+            variant={quieto ? 'outlined' : 'contained'}
+            onClick={ir}
+            sx={altura}
+          >
+            {rotulo}
+          </Button>
+          {(situacao === 'expirado' || situacao === 'substituido') && jaPaguei}
+        </Box>
+      </>
     );
   };
 
   return (
-    <PageStyle>
-      <Header
-        title="Pagamento por Pix"
-        buttonBack
-        pageBack={`/eventos/${eventId}`}
-      />
-
-      {isLoading ? (
-        // no formato do QR aguardando, que é o caso comum ao abrir a tela
-        <Skeleton
-          variant="rounded"
-          sx={{
-            maxWidth: { xs: 460, md: 880 },
-            height: { xs: 520, md: 380 },
-            mx: 'auto',
-          }}
-        />
-      ) : isError || !pix ? (
-        <Paper sx={styles.cartao}>
-          {aviso(
-            <ErrorOutline sx={{ fontSize: 56, color: 'text.secondary' }} />,
-            'Pagamento não encontrado',
-            'Este endereço não corresponde a um pagamento seu. Gere o pagamento de novo em Minhas inscrições.',
-            <Button
-              variant="contained"
-              fullWidth
-              onClick={irParaMinhasInscricoes}
-            >
-              Ir para Minhas inscrições
-            </Button>
-          )}
+    <PageStyle sx={cores}>
+      <Box sx={{ display: 'grid', gap: 2 }}>
+        {faixa}
+        <Paper
+          component="section"
+          aria-label="Pagamento por Pix"
+          elevation={0}
+          sx={cartaoDoPix.cartao}
+        >
+          <Box sx={cartaoDoPix.lado}>
+            {situacao === 'aguardando' ? (
+              <QrComPrazo
+                codigo={pix.code}
+                restante={
+                  pix.manual
+                    ? undefined
+                    : Math.max(
+                        0,
+                        Math.floor(
+                          (new Date(pix.expiresAt).getTime() - agora) / 1000
+                        )
+                      )
+                }
+              />
+            ) : (
+              <ResultadoDoPix situacao={situacao} pix={pix} event={evento} />
+            )}
+          </Box>
+          <Box
+            sx={{
+              ...cartaoDoPix.dados,
+              justifyContent:
+                situacao === 'aguardando' ? 'flex-start' : 'center',
+            }}
+          >
+            <Recebedor pix={pix} />
+            {situacao === 'aguardando' ? aguardando : resultado()}
+          </Box>
         </Paper>
-      ) : (
-        <Paper sx={{ ...styles.cartao, ...(aguardando && styles.cartaoLargo) }}>
-          <Stack spacing={2.5}>
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              {/* Pix estático vai direto para a conta da igreja: o gateway
-                  não processa nada */}
-              {!pix.manual && (
-                <ProviderLogo provider={pix.provider} size={44} />
-              )}
-              <Box>
-                <Typography fontWeight={700}>
-                  {pix.manual
-                    ? 'Pix para a organização do evento'
-                    : `Processado pelo ${pix.providerLabel}`}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {pix.manual
-                    ? 'No app do seu banco, o recebedor aparece com o nome da conta da igreja.'
-                    : 'No app do seu banco, o recebedor pode aparecer com esse nome.'}
-                </Typography>
-              </Box>
-            </Stack>
-
-            <Divider />
-
-            {/* aguardando, o valor vai para a coluna ao lado do QR */}
-            {!aguardando && valorDoEvento('center')}
-
-            {corpo()}
-          </Stack>
-        </Paper>
-      )}
+      </Box>
     </PageStyle>
   );
 }

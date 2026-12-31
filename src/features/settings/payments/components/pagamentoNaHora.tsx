@@ -1,7 +1,7 @@
-import { Box, Switch, Tooltip, Typography, useTheme } from '@mui/material';
 import { LockClock } from '@mui/icons-material';
 
 import { useSetPaymentRequired } from '../api/paymentProviderActions';
+import { LinhaDeAjuste } from './linhaDeAjuste';
 
 interface Props {
   churchId: string;
@@ -19,53 +19,30 @@ interface Props {
  * depois". Uma linha do painel de configurações, como a cobrança online.
  */
 function PagamentoNaHora({ churchId, ligado, temGateway }: Props) {
-  const theme = useTheme();
   const { mutate: alternar, isLoading } = useSetPaymentRequired();
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 1.5,
-        p: 2,
+    <LinhaDeAjuste
+      titulo="Inscrição só com pagamento"
+      figura={<LockClock />}
+      aviso={
+        ligado && !temGateway
+          ? 'Sem uma forma de pagamento ativa a chave não vale: as inscrições seguem como antes até uma integração ser ligada.'
+          : undefined
+      }
+      chave={{
+        ligada: ligado,
+        parada: isLoading,
+        dica: ligado ? 'Desligar' : 'Ligar',
+        onMudar: (enabled) => alternar({ churchId, enabled }),
       }}
     >
-      <LockClock sx={{ fontSize: 20, color: 'text.secondary', mt: 0.25 }} />
-
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography fontWeight={600}>Inscrição só com pagamento</Typography>
-
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-          Quem se inscreve ou compra pela página do evento paga na hora, sem
-          &quot;pagar depois&quot;. A vaga só é garantida quando o gateway
-          confirma; se ela acabar enquanto a pessoa paga, o valor é estornado e
-          ela recebe um e-mail. Inscrições feitas pelo painel continuam podendo
-          ser pagas depois.
-        </Typography>
-
-        {ligado && !temGateway && (
-          <Typography
-            variant="body2"
-            sx={{ mt: 0.75, color: theme.palette.chips.alert }}
-          >
-            Sem uma forma de pagamento ativa a chave não vale: as inscrições
-            seguem como antes até uma integração ser ligada.
-          </Typography>
-        )}
-      </Box>
-
-      <Tooltip title={ligado ? 'Desligar' : 'Ligar'}>
-        <Switch
-          checked={ligado}
-          disabled={isLoading}
-          onChange={(evento) =>
-            alternar({ churchId, enabled: evento.target.checked })
-          }
-          sx={{ mt: -0.5, mr: -1 }}
-        />
-      </Tooltip>
-    </Box>
+      Quem se inscreve ou compra pela página do evento paga na hora, sem
+      &ldquo;pagar depois&rdquo;. A vaga só é garantida quando o gateway
+      confirma; se ela acabar enquanto a pessoa paga, o valor é estornado e ela
+      recebe um e-mail. Inscrições feitas pelo painel continuam podendo ser
+      pagas depois.
+    </LinhaDeAjuste>
   );
 }
 

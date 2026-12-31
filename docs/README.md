@@ -9,7 +9,7 @@ contexto para quem (pessoa ou IA) for mexer nessas telas.
 | **Área do usuário** | | |
 | Página inicial | `/home` | [pagina-inicial.md](pagina-inicial.md) |
 | Agenda de inscrições | card na `/home` | [agenda.md](agenda.md) |
-| Ingresso | `/home` e `/minhasInscricoes` | [ingresso.md](ingresso.md) |
+| Ingresso | `/home`, `/minhasInscricoes` e página do evento | [ingresso.md](ingresso.md) |
 | Minhas Inscrições | `/minhasInscricoes` | [minhas-inscricoes.md](minhas-inscricoes.md) |
 | Eventos | `/historicoEventos` | [eventos.md](eventos.md) |
 | Página do evento | `/eventos/:id` | [pagina-do-evento.md](pagina-do-evento.md) |

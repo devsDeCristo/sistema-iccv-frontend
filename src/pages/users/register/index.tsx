@@ -1,657 +1,330 @@
-import Swal from 'sweetalert2';
-import {
-  useForm,
-  FormProvider,
-  Controller,
-  useFormContext,
-} from 'react-hook-form';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
-import { useQuery } from 'react-query';
-import { apiClient } from '../../../config/lib/axios/api-client';
+import { FormEvent, useEffect, useState } from 'react';
+import { Alert, Box, useMediaQuery } from '@mui/material';
+import { ErrorOutline } from '@mui/icons-material';
+import { FormProvider, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   iniciarSessao,
   isAdminPath,
   paginaDoEventoDeOrigem,
   takeRememberedRoute,
 } from '../../../auth/session';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
-import {
-  Box,
-  Button,
-  Checkbox,
-  Grid,
-  InputAdornment,
-  CircularProgress,
-  FormControlLabel,
-  FormHelperText,
-  Link,
-  Divider,
-  IconButton,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import { ArrowBack, Visibility, VisibilityOff } from '@mui/icons-material';
-
-import { Form, Section } from '../../../features/admin/users/components/form';
-import { NEW_PASSWORD_SCHEMA } from '../../../features/login/constants';
-import { NewPasswordFormType } from '../../../features/login/types';
 import { usePermission } from '../../../hooks/usePermission';
-import {
-  ENUM_OPTION_LEADERSHIP_POSITION,
-  REGISTER_USERS_SCHEMA,
-} from '../../../features/admin/users/constants';
-import { consentimentoParaEnvio } from '../../../features/admin/users/utils';
-import { RegisterUsersFormType } from '../../../types/user';
-import { formatCPF, removeMask } from '../../../utils';
 import { usePostCreateUser } from '../../../features/admin/users/api/postUser';
-import { Input } from '../../../components/input';
-import Logo from '../../../assets/logo-ic.svg?react';
+import { useGetIgrejasPublicas } from '../../../features/cadastro/api/getIgrejasPublicas';
+import {
+  CADASTRO_SCHEMA,
+  CadastroFormType,
+  Passo,
+  PASSOS,
+} from '../../../features/cadastro/constants';
+import {
+  cadastroParaEnvio,
+  valoresIniciais,
+} from '../../../features/cadastro/utils';
+import { PassoVoce } from '../../../features/cadastro/components/passoVoce';
+import { PassoContato } from '../../../features/cadastro/components/passoContato';
+import { PassoEndereco } from '../../../features/cadastro/components/passoEndereco';
+import { PassoIgreja } from '../../../features/cadastro/components/passoIgreja';
+import { PassoCuidado } from '../../../features/cadastro/components/passoCuidado';
+import { PassoAcesso } from '../../../features/cadastro/components/passoAcesso';
+import { MolduraDaEntrada } from '../../../features/login/components/molduraDaEntrada';
+import { Convite } from '../../../features/login/components/convite';
+import {
+  BotaoDaEntrada,
+  TituloDoPasso,
+  TrilhaDePassos,
+} from '../../../features/login/components/pecas';
+import { sobe } from '../../../features/login/components/estilos';
+import { senhaValida } from '../../../features/login/utils';
+import { useAbertura } from '../../../features/login/useAbertura';
+import type { Figura } from '../../../components/coroa/figuras';
+import type { Frase } from '../../../features/login/components/cenaDaCoroa/frases';
+
+const TITULOS: Record<Passo, [titulo: string, texto: string]> = {
+  [Passo.VOCE]: [
+    'Faça seu cadastro',
+    'Preencha seus dados uma única vez. Depois, a inscrição nos eventos leva poucos cliques.',
+  ],
+  [Passo.CONTATO]: [
+    'Como falamos com você?',
+    'É por aqui que chegam os avisos dos eventos e a recuperação da senha.',
+  ],
+  [Passo.ENDERECO]: [
+    'Onde você mora?',
+    'Comece pelo CEP. A gente preenche o resto.',
+  ],
+  [Passo.IGREJA]: [
+    'De qual igreja você é?',
+    'A igreja confirma o seu vínculo depois.',
+  ],
+  [Passo.CUIDADO]: [
+    'Podemos cuidar de você?',
+    'Esta parte é opcional. Se preferir, é só continuar.',
+  ],
+  [Passo.ACESSO]: [
+    'Crie a sua senha',
+    'Você vai entrar com o seu CPF e esta senha. Uma frase curta é fácil de lembrar e difícil de adivinhar.',
+  ],
+};
+
+/** No cadastro, estas figuras dizem outra coisa */
+const FRASES_DAQUI: Partial<Record<Figura, Frase>> = {
+  igreja: { antes: 'Sua igreja, sua', forte: 'família.', cor: 'lilas' },
+  aberto: { antes: 'Uma senha só', forte: 'sua.', cor: 'dourado' },
+};
+
+/** Os campos do passo, um embaixo do outro ou lado a lado em `.linha` */
+const campos = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2.5,
+  '& .linha': {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: 1.5,
+  },
+  '& .linha.cep': { gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
+  '& .linha.cidade': {
+    gridTemplateColumns: 'minmax(0, 2.2fr) minmax(0, 1fr)',
+  },
+};
 
 /**
- * O cadastro público pede a senha junto dos dados: é com ela que a pessoa
- * entra. As regras são as da redefinição de senha (8 a 72 caracteres, as duas
- * iguais) — o mesmo schema, para uma não andar diferente da outra.
+ * O cadastro público, em seis passos curtos. É um formulário só: voltar não
+ * perde nada, e o servidor recebe tudo de uma vez, no fim.
  */
-const CADASTRO_COM_SENHA = REGISTER_USERS_SCHEMA.and(NEW_PASSWORD_SCHEMA);
-type CadastroComSenha = RegisterUsersFormType & NewPasswordFormType;
-
-/** "Outra" no select: a igreja não está no sistema */
-const OUTRA = 'OUTRA';
-
-/** A escolha da igreja na inscrição: uma do sistema, ou "Outra" com o nome */
-interface EscolhaDaIgreja {
-  igreja: string;
-  outra: string;
-}
-
-/**
- * A igreja na inscrição: uma das igrejas do sistema, ou "Outra" com o nome. Entra
- * no lugar do campo "Igreja" do formulário (`campoDaIgreja`), que nas outras
- * telas é texto livre. A escolha vira um pedido para a igreja aceitar (em
- * Membros); "Outra" guarda só o nome, e quem administra uma igreja coloca a
- * pessoa nela depois. Depois da inscrição, a pessoa não troca a igreja sozinha.
- */
-function CampoDaIgreja({
-  valor,
-  onChange,
-  erro,
-  igrejas,
-  carregando,
-}: {
-  valor: EscolhaDaIgreja;
-  onChange: (valor: EscolhaDaIgreja) => void;
-  erro: boolean;
-  igrejas: { id: string; name: string }[];
-  carregando: boolean;
-}) {
-  const outra = valor.igreja === OUTRA;
-
-  return (
-    <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
-      <TextField
-        select
-        fullWidth
-        required
-        label="Igreja"
-        value={valor.igreja}
-        onChange={(evento) =>
-          onChange({ ...valor, igreja: evento.target.value })
-        }
-        error={erro && !valor.igreja}
-        helperText={
-          erro && !valor.igreja
-            ? 'Escolha a sua igreja'
-            : 'A igreja confirma o seu vínculo depois'
-        }
-        disabled={carregando}
-      >
-        {igrejas.map((igreja) => (
-          <MenuItem key={igreja.id} value={igreja.id}>
-            {igreja.name}
-          </MenuItem>
-        ))}
-        <MenuItem value={OUTRA}>Outra</MenuItem>
-      </TextField>
-      {outra && (
-        <TextField
-          fullWidth
-          required
-          autoFocus
-          label="Nome da sua igreja"
-          value={valor.outra}
-          onChange={(evento) =>
-            onChange({ ...valor, outra: evento.target.value })
-          }
-          inputProps={{ maxLength: 120 }}
-          error={erro && !valor.outra.trim()}
-          helperText={
-            erro && !valor.outra.trim() ? 'Escreva o nome da igreja' : ' '
-          }
-        />
-      )}
-    </Stack>
-  );
-}
-
-/**
- * A senha tem seção própria, fora do formulário de dados: ele é o mesmo da
- * edição e do painel, onde senha não se troca.
- */
-function SecaoDaSenha() {
-  const [mostrar, setMostrar] = useState(false);
-  const {
-    control,
-    formState: { errors },
-  } = useFormContext<CadastroComSenha>();
-
-  const alternar = (
-    <InputAdornment position="end">
-      <IconButton
-        aria-label="Mostrar ou esconder a senha"
-        onClick={() => setMostrar((atual) => !atual)}
-        onMouseDown={(evento) => evento.preventDefault()}
-      >
-        {mostrar ? <VisibilityOff /> : <Visibility />}
-      </IconButton>
-    </InputAdornment>
-  );
-
-  return (
-    <Box sx={{ mt: 4 }}>
-      <Section title="Senha de acesso">
-        <Grid item xs={12}>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: -1 }}>
-            Você vai entrar com o seu CPF e esta senha. Use pelo menos 8
-            caracteres — uma frase curta é mais fácil de lembrar e mais difícil
-            de adivinhar.
-          </Typography>
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <Controller
-            name="password"
-            control={control}
-            render={({ field: { onChange, value } }) => (
-              <Input
-                required
-                label="Senha"
-                autoComplete="new-password"
-                type={mostrar ? 'text' : 'password'}
-                value={value}
-                onChange={onChange}
-                error={!!errors.password}
-                errorMessage={errors.password?.message}
-                InputProps={{ endAdornment: alternar }}
-              />
-            )}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <Controller
-            name="confirmPassword"
-            control={control}
-            render={({ field: { onChange, value } }) => (
-              <Input
-                required
-                label="Digite a senha novamente"
-                autoComplete="new-password"
-                type={mostrar ? 'text' : 'password'}
-                value={value}
-                onChange={onChange}
-                error={!!errors.confirmPassword}
-                errorMessage={errors.confirmPassword?.message}
-              />
-            )}
-          />
-        </Grid>
-      </Section>
-    </Box>
-  );
-}
-
 function RegisterUser() {
-  const cpfLogin = sessionStorage.getItem('cadastro:cpf') || '';
-  // vindo do "Entrar com Google" sem cadastro: e-mail e nome da conta Google
-  const emailDoGoogle = sessionStorage.getItem('cadastro:email') || '';
-  const nomeDoGoogle = sessionStorage.getItem('cadastro:nome') || '';
-  const DEFAULT_VALUES: CadastroComSenha = {
-    fullName: nomeDoGoogle,
-    // o formulário tem o campo, e sem valor inicial o input nasce não
-    // controlado e troca de tipo na primeira digitada
-    badgeName: '',
-    cpf: formatCPF(cpfLogin) ? formatCPF(cpfLogin) : '',
-    birthday: null,
-    cellphone: '',
-    emergencyContact: '',
-    email: emailDoGoogle,
-    worker: 1,
-    profession: '',
-    zipCode: '',
-    street: '',
-    number: '',
-    neighborhood: '',
-    city: '',
-    state: '',
-    hypertensive: 0,
-    diabetes: 0,
-    sensitiveDataConsent: false,
-    consentimentoOriginal: false,
-    password: '',
-    confirmPassword: '',
-    notes: '',
-    leadershipPosition: '',
-    indicatedBy: '',
-    religion: '',
-    congregation: '',
-    pastorName: '',
-  };
   const navigate = useNavigate();
-  const theme = useTheme();
-  /**
-   * O aceite dos termos é marcado pela própria pessoa — "ao se cadastrar você
-   * concorda" não prova que ela aceitou. O servidor grava versão, data, IP e
-   * aparelho do aceite.
-   */
-  const [aceitouTermos, setAceitouTermos] = useState(false);
-  const [faltaAceite, setFaltaAceite] = useState(false);
-  const [igreja, setIgreja] = useState<EscolhaDaIgreja>({
-    igreja: '',
-    outra: '',
-  });
-  const [faltaIgreja, setFaltaIgreja] = useState(false);
-  // lista pública: a inscrição é antes de haver conta
-  const { data: igrejas = [], isLoading: carregandoIgrejas } = useQuery(
-    ['IGREJAS_PUBLICAS'],
-    () =>
-      apiClient
-        .get<{ id: string; name: string }[]>('/public/churches')
-        .then((resposta) => resposta.data),
-    { staleTime: 5 * 60_000 }
-  );
-  const escuro = theme.palette.mode === 'dark';
-
-  const methods = useForm<CadastroComSenha>({
-    resolver: zodResolver(CADASTRO_COM_SENHA),
-    defaultValues: DEFAULT_VALUES,
-  });
+  const semCadastro = !!useLocation().state?.semCadastro;
   const permission = usePermission();
+  // o teclado do celular subiria sozinho e esconderia o passo
+  const focaSozinho = useMediaQuery('(min-width: 900px)');
+  const { abrindo, encerrar } = useAbertura();
+
+  const [passo, setPasso] = useState<Passo>(Passo.VOCE);
+  const [recusas, setRecusas] = useState(0);
+  const [cpfJaExiste, setCpfJaExiste] = useState(false);
+  /** Terminou: o primeiro nome, para a boa-vinda */
+  const [boasVindas, setBoasVindas] = useState<string | null>(null);
+  const { data: igrejas = [] } = useGetIgrejasPublicas();
+
+  const methods = useForm<CadastroFormType>({
+    resolver: zodResolver(CADASTRO_SCHEMA),
+    defaultValues: valoresIniciais(),
+  });
+  const { watch, trigger, setFocus, setError, clearErrors } = methods;
+
+  // cada passo é conferido no "Continuar"; ao corrigir o campo, o aviso sai
+  useEffect(() => {
+    const inscricao = watch((_, { name }) => {
+      if (!name) return;
+      clearErrors(name);
+      encerrar();
+      if (name === 'cpf') setCpfJaExiste(false);
+    });
+    return () => inscricao.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch, clearErrors]);
+
   /**
    * Veio da página pública de um evento: a seta volta para ela, e o "Entrar"
    * volta para ela com o modal de login aberto — e não para a tela de login,
    * que tirava a pessoa do evento.
    */
   const eventoDeOrigem = paginaDoEventoDeOrigem();
+  const entrar = eventoDeOrigem
+    ? { para: eventoDeOrigem, estado: { entrar: true } }
+    : { para: '/login' };
 
-  const { mutate: mutatePostCreateUser, isLoading } = usePostCreateUser({
+  const vaiPara = (novo: Passo) => {
+    setPasso(novo);
+    const [primeiro] = PASSOS[novo].campos;
+    // depois de o passo aparecer: antes disso o campo ainda não existe
+    if (focaSozinho && novo !== Passo.CUIDADO) {
+      setTimeout(() => setFocus(primeiro), 80);
+    }
+  };
+  const recusa = () => setRecusas((quantas) => quantas + 1);
+
+  const { mutate: criarCadastro, isLoading } = usePostCreateUser({
     onSuccess: (response: any) => {
-      methods.reset(DEFAULT_VALUES);
+      setBoasVindas(response.user.fullName?.trim().split(' ')[0] ?? '');
       iniciarSessao(response.access_token, response.user);
-
-      Swal.fire({
-        title: 'Cadastro efetuado com sucesso',
-        text: 'Tudo certo! Agora você já pode se inscrever nos eventos.',
-        icon: 'success',
-        confirmButtonText: 'Continuar',
-      }).then(() => {
-        // quem chegou pelo link de um evento volta para ele, como no login.
-        // Conta nova não é de painel: rota de admin guardada não vale
-        const rotaGuardada = takeRememberedRoute();
-        navigate(
-          rotaGuardada && !isAdminPath(rotaGuardada) ? rotaGuardada : '/home'
-        );
-      });
     },
     onError: (error: any) => {
-      Swal.fire({
-        title: 'Erro ao cadastrar',
-        // queda de rede não traz `response`: sem o encadeamento opcional o
-        // próprio tratamento de erro quebrava e a pessoa não via aviso nenhum
-        text:
-          error?.response?.data?.message ??
-          'Não foi possível concluir o cadastro. Tente novamente em instantes.',
-        icon: 'error',
-      });
+      recusa();
+      if (error?.response?.status !== 409) return;
+
+      const mensagem: string = error.response.data?.message ?? '';
+      if (/e-mail/i.test(mensagem)) {
+        vaiPara(Passo.CONTATO);
+        // o passo novo monta os campos antes de receber o aviso
+        setTimeout(() => setError('email', { message: mensagem }), 100);
+        return;
+      }
+      setCpfJaExiste(true);
     },
   });
 
-  function onSubmitForm(data: CadastroComSenha) {
-    if (!igreja.igreja || (igreja.igreja === OUTRA && !igreja.outra.trim())) {
-      setFaltaIgreja(true);
-      toast.error('Escolha a sua igreja, ou "Outra" com o nome dela.');
+  const enviar = methods.handleSubmit(
+    (cadastro) => criarCadastro(cadastroParaEnvio(cadastro, igrejas)),
+    (erros) => {
+      recusa();
+      const comErro = PASSOS.findIndex(({ campos: doPasso }) =>
+        doPasso.some((campo) => campo in erros)
+      );
+      if (comErro >= 0 && comErro !== passo) setPasso(comErro);
+    }
+  );
+
+  const continuar = async (event: FormEvent) => {
+    event.preventDefault();
+    if (isLoading) return;
+    encerrar();
+    if (passo === Passo.ACESSO) {
+      enviar();
       return;
     }
-    if (!aceitouTermos) {
-      setFaltaAceite(true);
-      toast.error('Para criar o cadastro, aceite os Termos de Uso.');
-      return;
-    }
-
-    const {
-      sensitiveDataConsent: _consentimento,
-      consentimentoOriginal: _original,
-      // a confirmação só serve à tela: vai a senha, uma vez
-      confirmPassword: _confirmacao,
-      ...valores
-    } = data;
-    const formatData = {
-      ...valores,
-      ...consentimentoParaEnvio(data),
-      acceptedTerms: true,
-      worker: !!data.worker,
-      hypertensive: !!data.hypertensive,
-      diabetes: !!data.diabetes,
-      cellphone: removeMask(data.cellphone),
-      cpf: removeMask(data.cpf),
-      emergencyContact: data.emergencyContact
-        ? removeMask(data.emergencyContact)
-        : undefined,
-      profession: data.profession,
-      zipCode: data.zipCode === '' ? undefined : data.zipCode,
-      street: data.street === '' ? undefined : data.street,
-      number: data.number === '' ? undefined : data.number,
-      indicatedBy: data.indicatedBy === '' ? undefined : data.indicatedBy,
-      religion: data.religion === '' ? undefined : data.religion,
-      pastorName: data.pastorName === '' ? undefined : data.pastorName,
-      notes: data.notes === '' ? undefined : data.notes,
-      leadershipPosition:
-        data.leadershipPosition ===
-          ENUM_OPTION_LEADERSHIP_POSITION.NOT_POSITION ||
-        data.leadershipPosition === ''
-          ? undefined
-          : data.leadershipPosition,
-      role: 5,
-      // a senha escolhida; o servidor guarda só o hash
-      password: data.password,
-      // a igreja é um pedido, que ela aceita em Membros; "Outra" vai só o
-      // nome. O campo de texto de antes (`congregation`) segue com o nome.
-      ...(igreja.igreja === OUTRA
-        ? {
-            otherChurchName: igreja.outra.trim(),
-            congregation: igreja.outra.trim(),
-          }
-        : {
-            requestedChurchId: igreja.igreja,
-            congregation: igrejas.find((i) => i.id === igreja.igreja)?.name,
-          }),
-    };
-
-    mutatePostCreateUser(formatData);
-  }
-
-  /**
-   * O formulário tem quatro blocos e passa da dobra: sem este aviso, quem erra
-   * um campo lá em cima clica em "Criar cadastro" e a tela parece não responder.
-   * O foco no primeiro erro é do react-hook-form; o aviso diz o porquê do pulo.
-   */
-  function onInvalidForm() {
-    toast.error('Confira os campos destacados para concluir o cadastro.');
-  }
-
-  const styles = {
-    raiz: {
-      minHeight: '100vh',
-      // no celular a barra do navegador come parte da 100vh e corta o rodapé
-      '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
-      display: 'flex',
-      justifyContent: 'center',
-      backgroundColor: 'background.default',
-      px: { xs: 2, sm: 4 },
-      py: { xs: 3, sm: 6 },
-    },
-    coluna: {
-      width: '100%',
-      // largura de leitura para o formulário: acima disso os campos de uma
-      // coluna só esticam e o olho perde a ligação entre rótulo e campo
-      maxWidth: 880,
-    },
-    topo: {
-      minHeight: 34,
-      mb: { xs: 1, sm: 1.5 },
-    },
-    cabecalho: {
-      alignItems: 'center',
-      textAlign: 'center',
-      mb: { xs: 3, sm: 4 },
-    },
-    marca: {
-      width: { xs: 38, md: 46 },
-      height: 'auto',
-    },
-    logo: {
-      width: '100%',
-      height: '100%',
-      fill: theme.palette.primary.main,
-    },
-    sobrenome: {
-      color: 'text.secondary',
-      fontSize: { xs: '0.7rem', sm: '0.8rem' },
-      fontWeight: 600,
-      letterSpacing: '1.6px',
-      textTransform: 'uppercase',
-      mt: 1,
-    },
-    titulo: {
-      fontWeight: 600,
-      fontSize: { xs: '1.75rem', md: '2.125rem' },
-      letterSpacing: '-0.5px',
-      lineHeight: 1.15,
-      mt: { xs: 1.5, sm: 2 },
-    },
-    subtitulo: {
-      color: 'text.secondary',
-      fontSize: { xs: '0.875rem', md: '0.9375rem' },
-      lineHeight: 1.6,
-      mt: 1,
-      // o texto não acompanha a largura do cartão: linha curta lê melhor
-      maxWidth: 520,
-    },
-    /**
-     * Aqui o cartão existe nos dois tamanhos de tela, ao contrário do login: o
-     * formulário é longo e precisa de uma borda visível que diga onde ele
-     * começa e onde termina dentro da página.
-     */
-    cartao: {
-      backgroundColor: 'background.paperSecondary',
-      borderRadius: 4,
-      p: { xs: 2.5, sm: 4 },
-      boxShadow: escuro
-        ? `0 24px 50px ${alpha('#000000', 0.5)}`
-        : `0 24px 50px ${alpha('#1C0F4D', 0.14)}`,
-    },
-    obrigatorio: {
-      color: 'text.secondary',
-      fontSize: '0.8125rem',
-    },
-    /**
-     * No celular o botão ocupa a linha inteira e vem primeiro; no desktop ele
-     * fica à direita, no fim do caminho de leitura do formulário.
-     */
-    acoes: {
-      display: 'flex',
-      flexDirection: { xs: 'column-reverse', sm: 'row' },
-      alignItems: { xs: 'stretch', sm: 'center' },
-      justifyContent: 'space-between',
-      gap: 2,
-      mt: 3,
-    },
-    enviar: {
-      height: 46,
-      px: 4,
-      fontSize: '0.9375rem',
-      fontWeight: 600,
-      letterSpacing: '0.2px',
-      alignSelf: { sm: 'flex-end' },
-    },
-    rodape: {
-      justifyContent: 'center',
-      alignItems: 'center',
-      mt: 3,
-    },
-    entrar: {
-      fontWeight: 600,
-      minWidth: 'auto',
-      px: 0.75,
-      // o tema capitaliza todo botão; aqui o texto continua a frase
-      textTransform: 'none',
-    },
-    copyright: {
-      color: 'text.secondary',
-      fontSize: '0.75rem',
-      textAlign: 'center',
-      lineHeight: 1.7,
-      mt: 3,
-    },
+    const certo = await trigger(PASSOS[passo].campos, { shouldFocus: true });
+    if (certo) vaiPara(passo + 1);
+    else recusa();
   };
 
-  return (
-    <Box sx={styles.raiz}>
-      <Box sx={styles.coluna}>
-        <Box sx={styles.topo}>
-          {/* Quem chega pelo login não tem para onde voltar dentro do app — a
-              saída dele é o "Já tem cadastro?" no rodapé. A seta só faz sentido
-              para quem já está autenticado e abriu esta tela de dentro, ou
-              para quem veio da página de um evento. */}
-          {(permission || eventoDeOrigem) && (
-            <IconButton
-              onClick={() => {
-                if (!eventoDeOrigem) return navigate(-1);
-                // desistiu do cadastro: a inscrição não fica guardada para
-                // um login de outra hora (o modal guarda de novo se abrir)
-                takeRememberedRoute();
-                navigate(eventoDeOrigem);
-              }}
-              size="small"
-              aria-label="Voltar"
-            >
-              <ArrowBack fontSize="small" />
-            </IconButton>
-          )}
-        </Box>
+  /**
+   * No primeiro passo só há para onde voltar se a pessoa já estava autenticada
+   * e abriu o cadastro de dentro, ou se veio da página de um evento. Quem chega
+   * pelo login sai pelo "Já tem cadastro?".
+   */
+  const podeVoltar = passo > Passo.VOCE || !!permission || !!eventoDeOrigem;
+  const voltar = () => {
+    if (passo > Passo.VOCE) vaiPara(passo - 1);
+    else if (!eventoDeOrigem) navigate(-1);
+    else {
+      // desistiu do cadastro: a inscrição não fica guardada para um login de
+      // outra hora (o modal guarda de novo se abrir)
+      takeRememberedRoute();
+      navigate(eventoDeOrigem);
+    }
+  };
 
-        <Stack sx={styles.cabecalho}>
-          <Box sx={styles.marca}>
-            <Logo style={styles.logo} />
+  const terminar = () => {
+    // quem chegou pelo link de um evento volta para ele, como no login. Conta
+    // nova não é de painel: rota de admin guardada não vale
+    const rotaGuardada = takeRememberedRoute();
+    navigate(
+      rotaGuardada && !isAdminPath(rotaGuardada) ? rotaGuardada : '/home'
+    );
+  };
+
+  const [nome, nomeDoCracha, rua, cidade, senha, repetida] = watch([
+    'fullName',
+    'badgeName',
+    'street',
+    'city',
+    'password',
+    'confirmPassword',
+  ]);
+  const figuraDoPasso: Record<Passo, Figura> = {
+    [Passo.VOCE]: abrindo ? 'purim' : 'cracha',
+    [Passo.CONTATO]: 'celular',
+    [Passo.ENDERECO]: rua && cidade ? 'casa' : 'pino',
+    [Passo.IGREJA]: 'igreja',
+    [Passo.CUIDADO]: 'saude',
+    [Passo.ACESSO]: senhaValida(senha, repetida) ? 'fechado' : 'aberto',
+  };
+  const pronto = boasVindas !== null;
+  let figura = figuraDoPasso[passo];
+  if (pronto) figura = 'purim';
+  else if (isLoading) figura = 'giro';
+
+  const [titulo, texto] = TITULOS[passo];
+  const trouxemos = watch('cpf') ? 'o seu CPF' : 'o seu nome e o seu e-mail';
+
+  return (
+    <MolduraDaEntrada
+      larga
+      passo={pronto ? PASSOS.length : passo}
+      cena={{
+        figura,
+        frase: FRASES_DAQUI[figura],
+        nomeNoCracha: nomeDoCracha?.trim() || nome.trim().split(' ')[0],
+        recusas,
+      }}
+    >
+      {pronto ? (
+        <Box role="status">
+          <TituloDoPasso
+            titulo={
+              boasVindas
+                ? `Que bom ter você, ${boasVindas}!`
+                : 'Que bom ter você!'
+            }
+          >
+            Seu cadastro está pronto. Agora você já pode se inscrever nos
+            eventos.
+          </TituloDoPasso>
+          <BotaoDaEntrada
+            type="button"
+            autoFocus
+            onClick={terminar}
+            sx={{ mt: 0 }}
+          >
+            Continuar
+          </BotaoDaEntrada>
+        </Box>
+      ) : (
+        <FormProvider {...methods}>
+          <TrilhaDePassos
+            passo={passo}
+            total={PASSOS.length}
+            situacao={`${passo + 1} de ${PASSOS.length}: ${PASSOS[passo].nome}`}
+            aoVoltar={podeVoltar ? voltar : undefined}
+            ocupada={isLoading}
+            inicio="Criar cadastro"
+          />
+          {/* a chave refaz o passo inteiro: cada um entra subindo */}
+          <Box component="form" noValidate onSubmit={continuar} key={passo}>
+            <TituloDoPasso titulo={titulo}>{texto}</TituloDoPasso>
+
+            <Box sx={{ ...campos, ...sobe(2) }}>
+              {passo === Passo.VOCE && semCadastro && (
+                <Alert
+                  severity="warning"
+                  icon={<ErrorOutline />}
+                  sx={{ lineHeight: 1.45 }}
+                >
+                  <strong>Você ainda não tem cadastro.</strong> Já trouxemos{' '}
+                  {trouxemos}. É só completar o resto.
+                </Alert>
+              )}
+              {passo === Passo.VOCE && <PassoVoce />}
+              {passo === Passo.CONTATO && <PassoContato />}
+              {passo === Passo.ENDERECO && <PassoEndereco />}
+              {passo === Passo.IGREJA && <PassoIgreja />}
+              {passo === Passo.CUIDADO && <PassoCuidado />}
+              {passo === Passo.ACESSO && (
+                <PassoAcesso cpfJaExiste={cpfJaExiste} entrar={entrar} />
+              )}
+            </Box>
+
+            <BotaoDaEntrada ocupado={isLoading && 'Criando'} sx={sobe(3)}>
+              {passo === Passo.ACESSO ? 'Criar cadastro' : 'Continuar'}
+            </BotaoDaEntrada>
           </Box>
 
-          <Typography sx={styles.sobrenome}>ICCV Eventos</Typography>
-
-          <Typography component="h1" sx={styles.titulo}>
-            Faça seu cadastro
-          </Typography>
-
-          <Typography sx={styles.subtitulo}>
-            Preencha seus dados uma única vez. Com o cadastro pronto, sua
-            inscrição nos próximos eventos leva poucos cliques.
-          </Typography>
-        </Stack>
-
-        <Box sx={styles.cartao}>
-          <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit(onSubmitForm, onInvalidForm)}>
-              <Form
-                campoDaIgreja={
-                  <CampoDaIgreja
-                    valor={igreja}
-                    onChange={setIgreja}
-                    erro={faltaIgreja}
-                    igrejas={igrejas}
-                    carregando={carregandoIgrejas}
-                  />
-                }
-              />
-              <SecaoDaSenha />
-
-              <Box sx={{ mt: 3 }}>
-                <FormControlLabel
-                  sx={{ alignItems: 'flex-start', m: 0 }}
-                  control={
-                    <Checkbox
-                      checked={aceitouTermos}
-                      onChange={(evento) => {
-                        setAceitouTermos(evento.target.checked);
-                        if (evento.target.checked) setFaltaAceite(false);
-                      }}
-                      sx={{ mt: -0.75 }}
-                    />
-                  }
-                  label={
-                    <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
-                      Li e aceito os{' '}
-                      <Link
-                        component={RouterLink}
-                        to="/termos"
-                        target="_blank"
-                        rel="noopener"
-                        sx={{ fontWeight: 600 }}
-                      >
-                        Termos de Uso
-                      </Link>
-                      . Se este cadastro for de menor de idade, declaro ser o
-                      responsável legal por ele.
-                    </Typography>
-                  }
-                />
-                {faltaAceite && (
-                  <FormHelperText error sx={{ ml: 4.5 }}>
-                    É preciso aceitar os Termos de Uso para criar o cadastro.
-                  </FormHelperText>
-                )}
-              </Box>
-
-              <Divider sx={{ mt: 3 }} />
-
-              <Box sx={styles.acoes}>
-                <Typography sx={styles.obrigatorio}>
-                  Os campos marcados com * são obrigatórios.
-                </Typography>
-
-                <Button
-                  variant="contained"
-                  type="submit"
-                  sx={styles.enviar}
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <CircularProgress size={20} color="inherit" />
-                  ) : (
-                    'Criar cadastro'
-                  )}
-                </Button>
-              </Box>
-            </form>
-          </FormProvider>
-        </Box>
-
-        {!permission && (
-          <Stack direction="row" spacing={0.5} sx={styles.rodape}>
-            <Typography variant="body2" color="text.secondary">
-              Já tem cadastro?
-            </Typography>
-            <Button
-              variant="text"
-              sx={styles.entrar}
-              onClick={() =>
-                eventoDeOrigem
-                  ? navigate(eventoDeOrigem, { state: { entrar: true } })
-                  : navigate('/login')
-              }
-            >
-              Entrar
-            </Button>
-          </Stack>
-        )}
-
-        <Typography sx={styles.copyright}>
-          © 2026 Igreja de Cristo Cidade Verde.
-          <br /> Todos os direitos reservados.
-        </Typography>
-      </Box>
-    </Box>
+          {passo === Passo.VOCE && !permission && (
+            <Convite
+              pergunta="Já tem cadastro?"
+              acao="Entrar"
+              {...entrar}
+              sx={{ justifyContent: 'center', mt: 1.5, ...sobe(4) }}
+            />
+          )}
+        </FormProvider>
+      )}
+    </MolduraDaEntrada>
   );
 }
 

@@ -1,497 +1,492 @@
+import { useMemo, useState } from 'react';
 import {
   Box,
-  Card,
-  Chip,
+  Button,
   IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Stack,
+  Skeleton,
   Tooltip,
   Typography,
+  useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { ReactNode, useState } from 'react';
+import {
+  Add,
+  FileDownloadOutlined,
+  MoreVert,
+  PublishedWithChangesOutlined,
+} from '@mui/icons-material';
 import {
   DataGrid,
   GridColDef,
-  GridGetRowsToExportParams,
-  GridRowId,
   GridRowSelectionModel,
-  GridToolbar,
-  gridFilteredSortedRowIdsSelector,
+  GridSortModel,
   ptBR,
-  selectedGridRowsSelector,
+  useGridApiRef,
 } from '@mui/x-data-grid';
-import { useNavigate } from 'react-router-dom';
-import { useGetEvents } from '../api/getEvents';
+import { Link } from 'react-router-dom';
+import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
+import { EsqueletoDaTabela } from '../../../../components/esqueletoDaTabela';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { dataGridSx } from '../../../../components/listPageStyles';
+import { Buscando } from '../../../../components/loading';
+import { useFiltroSalvo } from '../../../../hooks/useFiltroSalvo';
+import { useRole } from '../../../../hooks/useRole';
 import { formatDate, semAcento } from '../../../../utils';
 import {
-  ContentCopyOutlined,
-  InsertChartOutlined,
-  DeleteOutline,
-  EditNoteOutlined,
-  PublishedWithChangesOutlined,
-  MoreVert,
-  LoginOutlined,
-  WebOutlined,
-} from '@mui/icons-material';
-import { useRole } from '../../../../hooks/useRole';
-import { Role } from '../../../../constants/roles';
-import CustomChip from '../../../../components/customChip';
-import {
-  EventPeriodFilter,
-  EventStatus,
-  EventStatusFilter,
-  EventType,
-} from '../types';
+  linhaDoPicote,
+  sombraDoIngresso,
+} from '../../../events/components/ingresso';
+import { useGetEvents } from '../api/getEvents';
+import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../constants';
+import { Event, EventPeriodFilter, EventStatusFilter } from '../types';
 import { faseDoEvento } from '../utils/eventStatus';
-import {
-  EVENT_STATUS_LABELS,
-  EVENT_TYPE_LABELS,
-  ICONE_DO_TIPO,
-} from '../constants';
-import { ModuloDoEvento, moduloAtivo } from '../eventModules';
-import {
-  cardTabelaSx,
-  dataGridSx,
-} from '../../../../components/listPageStyles';
-import { EventoParaApagar, ModalDeleteEvent } from './modalDeleteEvent';
+import { estruturaDoEvento, periodoCurto } from '../utils/naLista';
+import { BarraDaLista } from './barraDaLista';
+import { CartaoDoEvento } from './cartaoDoEvento';
+import { FiltrosDaLista, VisaoDaLista } from './filtrosDaLista';
+import { JanelaDoEvento, MenuDoEvento } from './menuDoEvento';
+import { ModalClonarEvento } from './modalClonarEvento';
+import { ModalDeleteEvent } from './modalDeleteEvent';
+import { ModalRelatorioDeInscricoes } from './modalRelatorioDeInscricoes';
 import { ModalStatusEmMassa } from './modalStatusEmMassa';
-import { EventoParaClonar, ModalClonarEvento } from './modalClonarEvento';
 import {
-  EventoDoRelatorio,
-  ModalRelatorioDeInscricoes,
-} from './modalRelatorioDeInscricoes';
-import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
+  CapaNaLista,
+  FaseDoEvento,
+  InscritosDoEvento,
+  SeloDoStatus,
+} from './pecasDaLista';
 
-type AcaoDoEvento = {
-  rotulo: string;
-  icone: ReactNode;
-  cor: string;
-  aoClicar: () => void;
+const ehTexto = (valor: unknown): valor is string => typeof valor === 'string';
+
+/** Só passa a lista de opções que ainda existem; senão o filtro volta ao padrão */
+const listaDe =
+  <T extends string>(opcoes: T[]) =>
+  (valor: unknown): valor is T[] =>
+    Array.isArray(valor) && valor.every((item) => opcoes.includes(item));
+
+const ehStatus = listaDe<EventStatusFilter>(['active', 'inactive', 'test']);
+const ehPeriodo = listaDe<EventPeriodFilter>([
+  'ongoing',
+  'upcoming',
+  'finished',
+]);
+const ehVisao = (valor: unknown): valor is VisaoDaLista =>
+  valor === 'cards' || valor === 'tabela';
+
+const ORDEM_DA_FASE = { ongoing: 0, upcoming: 1, finished: 2 };
+
+/** O que acontece agora, os próximos e os encerrados, do mais perto ao longe */
+function naOrdem(a: Event, b: Event) {
+  const [faseA, faseB] = [faseDoEvento(a), faseDoEvento(b)];
+  if (faseA !== faseB) return ORDEM_DA_FASE[faseA] - ORDEM_DA_FASE[faseB];
+  const diferenca =
+    new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+  return faseA === 'finished' ? -diferenca : diferenca;
+}
+
+const GRADE = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 310px), 1fr))',
+  gap: 2,
 };
 
-/**
- * As ações da linha, num menu só.
- *
- * Em botões soltos a coluna crescia a cada ação nova e três ícones coloridos
- * lado a lado disputavam a atenção com os dados da tabela. Nos três pontos cada
- * ação ganha nome escrito, e a cor volta a ser o que separa uma da outra — não
- * o que grita na linha inteira.
- */
-function AcoesDoEvento({ acoes }: { acoes: AcaoDoEvento[] }) {
-  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+/** As linhas viram uma grade de ingressos; as medidas do DataGrid saem */
+const emCardsSx = {
+  '& .MuiDataGrid-main': { overflow: 'visible' },
+  '& .MuiDataGrid-columnHeaders': { display: 'none' },
+  '& .MuiDataGrid-virtualScroller': {
+    height: 'auto !important',
+    overflow: 'visible !important',
+  },
+  '& .MuiDataGrid-virtualScrollerContent': {
+    width: '100% !important',
+    height: 'auto !important',
+    minHeight: '0 !important',
+  },
+  '& .MuiDataGrid-virtualScrollerRenderZone': {
+    ...GRADE,
+    position: 'static',
+    transform: 'none !important',
+    width: '100%',
+  },
+};
 
+function EsqueletoEmTabela() {
   return (
-    <>
-      <Tooltip title="Ações">
-        <IconButton
-          size="medium"
-          aria-label="Ações do evento"
-          onClick={(evento) => setAncora(evento.currentTarget)}
-        >
-          <MoreVert />
-        </IconButton>
-      </Tooltip>
-
-      <Menu
-        anchorEl={ancora}
-        open={!!ancora}
-        onClose={() => setAncora(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
-        {acoes.map((acao) => (
-          <MenuItem
-            key={acao.rotulo}
-            onClick={() => {
-              setAncora(null);
-              acao.aoClicar();
-            }}
-          >
-            <ListItemIcon sx={{ color: acao.cor, minWidth: 34 }}>
-              {acao.icone}
-            </ListItemIcon>
-            <ListItemText primaryTypographyProps={{ fontSize: 14 }}>
-              {acao.rotulo}
-            </ListItemText>
-          </MenuItem>
-        ))}
-      </Menu>
-    </>
+    <EsqueletoDaTabela
+      colunas={[
+        { largura: 48 },
+        { figura: [52, 40], texto: 2 },
+        { largura: 184, texto: 2 },
+        { largura: 148, texto: 1 },
+        { largura: 172, texto: 2 },
+        { largura: 96, selos: 1 },
+        { largura: 56, botoes: 1 },
+      ]}
+    />
   );
 }
 
-const getSelectedRowsToExport = ({
-  apiRef,
-}: GridGetRowsToExportParams): GridRowId[] => {
-  const selectedRowIds = selectedGridRowsSelector(apiRef);
+function EsqueletoEmIngressos() {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        ...GRADE,
+        height: 1,
+        overflow: 'hidden',
+        maskImage: 'linear-gradient(#000 60%, transparent)',
+      }}
+    >
+      {Array.from({ length: 6 }, (_, i) => (
+        <Box
+          key={i}
+          sx={{
+            height: 372,
+            borderRadius: '14px',
+            overflow: 'hidden',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <Skeleton variant="rectangular" height={112} />
+          <Box sx={{ px: 2, py: 1.5 }}>
+            {['36%', '60%', '72%', '48%', '40%'].map((largura) => (
+              <Skeleton key={largura} width={largura} height={26} />
+            ))}
+            <Skeleton height={16} />
+            <Skeleton variant="rounded" width={72} height={24} sx={{ mt: 5 }} />
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
-  if (selectedRowIds.size > 0) {
-    return Array.from(selectedRowIds.keys());
-  }
-
-  return gridFilteredSortedRowIdsSelector(apiRef);
-};
-/** O status que cada opção do filtro quer */
-const STATUS_DO_FILTRO: Record<EventStatusFilter, EventStatus> = {
-  active: 'ACTIVE',
-  inactive: 'INACTIVE',
-  test: 'TEST',
-};
-
-/** Os módulos ligados no evento, com a contagem de cada um */
-const modulosDaLinha = (row: any) =>
-  [
-    { chave: 'bedrooms', quantos: row.bedroom ?? 0, nome: 'quartos' },
-    { chave: 'teams', quantos: row.team ?? 0, nome: 'equipes' },
-    { chave: 'transport', quantos: row.transport ?? 0, nome: 'transportes' },
-  ].filter(({ chave }) => moduloAtivo(row.data, chave as ModuloDoEvento));
-
-function List({
-  search,
-  status = [],
-  period = [],
-  churchId = 'all',
-}: {
-  search: string;
-  /** Os status marcados; vazio é todos */
-  status?: EventStatusFilter[];
-  /** Os períodos marcados (já passou, acontecendo, futuro); vazio é todos */
-  period?: EventPeriodFilter[];
-  /** 'all' = todas. Só o super admin recebe evento de mais de uma igreja */
-  churchId?: string;
-}) {
-  const navigate = useNavigate();
+/**
+ * Os eventos de uma igreja em ingressos ou em tabela: o mesmo DataGrid nas duas
+ * visões, para busca, colunas, filtros, marcados e exportação serem os mesmos.
+ */
+export function List({ churchId }: { churchId: string }) {
   const theme = useTheme();
-  const { isDev, isSuperAdmin, isAdmin, perfilNaIgreja, adminDoEvento } =
-    useRole();
-  /** marcados na tabela: alimentam a barra flutuante e a exportação */
-  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
-  const [statusAberto, setStatusAberto] = useState(false);
-  const [eventoParaApagar, setEventoParaApagar] =
-    useState<EventoParaApagar | null>(null);
-  const [eventoParaClonar, setEventoParaClonar] =
-    useState<EventoParaClonar | null>(null);
-  const [eventoDoRelatorio, setEventoDoRelatorio] =
-    useState<EventoDoRelatorio | null>(null);
-  const { data: eventData, isLoading } = useGetEvents({ painel: true });
-  const events = Array.isArray(eventData) ? eventData : [];
-  const filteredData = events.filter((event: any) => {
-    const matchesSearch = semAcento(event.name).includes(semAcento(search));
-    const matchesStatus =
-      !status.length ||
-      status.some((opcao) => event.status === STATUS_DO_FILTRO[opcao]);
-    const matchesPeriod =
-      !period.length || period.includes(faseDoEvento(event));
-    const matchesChurch = churchId === 'all' || event.church?.id === churchId;
+  const celular = useMediaQuery(theme.breakpoints.down('sm'));
+  const { isAdmin } = useRole();
+  const apiRef = useGridApiRef();
+  const { data, isLoading, isError, refetch } = useGetEvents({ painel: true });
 
-    return matchesSearch && matchesStatus && matchesPeriod && matchesChurch;
-  });
-  const columns: GridColDef[] = [
-    // o tipo primeiro: é por ele que se bate o olho na lista (cursilho, retiro)
+  // ficam salvos: quem volta depois de abrir um evento acha a lista como deixou
+  const [busca, setBusca] = useFiltroSalvo('eventos:busca', '', ehTexto);
+  // lista vazia é "todos": os dois filtros aceitam mais de uma opção
+  const [status, setStatus] = useFiltroSalvo<EventStatusFilter[]>(
+    'eventos:status:multiplo',
+    ['active'],
+    ehStatus
+  );
+  const [periodo, setPeriodo] = useFiltroSalvo<EventPeriodFilter[]>(
+    'eventos:periodo',
+    [],
+    ehPeriodo
+  );
+  const [visao, setVisao] = useFiltroSalvo<VisaoDaLista>(
+    'eventos:visao',
+    'cards',
+    ehVisao
+  );
+  const emCards = visao === 'cards';
+  const [ordem, setOrdem] = useState<GridSortModel>([]);
+  const [selecionados, setSelecionados] = useState<GridRowSelectionModel>([]);
+  const [mudandoStatus, setMudandoStatus] = useState(false);
+  const [menu, setMenu] = useState<{
+    event: Event;
+    ancora: HTMLElement;
+  } | null>(null);
+  const [janela, setJanela] = useState<{
+    qual: JanelaDoEvento;
+    event: Event;
+  } | null>(null);
+  const naJanela = (qual: JanelaDoEvento) =>
+    janela?.qual === qual ? janela.event : null;
+  const fecharJanela = () => setJanela(null);
+
+  const daIgreja = useMemo(
+    () =>
+      (Array.isArray(data) ? data : [])
+        .filter(({ church }) => church?.id === churchId)
+        .sort(naOrdem),
+    [data, churchId]
+  );
+  const visiveis = useMemo(
+    () =>
+      daIgreja.filter(
+        (event) =>
+          semAcento(event.name).includes(semAcento(busca.trim())) &&
+          (!status.length ||
+            status.some((s) => s === event.status.toLowerCase())) &&
+          (!periodo.length || periodo.includes(faseDoEvento(event)))
+      ),
+    [daIgreja, busca, status, periodo]
+  );
+  const marcados = daIgreja.filter(({ id }) => selecionados.includes(id));
+
+  const columns: GridColDef<Event>[] = [
+    {
+      field: 'name',
+      headerName: 'Evento',
+      flex: 1,
+      minWidth: celular ? 160 : 240,
+      renderCell: ({ row }) => (
+        <Box
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}
+        >
+          <CapaNaLista
+            event={row}
+            logo={32}
+            sx={{
+              display: { xs: 'none', sm: 'grid' },
+              width: 52,
+              height: 40,
+              borderRadius: 2,
+            }}
+          />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              component={Link}
+              to={`/admin/eventos/${row.id}/detalhes/usuarios`}
+              sx={{
+                display: 'block',
+                fontSize: 14,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                color: 'inherit',
+                textDecoration: 'none',
+                overflowWrap: 'anywhere',
+                '&:hover': { color: 'primary.main' },
+              }}
+            >
+              {row.name}
+            </Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {celular
+                ? periodoCurto(row)
+                : EVENT_TYPE_LABELS[row.type ?? 'CURSILHO']}
+            </Typography>
+          </Box>
+        </Box>
+      ),
+    },
     {
       field: 'type',
       headerName: 'Tipo',
-      // o ícone ocupa espaço: com 100px "Cursilho" cortava
-      width: 124,
-      align: 'center',
-      headerAlign: 'center',
-      // o nome do tipo, que é o que o filtro e a ordenação comparam
-      valueGetter: (params) =>
-        EVENT_TYPE_LABELS[params.row.type as EventType] ?? 'Cursilho',
-      renderCell: (params) => {
-        // sem tipo (eventos antigos) vale o Cursilho
-        const tipo: EventType = params.row.type ?? 'CURSILHO';
-        const Icone = ICONE_DO_TIPO[tipo] ?? ICONE_DO_TIPO.CURSILHO;
-        return (
-          <Chip
-            icon={<Icone />}
-            label={params.value}
-            size="small"
-            color="secondary"
-            // o small encosta o ícone na borda (4px); 8px dá respiro
-            sx={{ fontWeight: 600, '& .MuiChip-icon': { ml: 1 } }}
-          />
-        );
-      },
+      width: 104,
+      // sem tipo (eventos antigos) vale o Cursilho
+      valueGetter: ({ row }) => EVENT_TYPE_LABELS[row.type ?? 'CURSILHO'],
     },
-    // sem coluna de igreja: a lista é sempre de uma igreja, a do seletor —
-    // e o super admin vê exatamente o que o admin dela vê
-    { field: 'name', headerName: 'Nome', flex: 2, minWidth: 180 },
     {
-      // início e fim numa coluna só. O valor é a data de início, e não o
-      // texto: ordenar por "dd/mm/aaaa" poria 01/12 antes de 31/01. O texto
-      // é só da tela e da exportação (`valueFormatter`)
       field: 'startDate',
       headerName: 'Período',
-      width: 120,
+      width: 196,
       type: 'date',
-      valueGetter: (params) => new Date(params.row.startDate),
-      valueFormatter: (params) => {
-        const row = params.api.getRow(params.id!);
+      // a data, e não o texto: por texto 01/12 viria antes de 31/01
+      valueGetter: ({ row }) => new Date(row.startDate),
+      valueFormatter: ({ api, id }) => {
+        const row = api.getRow(id!);
         const [inicio, fim] = [
           formatDate(row.startDate),
           formatDate(row.endDate),
         ];
         return inicio === fim ? inicio : `${inicio} a ${fim}`;
       },
-      renderCell: (params) => {
-        const inicio = formatDate(params.row.startDate);
-        const fim = formatDate(params.row.endDate);
-        return (
-          <Stack sx={{ py: 1 }}>
-            <Typography variant="body2" noWrap>
-              {inicio}
-            </Typography>
-            {/* evento de um dia: "até" a mesma data não diz nada */}
-            {fim !== inicio && (
-              <Typography variant="caption" color="text.secondary" noWrap>
-                até {fim}
-              </Typography>
-            )}
-          </Stack>
-        );
-      },
+      renderCell: ({ row }) => (
+        <Box>
+          <Typography sx={{ fontSize: 14, lineHeight: 1.3 }}>
+            {periodoCurto(row)}
+          </Typography>
+          <FaseDoEvento event={row} />
+        </Box>
+      ),
     },
     {
       field: 'location',
       headerName: 'Local',
-      width: 200,
-      valueGetter: () => 'Chácara Monte Moriá',
+      width: 148,
+      valueGetter: ({ row }) => row.data?.localName ?? '',
     },
     {
-      // inscritos e lista de espera numa coluna só: são a mesma pergunta,
-      // "quanto da vaga está tomado"
       field: 'users',
-      headerName: 'Vagas',
-      width: 130,
-      valueGetter: (params) =>
-        `${params.row.users ?? 0}/${params.row.capacity ?? 0} inscritos, ${
-          params.row.waitlist ?? 0
-        } em espera`,
-      renderCell: (params) => (
-        <Stack gap={0.25} sx={{ py: 1 }}>
-          <Typography variant="body2" noWrap>
-            <Box component="span" sx={{ fontWeight: 700 }}>
-              {params.row.users ?? 0}
-            </Box>
-            /{params.row.capacity ?? 0} inscritos
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {params.row.waitlist ?? 0} em espera
-          </Typography>
-        </Stack>
-      ),
+      headerName: 'Inscritos',
+      type: 'number',
+      align: 'left',
+      headerAlign: 'left',
+      width: 172,
+      valueFormatter: ({ api, id, value }) => {
+        const row = id !== undefined && api.getRow(id);
+        return row
+          ? `${row.users ?? 0}/${row.capacity ?? 0} inscritos, ${row.waitlist ?? 0} em espera`
+          : value;
+      },
+      renderCell: ({ row }) => <InscritosDoEvento event={row} />,
     },
     {
-      // um módulo por linha, só os ligados no evento: o que está desligado
-      // não tem aba no painel, e um "0 quartos" sugeriria que falta cadastrar
       field: 'modulos',
-      headerName: 'Módulos',
-      width: 140,
+      headerName: 'Estrutura',
+      width: 148,
       sortable: false,
-      valueGetter: (params) =>
-        modulosDaLinha(params.row)
+      valueGetter: ({ row }) =>
+        estruturaDoEvento(row)
           .map(({ quantos, nome }) => `${quantos} ${nome}`)
           .join(', ') || '—',
-      renderCell: (params) => {
-        const modulos = modulosDaLinha(params.row);
-        return modulos.length ? (
-          // linhas coladas: três módulos não passam da altura da coluna Vagas
-          <Stack sx={{ py: 1 }}>
-            {modulos.map(({ chave, quantos, nome }) => (
-              <Typography
-                key={chave}
-                variant="caption"
-                noWrap
-                sx={{ lineHeight: 1.35 }}
-              >
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  {quantos}
-                </Box>{' '}
-                <Box component="span" sx={{ color: 'text.secondary' }}>
-                  {nome}
-                </Box>
-              </Typography>
-            ))}
-          </Stack>
-        ) : (
-          <Typography variant="caption" color="text.disabled">
-            Nenhum
-          </Typography>
-        );
-      },
+      renderCell: ({ row, value }) => (
+        <Box
+          title={value}
+          aria-label={value}
+          sx={{
+            display: 'flex',
+            gap: 1,
+            '& span': { display: 'flex', alignItems: 'center', gap: '3px' },
+            '& svg': { fontSize: 18, color: 'text.secondary' },
+          }}
+        >
+          {estruturaDoEvento(row).map(({ chave, quantos, Icone }) => (
+            <span key={chave}>
+              <Icone />
+              <b>{quantos}</b>
+            </span>
+          ))}
+          {value === '—' && value}
+        </Box>
+      ),
     },
     {
       field: 'status',
       headerName: 'Status',
-      width: 100,
-      align: 'center',
-      headerAlign: 'center',
-      valueGetter: (params) =>
-        EVENT_STATUS_LABELS[params.row.status] || 'Inativo',
-      renderCell: (params) => (
-        <CustomChip
-          label={params.value}
-          // teste em cor de atenção: é um evento que existe mas não está no ar
-          customColor={
-            params.row.status === 'ACTIVE'
-              ? theme.palette.chips.success
-              : params.row.status === 'TEST'
-                ? theme.palette.chips.alert
-                : theme.palette.chips.canceled
-          }
-          size="small"
-        />
-      ),
+      width: 104,
+      disableColumnMenu: true,
+      cellClassName: 'canhoto',
+      headerClassName: 'canhoto',
+      valueGetter: ({ row }) => EVENT_STATUS_LABELS[row.status] ?? 'Inativo',
+      renderCell: ({ row }) => <SeloDoStatus status={row.status} />,
     },
-
     {
       field: 'actions',
-      headerName: 'Ações',
-      width: 90,
-      align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => {
-        // linha a linha: a mesma pessoa pode administrar a igreja de um evento
-        // e ser só tesouraria na do evento de baixo (ou admin só deste evento)
-        const podeEditar =
-          isSuperAdmin ||
-          perfilNaIgreja(params.row.church?.id) === Role.ADMIN ||
-          adminDoEvento(params.row.id);
-        // clonar cria evento: só quem administra a igreja dele, como no
-        // cadastro — o admin só deste evento edita, mas não cria
-        const podeClonar =
-          isSuperAdmin || perfilNaIgreja(params.row.church?.id) === Role.ADMIN;
-
-        return (
-          <AcoesDoEvento
-            acoes={[
-              {
-                rotulo: 'Acessar',
-                icone: <LoginOutlined fontSize="small" />,
-                cor: theme.palette.primary.main,
-                aoClicar: () =>
-                  navigate(`/admin/eventos/${params.row.id}/detalhes/usuarios`),
-              },
-              ...(podeEditar
-                ? [
-                    {
-                      rotulo: 'Editar',
-                      icone: <EditNoteOutlined fontSize="small" />,
-                      cor: theme.palette.chips.alert,
-                      aoClicar: () =>
-                        navigate(`/admin/eventos/${params.row.id}/editar`),
-                    },
-                  ]
-                : []),
-              ...(podeClonar
-                ? [
-                    {
-                      rotulo: 'Clonar',
-                      icone: <ContentCopyOutlined fontSize="small" />,
-                      cor: theme.palette.chips.pending,
-                      aoClicar: () =>
-                        setEventoParaClonar({
-                          id: params.row.id,
-                          name: params.row.name,
-                        }),
-                    },
-                  ]
-                : []),
-              // relatório de inscrições: quem edita o evento, como no servidor
-              ...(podeEditar
-                ? [
-                    {
-                      rotulo: 'Relatório',
-                      icone: <InsertChartOutlined fontSize="small" />,
-                      cor: theme.palette.chips.info,
-                      aoClicar: () =>
-                        setEventoDoRelatorio({
-                          id: params.row.id,
-                          name: params.row.name,
-                        }),
-                    },
-                  ]
-                : []),
-              {
-                rotulo: 'Página oficial',
-                icone: <WebOutlined fontSize="small" />,
-                cor: theme.palette.chips.info,
-                // em outra aba: o admin volta para a lista onde parou, em vez
-                // de refazer busca e filtros no caminho de volta
-                aoClicar: () =>
-                  window.open(
-                    `/eventos/${params.row.id}`,
-                    '_blank',
-                    'noopener'
-                  ),
-              },
-              // apagar evento é decisão de negócio, e por ora só o perfil de
-              // desenvolvimento a toma; a rota no servidor confere o mesmo
-              ...(isDev
-                ? [
-                    {
-                      rotulo: 'Excluir',
-                      icone: <DeleteOutline fontSize="small" />,
-                      cor: theme.palette.error.main,
-                      aoClicar: () =>
-                        setEventoParaApagar({
-                          id: params.row.id,
-                          name: params.row.name,
-                        }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        );
-      },
+      headerName: '',
+      sortable: false,
+      filterable: false,
+      hideable: false,
+      disableColumnMenu: true,
+      disableExport: true,
+      width: 56,
+      align: 'right',
+      renderCell: ({ row }) => (
+        <Tooltip title="Ações">
+          <IconButton
+            aria-label={`Ações de ${row.name}`}
+            aria-haspopup="menu"
+            onClick={({ currentTarget }) =>
+              setMenu({ event: row, ancora: currentTarget })
+            }
+            sx={{ width: { xs: 44, lg: 36 }, height: { xs: 44, lg: 36 } }}
+          >
+            <MoreVert sx={{ fontSize: 20 }} />
+          </IconButton>
+        </Tooltip>
+      ),
     },
   ];
 
-  // function onRowClick({ row }: GridRowParams) {
-  //   navigate(`/admin/eventos/${row.id}/detalhes/usuarios`);
-  // }
+  if (isError && !data) {
+    return (
+      <EstadoVazio
+        modulo="eventos"
+        titulo="Não deu para buscar os eventos"
+        acao={
+          <Button variant="outlined" size="large" onClick={() => refetch()}>
+            Tentar de novo
+          </Button>
+        }
+      >
+        Confira a conexão e tente outra vez.
+      </EstadoVazio>
+    );
+  }
+
+  if (!isLoading && !daIgreja.length) {
+    return (
+      <EstadoVazio
+        modulo="eventos"
+        titulo="Nenhum evento ainda"
+        acao={
+          isAdmin && (
+            <Button
+              component={Link}
+              to="/admin/eventos/cadastro"
+              variant="contained"
+              size="large"
+              startIcon={<Add />}
+            >
+              Novo evento
+            </Button>
+          )
+        }
+      >
+        {isAdmin
+          ? 'Crie o primeiro. Ele pode ficar em teste até você abrir as inscrições.'
+          : 'Quando o admin da igreja criar um evento, ele aparece aqui.'}
+      </EstadoVazio>
+    );
+  }
+
+  const semEventos = () => (
+    <EstadoVazio
+      modulo="eventos"
+      titulo="Nenhum evento com esses filtros"
+      acao={
+        <Button
+          variant="outlined"
+          size="large"
+          onClick={() => {
+            setBusca('');
+            setStatus([]);
+            setPeriodo([]);
+            apiRef.current.setFilterModel({ items: [] });
+          }}
+        >
+          Mostrar todos
+        </Button>
+      }
+    >
+      Mude a busca, o status ou o período.
+    </EstadoVazio>
+  );
 
   return (
-    <Card
+    <Box
       sx={{
-        ...cardTabelaSx,
-        // o lugar da barra flutuante no fim da página — ver a lista de
-        // usuários, que tem a mesma conta
-        mb: selecionados.length ? { xs: 5.5, sm: 6.5 } : 0,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: 1.5,
+        // o lugar da barra flutuante no fim da página
+        mb: selecionados.length ? 9 : 0,
       }}
     >
-      <BarraDeSelecao
-        quantos={selecionados.length}
-        rotuloDaRegiao="Eventos selecionados"
-        acao={
-          isAdmin
-            ? {
-                rotulo: 'Mudar status',
-                rotuloCurto: 'Status',
-                icone: <PublishedWithChangesOutlined />,
-                onClick: () => setStatusAberto(true),
-              }
-            : undefined
-        }
-        onLimpar={() => setSelecionados([])}
-      />
-      <ModalStatusEmMassa
-        open={statusAberto}
-        eventIds={selecionados.map(String)}
-        onClose={() => setStatusAberto(false)}
-        onConcluir={(recusados) => {
-          setStatusAberto(false);
-          setSelecionados(recusados);
-        }}
+      <FiltrosDaLista
+        eventos={daIgreja}
+        busca={busca}
+        onBusca={setBusca}
+        status={status}
+        onStatus={setStatus}
+        periodo={periodo}
+        onPeriodo={setPeriodo}
+        visao={visao}
+        onVisao={setVisao}
       />
       <DataGrid
+        apiRef={apiRef}
+        rows={visiveis}
+        columns={columns}
         loading={isLoading}
+        autoHeight
+        getRowHeight={() => 'auto'}
+        columnHeaderHeight={48}
+        disableVirtualization={emCards}
         // marcar é pela caixa: o clique na linha não marca ninguém
         checkboxSelection
         disableRowSelectionOnClick
@@ -501,39 +496,115 @@ function List({
         keepNonExistentRowsSelected
         // a contagem fica na barra flutuante
         hideFooterSelectedRowCount
-        //onRowClick={onRowClick}
-        rows={filteredData}
-        columns={columns}
-        autoHeight={true}
+        // até a menor página, o rodapé só repetiria a contagem de cima
+        hideFooter={visiveis.length <= 25}
+        // nos cards não há cabeçalho que mostre a ordem: vale a natural
+        sortModel={emCards ? [] : ordem}
+        onSortModelChange={setOrdem}
+        initialState={{
+          columns: {
+            columnVisibilityModel: {
+              // já vem embaixo do nome e na capa do ingresso
+              ...(!emCards && { type: false }),
+              ...(!emCards &&
+                celular && {
+                  startDate: false,
+                  location: false,
+                  users: false,
+                  modulos: false,
+                }),
+            },
+          },
+        }}
         slots={{
-          toolbar: GridToolbar,
+          toolbar: BarraDaLista,
+          noRowsOverlay: semEventos,
+          noResultsOverlay: semEventos,
+          loadingOverlay: emCards ? EsqueletoEmIngressos : EsqueletoEmTabela,
+          ...(emCards && { row: CartaoDoEvento }),
         }}
         slotProps={{
           toolbar: {
-            printOptions: { getRowsToExport: getSelectedRowsToExport },
+            carregando: isLoading && <Buscando>Buscando eventos</Buscando>,
+            emCards,
+            ordemNatural: emCards || !ordem.length,
           },
         }}
-        columnHeaderHeight={44}
-        // altura pelo conteúdo: a coluna Módulos tem até três linhas
-        getRowHeight={() => 'auto'}
-        sx={dataGridSx(theme)}
+        sx={[
+          dataGridSx(theme),
+          {
+            '--DataGrid-overlayHeight': isLoading ? '760px' : '280px',
+            '& .MuiDataGrid-toolbarContainer': { p: 0, pb: 1 },
+            '& .MuiDataGrid-overlayWrapper, & .MuiDataGrid-overlay': {
+              backgroundColor: 'transparent',
+            },
+          },
+          emCards
+            ? emCardsSx
+            : {
+                '& .MuiDataGrid-main': {
+                  borderRadius: '14px',
+                  backgroundColor: 'background.paper',
+                  filter: sombraDoIngresso(theme),
+                },
+                '& .MuiDataGrid-columnHeaders': { borderTop: 0 },
+                '& .MuiDataGrid-row > .MuiDataGrid-cell': {
+                  minHeight: 56,
+                  py: 0.75,
+                },
+                '&.MuiDataGrid-root--densityCompact .MuiDataGrid-row > .MuiDataGrid-cell':
+                  { minHeight: 44, py: 0.25 },
+                '&.MuiDataGrid-root--densityComfortable .MuiDataGrid-row > .MuiDataGrid-cell':
+                  { minHeight: 72, py: 1.5 },
+                // o picote que separa o canhoto
+                '& .canhoto': { borderLeft: linhaDoPicote(theme) },
+              },
+        ]}
         localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
       />
 
-      <ModalDeleteEvent
-        evento={eventoParaApagar}
-        onFechar={() => setEventoParaApagar(null)}
+      <BarraDeSelecao
+        quantos={selecionados.length}
+        oQue={['evento', 'eventos']}
+        rotuloDaRegiao="Eventos selecionados"
+        acaoSecundaria={{
+          rotulo: 'Exportar',
+          rotuloCurto: 'Exportar',
+          icone: <FileDownloadOutlined />,
+          onClick: () => apiRef.current.exportDataAsCsv({ allColumns: true }),
+        }}
+        acao={
+          isAdmin
+            ? {
+                rotulo: 'Mudar status',
+                rotuloCurto: 'Status',
+                icone: <PublishedWithChangesOutlined />,
+                onClick: () => setMudandoStatus(true),
+              }
+            : undefined
+        }
+        onLimpar={() => setSelecionados([])}
       />
+      <MenuDoEvento
+        aberto={menu}
+        onFechar={() => setMenu(null)}
+        onJanela={(qual, event) => setJanela({ qual, event })}
+      />
+      <ModalStatusEmMassa
+        open={mudandoStatus}
+        eventos={marcados}
+        onClose={() => setMudandoStatus(false)}
+        onConcluir={(recusados) => {
+          setMudandoStatus(false);
+          setSelecionados(recusados);
+        }}
+      />
+      <ModalDeleteEvent evento={naJanela('excluir')} onFechar={fecharJanela} />
       <ModalRelatorioDeInscricoes
-        evento={eventoDoRelatorio}
-        onFechar={() => setEventoDoRelatorio(null)}
+        evento={naJanela('relatorio')}
+        onFechar={fecharJanela}
       />
-      <ModalClonarEvento
-        evento={eventoParaClonar}
-        onFechar={() => setEventoParaClonar(null)}
-      />
-    </Card>
+      <ModalClonarEvento evento={naJanela('clonar')} onFechar={fecharJanela} />
+    </Box>
   );
 }
-
-export { List };

@@ -1,8 +1,13 @@
 import { Link } from 'react-router-dom';
-import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { Box, Button, Paper } from '@mui/material';
 import { LockOutlined } from '@mui/icons-material';
 import { PageStyle } from '../pageStyle';
 import { Header } from '../header';
+import { EstadoVazio } from '../estadoVazio';
+import {
+  CHAVE_DO_MODULO,
+  ICONE_DO_MODULO,
+} from '../../constants/identidadeDosModulos';
 import { ModuloDaIgreja, ROTULO_DO_MODULO } from '../../constants/modulos';
 import { useRole } from '../../hooks/useRole';
 import { ChurchScopeBar } from '../../features/settings/shared/churchScopeBar';
@@ -28,60 +33,84 @@ function ForaDoPlano({
   churchId?: string;
 }) {
   const nome = ROTULO_DO_MODULO[modulo];
+  const chave = CHAVE_DO_MODULO[modulo];
+  const Icone = ICONE_DO_MODULO[chave];
   const { isSuperAdmin } = useRole();
   const escopo = useIgrejaSelecionada(true, true);
   const igreja = escopo.igrejas.find((i) => i.id === churchId)?.name;
 
   return (
     <PageStyle>
-      <Header title={nome} acaoAoLado>
+      <Header title={nome} modulo={chave}>
         {churchId && (
           <ChurchScopeBar escopo={escopo} oQueMuda={`o módulo ${nome}`} />
         )}
       </Header>
       <Paper
         sx={{
-          border: 1,
-          borderStyle: 'dashed',
-          borderColor: 'divider',
-          borderRadius: 3,
+          border: '1px dashed',
+          borderColor: 'border',
+          borderRadius: '14px',
           boxShadow: 'none',
-          p: { xs: 3, md: 5 },
         }}
       >
-        <Stack alignItems="center" textAlign="center" gap={1.5}>
-          <Box
-            sx={{
-              display: 'grid',
-              placeItems: 'center',
-              width: 52,
-              height: 52,
-              borderRadius: '50%',
-              color: 'text.disabled',
-              bgcolor: 'action.hover',
-            }}
-          >
-            <LockOutlined />
-          </Box>
-          <Typography fontWeight={700} fontSize={17}>
-            {churchId
+        <EstadoVazio
+          solto
+          desenho={
+            <Box
+              sx={{
+                position: 'relative',
+                display: 'grid',
+                placeItems: 'center',
+                width: 72,
+                height: 72,
+                borderRadius: '50%',
+                color: 'text.secondary',
+                backgroundColor: 'action.hover',
+                '&& .do-modulo': { fontSize: 40, opacity: 0.6 },
+              }}
+            >
+              <Icone umaCor className="do-modulo" />
+              <Box
+                sx={{
+                  position: 'absolute',
+                  right: -2,
+                  bottom: -2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  border: '1px solid',
+                  borderColor: 'border',
+                  backgroundColor: 'background.paper',
+                  '&& svg': { fontSize: 16 },
+                }}
+              >
+                <LockOutlined />
+              </Box>
+            </Box>
+          }
+          titulo={
+            churchId
               ? `${igreja ?? 'Esta igreja'} não tem o módulo ${nome}`
-              : `O plano da sua igreja não inclui o módulo ${nome}`}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" maxWidth={460}>
-            {isSuperAdmin
-              ? 'O plano de cada igreja se escolhe em Igrejas.'
-              : 'Veja o que cada plano inclui em Meus planos. Para mudar, fale com quem administra o sistema.'}
-          </Typography>
-          <Button
-            component={Link}
-            to={isSuperAdmin ? '/admin/igrejas' : '/admin/meus-planos'}
-            variant="contained"
-            sx={{ mt: 1, textTransform: 'none' }}
-          >
-            {isSuperAdmin ? 'Mudar o plano' : 'Ver planos'}
-          </Button>
-        </Stack>
+              : `O plano da sua igreja não inclui o módulo ${nome}`
+          }
+          acao={
+            <Button
+              component={Link}
+              to={isSuperAdmin ? '/admin/igrejas' : '/admin/meus-planos'}
+              variant="contained"
+              size="large"
+            >
+              {isSuperAdmin ? 'Mudar o plano' : 'Ver planos'}
+            </Button>
+          }
+        >
+          {isSuperAdmin
+            ? 'O plano de cada igreja se escolhe em Igrejas.'
+            : 'Veja o que cada plano inclui em Meus planos. Para mudar, fale com quem administra o sistema.'}
+        </EstadoVazio>
       </Paper>
     </PageStyle>
   );

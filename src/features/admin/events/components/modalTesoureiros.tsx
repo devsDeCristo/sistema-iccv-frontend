@@ -127,13 +127,13 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
       fullWidth
       title="Tesoureiros(as) do evento"
       actions={
-        <Button onClick={onClose} disabled={ocupado} color="inherit">
+        <Button size="large" onClick={onClose} disabled={ocupado}>
           Fechar
         </Button>
       }
     >
       <Stack spacing={2}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           Quem cuida da tesouraria deste evento sem ser admin nem tesouraria da
           igreja. <b>Básico</b> vê só a aba Tesouraria deste evento;{' '}
           <b>completo</b> vê também Tesouraria › Eventos, com os eventos dele.
@@ -144,7 +144,7 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
             <CircularProgress size={24} />
           </Box>
         ) : !tesoureiros.length ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
             Nenhum tesoureiro(a) neste evento ainda.
           </Typography>
         ) : (
@@ -167,8 +167,7 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
                     {t.fullName}
                   </Typography>
                   <Typography
-                    variant="caption"
-                    color="text.secondary"
+                    sx={{ fontSize: 13, color: 'text.secondary' }}
                     noWrap
                     component="div"
                   >
@@ -227,7 +226,7 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
                 ? 'Ninguém encontrado'
                 : 'Digite o CPF completo ou dois nomes'
             }
-            loadingText="Buscando…"
+            loadingText="Buscando..."
             renderOption={(props, o) => (
               <Box component="li" {...props} key={o.id}>
                 <Stack direction="row" spacing={1.25} alignItems="center">
@@ -239,10 +238,10 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
                   />
                   <Box>
                     <Typography fontSize={14}>{o.fullName}</Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                       {o.cpf}
                       {tesoureiros.some((t) => t.id === o.id)
-                        ? ' · já é tesoureiro(a) deste evento'
+                        ? ', já é tesoureiro(a) deste evento'
                         : ''}
                     </Typography>
                   </Box>
@@ -267,7 +266,7 @@ function ModalTesoureiros({ open, eventId, churchId, onClose }: Props) {
             Adicionar
           </Button>
         </Stack>
-        <Typography variant="caption" color="text.secondary">
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
           {TIPOS.find((t) => t.valor === tipo)?.ajuda}
         </Typography>
       </Stack>

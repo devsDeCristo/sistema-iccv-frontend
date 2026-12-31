@@ -1,39 +1,13 @@
-import { useMemo } from 'react';
-import {
-  ButtonBase,
-  Card,
-  Stack,
-  Tooltip,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import {
-  EditOutlined,
-  FamilyRestroom,
-  VolunteerActivism,
-} from '@mui/icons-material';
-import { DataGrid, GridColDef, ptBR } from '@mui/x-data-grid';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { Box, Paper, Theme, useMediaQuery } from '@mui/material';
 
-import {
-  cardTabelaSx,
-  dataGridSx,
-} from '../../../../components/listPageStyles';
-import { formatCurrency } from '../../../../utils';
-import { MESES_CURTOS } from '../constants';
+import { Paginacao } from '../../../../components/paginacao';
+import { EstadoVazio } from '../../../../components/estadoVazio';
+import { emBlocos } from '../../membros/familias';
 import { Dizimista } from '../types';
-import { CelulaDaFamilia, CelulaDoMembro } from './celulasDoDizimista';
-import {
-  EmFamilia,
-  classeDaFamilia,
-  emBlocos,
-  estiloDasFamilias,
-} from '../../membros/familias';
-
-/** A linha do total da igreja, no fim da tabela */
-const TOTAL = '__total__';
-
-type Linha = EmFamilia<Dizimista> & { total?: boolean };
+import { barraDaTabelaSx } from './estilos';
+import { DizimosNoCelular } from './dizimosNoCelular';
+import { TabelaDeDizimos } from './tabelaDeDizimos';
 
 interface Props {
   dizimistas: Dizimista[];
@@ -42,18 +16,19 @@ interface Props {
   porMesDaIgreja: number[];
   totalDaIgreja: number;
   carregando: boolean;
+  /** a busca e os filtros, em cima da tabela */
+  barra: ReactNode;
+  /** a igreja tem membros, e o filtro é que não achou ninguém */
+  filtrada: boolean;
   /** o lápis da linha: o valor do dízimo do membro */
   onEditar: (dizimista: Dizimista) => void;
 }
 
 /**
  * Os dizimistas — os membros da igreja —, cada um numa linha: o valor do
- * dízimo, quanto dizimou em cada mês do ano e o total; a última
- * linha soma a igreja. As famílias ficam juntas, como na tela de Membros.
- * Clicar no valor do dízimo o edita.
- *
- * Família e membro com as mesmas células de `celulasDoDizimista` (foto, nome, CPF).
- * O valor vai com o "R$"; o mês sem dízimo mostra um traço, e o que ainda não chegou fica vazio.
+ * dízimo, quanto dizimou em cada mês do ano e o total; a última linha soma a
+ * igreja. As famílias ficam juntas, como na tela de Membros. No celular os
+ * meses de cada um abrem embaixo do nome.
  */
 function ListaDizimosPorMes({
   dizimistas,
@@ -61,195 +36,61 @@ function ListaDizimosPorMes({
   porMesDaIgreja,
   totalDaIgreja,
   carregando,
+  barra,
+  filtrada,
   onEditar,
 }: Props) {
-  const theme = useTheme();
+  const celular = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
+  const [pagina, setPagina] = useState(0);
+  const [porPagina, setPorPagina] = useState(50);
+  useEffect(() => setPagina(0), [dizimistas]);
+
+  const linhas = useMemo(() => emBlocos(dizimistas), [dizimistas]);
 
   const agora = new Date();
-  // meses que já passaram (ou o corrente): os de depois ficam vazios
-  const ultimoMes =
-    ano < agora.getFullYear()
-      ? 12
-      : ano > agora.getFullYear()
-        ? 0
-        : agora.getMonth() + 1;
-
-  const linhas = useMemo<Linha[]>(() => {
-    const blocos = emBlocos(dizimistas);
-    if (!blocos.length) return [];
-    return [
-      ...blocos,
-      {
-        ...blocos[0],
-        id: TOTAL,
-        fullName: 'Total da igreja',
-        family: null,
-        posicao: null,
-        cor: null,
-        porMes: porMesDaIgreja,
-        totalNoAno: totalDaIgreja,
-        total: true,
-      },
-    ];
-  }, [dizimistas, porMesDaIgreja, totalDaIgreja]);
-
-  const valorDoMes = (valor: number, mes: number, total?: boolean) => {
-    if (mes > ultimoMes) return null;
-    return (
-      <Typography
-        fontSize={13}
-        fontWeight={total ? 700 : valor ? 600 : 400}
-        color={valor ? 'text.primary' : 'text.disabled'}
-      >
-        {valor ? formatCurrency(valor) : '—'}
-      </Typography>
-    );
-  };
-
-  const columns: GridColDef<Linha>[] = [
-    {
-      field: 'familia',
-      headerName: 'Família',
-      // só o ícone: o nome da família fica na dica dele
-      description: 'Família',
-      renderHeader: () => (
-        <FamilyRestroom
-          sx={{ fontSize: 18, ml: 1.5, color: 'text.secondary' }}
-        />
-      ),
-      width: 56,
-      valueGetter: ({ row }) => row.family?.name ?? '',
-      // a linha do total não tem família: nem o traço de "sem família"
-      renderCell: ({ row }) =>
-        row.total ? null : <CelulaDaFamilia row={row} />,
-    },
-    {
-      field: 'fullName',
-      headerName: 'Membro',
-      flex: 1,
-      minWidth: 200,
-      renderCell: ({ row }) =>
-        // a linha do total não é uma pessoa: só o rótulo, em negrito
-        row.total ? (
-          // a mesma altura das linhas com foto
-          <Typography fontSize={14} fontWeight={700} sx={{ py: 2 }}>
-            {row.fullName}
-          </Typography>
-        ) : (
-          <CelulaDoMembro row={row} />
-        ),
-    },
-    {
-      field: 'titheAmount',
-      headerName: 'Dízimo',
-      // o cabeçalho curto cabe; a dica explica o que é
-      description:
-        'Valor do dízimo (clique para mudar). Na importação do banco separa dízimo (este valor) de oferta (outro valor)',
-      width: 124,
-      align: 'right',
-      headerAlign: 'right',
-      valueGetter: ({ row }) => (row.total ? null : row.titheAmount),
-      // o próprio valor é o botão de editar, com o lápis ao lado
-      renderCell: ({ row }) =>
-        row.total ? null : (
-          <Tooltip title="Mudar o valor do dízimo">
-            <ButtonBase
-              onClick={() => onEditar(row)}
-              sx={{
-                gap: 0.5,
-                px: 0.75,
-                py: 0.25,
-                borderRadius: 1,
-                color: row.titheAmount ? 'text.primary' : 'text.disabled',
-                '& svg': { opacity: 0.45 },
-                '&:hover': { bgcolor: 'action.hover' },
-                '&:hover svg': { opacity: 1 },
-              }}
-            >
-              <Typography fontSize={13} color="inherit">
-                {row.titheAmount ? formatCurrency(row.titheAmount) : '—'}
-              </Typography>
-              <EditOutlined sx={{ fontSize: 14 }} />
-            </ButtonBase>
-          </Tooltip>
-        ),
-    },
-    ...MESES_CURTOS.map((nome, indice): GridColDef<Linha> => ({
-      field: `mes${indice + 1}`,
-      headerName: nome,
-      // cabe "R$ 12.345,67" (o total da igreja, em negrito)
-      width: 108,
-      align: 'right',
-      headerAlign: 'right',
-      // a exportação leva o número, não o texto da célula
-      valueGetter: ({ row }) => row.porMes[indice],
-      renderCell: ({ row }) =>
-        valorDoMes(row.porMes[indice], indice + 1, row.total),
-    })),
-    {
-      field: 'totalNoAno',
-      headerName: 'Total',
-      width: 115,
-      align: 'right',
-      headerAlign: 'right',
-      renderCell: ({ row }) => (
-        <Typography fontSize={13} fontWeight={700}>
-          {formatCurrency(row.totalNoAno)}
-        </Typography>
-      ),
-    },
-  ];
+  const Lista = celular ? DizimosNoCelular : TabelaDeDizimos;
 
   return (
-    <Card elevation={0} sx={cardTabelaSx}>
-      <DataGrid
-        rows={linhas}
-        columns={columns.map((coluna) => ({
-          ...coluna,
-          sortable: false,
-          disableColumnMenu: true,
-        }))}
-        loading={carregando}
-        // a mesma altura da visão por ano: a foto do membro define a linha
-        getRowHeight={() => 'auto'}
-        autoHeight
-        disableRowSelectionOnClick
-        pageSizeOptions={[25, 50, 100]}
-        initialState={{ pagination: { paginationModel: { pageSize: 50 } } }}
-        columnHeaderHeight={44}
-        getRowClassName={({ row }) =>
-          row.total ? 'linha-total' : classeDaFamilia(row.cor)
-        }
-        sx={{
-          ...dataGridSx(theme),
-          ...estiloDasFamilias(60),
-          // o total da igreja se destaca: fundo e uma linha acima dele
-          '& .linha-total': {
-            backgroundColor: alpha(theme.palette.text.primary, 0.05),
-            borderTop: `2px solid ${theme.palette.divider}`,
-          },
-        }}
-        localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
-        slots={{
-          noRowsOverlay: () => (
-            <Stack
-              height="100%"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1}
-              py={5}
-            >
-              <VolunteerActivism
-                sx={{ fontSize: 34, color: 'text.disabled' }}
-              />
-              <Typography color="text.secondary">
-                Nenhum membro nesta igreja ainda
-              </Typography>
-            </Stack>
-          ),
+    <Paper
+      component="section"
+      aria-label="Dízimos por mês"
+      aria-busy={carregando}
+      sx={{ borderRadius: 3, overflow: 'hidden' }}
+    >
+      <Box sx={barraDaTabelaSx}>{barra}</Box>
+      {linhas.length || carregando ? (
+        <Lista
+          linhas={linhas.slice(pagina * porPagina, (pagina + 1) * porPagina)}
+          carregando={carregando && !linhas.length}
+          // os meses que ainda não chegaram ficam vazios
+          ultimoMes={ano < agora.getFullYear() ? 12 : agora.getMonth() + 1}
+          porMesDaIgreja={porMesDaIgreja}
+          totalDaIgreja={totalDaIgreja}
+          onEditar={onEditar}
+        />
+      ) : (
+        <EstadoVazio
+          solto
+          modulo="tesouraria"
+          titulo={
+            filtrada
+              ? 'Ninguém com esse filtro'
+              : 'Nenhum membro nesta igreja ainda'
+          }
+        />
+      )}
+      <Paginacao
+        total={linhas.length}
+        pagina={pagina}
+        porPagina={porPagina}
+        opcoes={[25, 50, 100]}
+        onPagina={setPagina}
+        onPorPagina={(n) => {
+          setPorPagina(n);
+          setPagina(0);
         }}
       />
-    </Card>
+    </Paper>
   );
 }
 

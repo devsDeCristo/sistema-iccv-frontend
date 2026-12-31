@@ -70,3 +70,22 @@ export const destinosDaNoticia = (news: News) => [
     error: destino.error,
   })),
 ];
+
+/** "1 grupo", "3 grupos" */
+export const quantos = (numero: number, um: string, muitos: string) =>
+  `${numero} ${numero === 1 ? um : muitos}`;
+
+/** O primeiro horário que a notícia ainda vai disparar, ou nada */
+export const proximoDisparo = (news: Pick<News, 'schedules'>) =>
+  (news.schedules ?? [])
+    .map((agendamento) => agendamento.nextRunAt)
+    .filter((data): data is string => !!data)
+    .sort((a, b) => dayjs(a).valueOf() - dayjs(b).valueOf())[0];
+
+/** Uma publicada sem data é agendada: entra no mural no primeiro horário */
+export const situacaoDaNoticia = (
+  news: Pick<News, 'isPublished' | 'publishedAt'>
+): 'Publicada' | 'Agendada' | 'Rascunho' => {
+  if (!news.isPublished) return 'Rascunho';
+  return news.publishedAt ? 'Publicada' : 'Agendada';
+};

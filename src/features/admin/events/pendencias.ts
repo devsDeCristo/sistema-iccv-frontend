@@ -1,70 +1,59 @@
 import type { ZodTypeAny } from 'zod';
 
-/** Nome de cada campo nos schemas do evento, como aparece na tela */
-const ROTULOS: Record<string, string> = {
-  eventType: 'Categoria do evento',
-  name: 'Nome',
-  status: 'Situação',
-  churchId: 'Igreja',
-  shortDescription: 'Descrição curta',
-  groupLink: 'Link do grupo',
-  startDate: 'Início do evento',
-  endDate: 'Fim do evento',
-  linkMaps: 'Link do Google Maps',
-  capacity: 'Vagas',
-  price: 'Preço',
-  description: 'Descrição',
-  link: 'Link',
-  closesAt: 'Encerramento',
-  images: 'Fotos',
-  variants: 'Variantes',
-  stock: 'Estoque',
-  workload: 'Carga horária',
-  role: 'Cargo',
-  certificate: 'Certificado',
-  signature: 'Assinatura',
+/** Cada campo dos schemas do evento, como entra em "Falta ..." */
+const CAMPOS: Record<string, string> = {
+  eventType: 'escolher a categoria',
+  name: 'o nome',
+  status: 'o status',
+  shortDescription: 'a descrição curta',
+  startDate: 'o primeiro dia',
+  endDate: 'o último dia',
+  capacity: 'as vagas',
+  price: 'o preço',
+  description: 'dizer para quem é',
+  link: 'o link',
+  variants: 'uma variante',
+  stock: 'o estoque',
+  workload: 'a carga horária',
+  role: 'o cargo',
 };
 
-/** Item de uma lista do schema: vira "Produto 2 (Camiseta)" */
+/** Item de uma lista do schema que ainda não tem nome: "grupo 2" */
 const ITENS: Record<string, string> = {
-  groupRoles: 'Grupo',
-  roles: 'Ingresso',
-  products: 'Produto',
-  variants: 'Variante',
-  signers: 'Assinante',
+  groupRoles: 'grupo',
+  roles: 'valor',
+  products: 'produto',
+  variants: 'variante',
+  signers: 'quem assina',
 };
 
-// as mensagens padrão do zod saem em inglês ("Required", "Expected date…")
-const traduzir = (mensagem: string) =>
-  /^(Required|Expected)/.test(mensagem)
-    ? 'Campo obrigatório'
-    : /^Invalid/.test(mensagem)
-      ? 'Valor inválido'
-      : mensagem;
+// sem texto próprio, o zod responde em inglês: é campo que não foi preenchido
+const vazio = (mensagem: string) =>
+  /^(Required|Expected|Invalid|Campo obrigatório)/.test(mensagem);
 
 function descrever(
   caminho: (string | number)[],
   mensagem: string,
-  valores: any,
-  prefixo?: string
+  valores: any
 ) {
-  const partes: string[] = [];
+  const itens: string[] = [];
   let atual = valores;
   caminho.forEach((parte, i) => {
-    if (typeof parte === 'number') {
-      atual = atual?.[parte];
-      const nome = atual?.name || atual?.description;
-      const item = ITENS[String(caminho[i - 1])] ?? 'Item';
-      partes.push(`${item} ${parte + 1}${nome ? ` (${nome})` : ''}`);
-      return;
-    }
     atual = atual?.[parte];
-    // o nome da lista vem junto do número do item, no passo seguinte
-    if (typeof caminho[i + 1] === 'number') return;
-    partes.push(ROTULOS[parte] ?? parte);
+    if (typeof parte !== 'number') return;
+    itens.push(
+      (atual?.name || atual?.description)?.trim() ||
+        `${ITENS[String(caminho[i - 1])] ?? 'item'} ${parte + 1}`
+    );
   });
-  const onde = [prefixo, ...partes].filter(Boolean).join(' › ');
-  return `${onde}: ${traduzir(mensagem)}`;
+  const onde = itens.length ? ` em "${itens.join(', ')}"` : '';
+  const ultimo = caminho[caminho.length - 1];
+  const campo = CAMPOS[String(ultimo)] ?? String(ultimo);
+
+  if (vazio(mensagem)) {
+    return `${campo.startsWith('as ') ? 'Faltam' : 'Falta'} ${campo}${onde || (campo === 'o nome' ? ' do evento' : '')}`;
+  }
+  return `${mensagem}${/^Máximo/.test(mensagem) ? ` n${campo}` : ''}${onde}`;
 }
 
 /**
@@ -73,14 +62,15 @@ function descrever(
  */
 export function pendenciasDoFormulario(
   schema: ZodTypeAny,
-  valores: unknown,
-  prefixo?: string
+  valores: unknown
 ): string[] {
   const resultado = schema.safeParse(valores);
   if (resultado.success) return [];
-  const lista = resultado.error.issues.map((issue) =>
-    descrever(issue.path, issue.message, valores, prefixo)
-  );
-  return [...new Set(lista)];
+  return [
+    ...new Set(
+      resultado.error.issues.map(({ path, message }) =>
+        descrever(path, message, valores)
+      )
+    ),
+  ];
 }
-

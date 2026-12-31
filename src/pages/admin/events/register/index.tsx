@@ -1,73 +1,82 @@
-import { Header } from '../../../../components/header';
-import { useForm, FormProvider } from 'react-hook-form';
-import { PageStyle } from '../../../../components/pageStyle';
-import { FormGeneralInfo } from '../../../../features/admin/events/components/formGeneralInfo';
-import { Box, Button, CircularProgress, Paper } from '@mui/material';
-import {
-  CategoryEventFormType,
-  EquipeFormType,
-  DateAndLocalFormType,
-  EventLogoFormType,
-  EventType,
-  GeneralInfoFormType,
-  GroupRole,
-  ProductsFormType,
-  RegistrationSettingsFormType,
-  ModulesFormType,
-  TermsFormType,
-} from '../../../../features/admin/events/types';
+import { useState } from 'react';
+import { FormProvider, useForm, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Button, Typography } from '@mui/material';
+import { ArrowForward, Check, CheckCircleOutlined } from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
+import {
+  SEM_CERTIFICADO,
+  certificadoParaEnvio,
+} from '../../../../features/admin/events/api/certificado';
+import { usePostCreateEvent } from '../../../../features/admin/events/api/postEvent';
+import { EventoCriado } from '../../../../features/admin/events/components/cadastro/eventoCriado';
+import { MolduraDoCadastro } from '../../../../features/admin/events/components/cadastro/moldura';
+import {
+  EventoNoIngresso,
+  PreviaDoIngresso,
+} from '../../../../features/admin/events/components/cadastro/previaDoIngresso';
+import {
+  Pendencia,
+  RodapeDoCadastro,
+} from '../../../../features/admin/events/components/cadastro/rodape';
+import { useAvisoAoSair } from '../../../../features/admin/events/components/cadastro/useAvisoAoSair';
+import { useIgrejas } from '../../../../features/admin/events/components/cadastro/useIgrejas';
+import { FormDateAndLocal } from '../../../../features/admin/events/components/formDateAndLocal';
+import { FormEquipe } from '../../../../features/admin/events/components/formEquipe';
+import { FormEventModules } from '../../../../features/admin/events/components/formEventModules';
+import { FormGeneralInfo } from '../../../../features/admin/events/components/formGeneralInfo';
+import { FormLogoAndCover } from '../../../../features/admin/events/components/formLogoAndCover';
+import { FormProducts } from '../../../../features/admin/events/components/formProducts';
+import { FormRegistrationSettings } from '../../../../features/admin/events/components/formRegistrationSettings';
+import { FormTerms } from '../../../../features/admin/events/components/formTerms';
+import { SelectCategoryEvent } from '../../../../features/admin/events/components/selectCategoryEvent';
 import {
   CATEGORY_EVENT_SCHEMA,
   DATE_AND_LOCAL_SCHEMA,
   EVENT_LOGO_SCHEMA,
   GENERAL_INFO_SCHEMA,
+  GRUPOS_DO_TIPO,
+  MODULES_SCHEMA,
   PRODUCTS_SCHEMA,
   REGISTRATION_SETTINGS_SCHEMA,
   STEPS,
-  MODULES_SCHEMA,
   TERMS_SCHEMA,
-  GRUPOS_DO_TIPO,
 } from '../../../../features/admin/events/constants';
-import { usePostCreateEvent } from '../../../../features/admin/events/api/postEvent';
-import { useNavigate } from 'react-router-dom';
-import { StepProgress } from '../../../../components/step';
-import React, { useEffect, useState } from 'react';
-import { ArrowBack, ArrowForward, Check } from '@mui/icons-material';
-import { FormRegistrationSettings } from '../../../../features/admin/events/components/formRegistrationSettings';
-import { FormDateAndLocal } from '../../../../features/admin/events/components/formDateAndLocal';
-import { SelectCategoryEvent } from '../../../../features/admin/events/components/selectCategoryEvent';
-import { FormLogoAndCover } from '../../../../features/admin/events/components/formLogoAndCover';
-import { FormTerms } from '../../../../features/admin/events/components/formTerms';
-import { FormEventModules } from '../../../../features/admin/events/components/formEventModules';
-import { toast } from 'react-toastify';
-import { queryClient } from '../../../../config/lib/react-query/query-client';
-import { useRole } from '../../../../hooks/useRole';
-import { FormProducts } from '../../../../features/admin/events/components/formProducts';
-import { produtosParaEnvio } from '../../../../features/admin/events/products';
-import {
-  SEM_CERTIFICADO,
-  certificadoParaEnvio,
-} from '../../../../features/admin/events/api/certificado';
+import { equipeParaEnvio } from '../../../../features/admin/events/equipe';
 import { coresParaSalvar } from '../../../../features/admin/events/eventColors';
-import { AvisoDePendencias } from '../../../../features/admin/events/components/avisoDePendencias';
 import { pendenciasDoFormulario } from '../../../../features/admin/events/pendencias';
+import { produtosParaEnvio } from '../../../../features/admin/events/products';
 import { textoDoTermo } from '../../../../features/admin/events/terms';
 import {
-  FormEquipe,
-  equipeParaEnvio,
-} from '../../../../features/admin/events/components/formEquipe';
+  CategoryEventFormType,
+  DateAndLocalFormType,
+  EquipeFormType,
+  EventLogoFormType,
+  EventType,
+  GeneralInfoFormType,
+  GroupRole,
+  ModulesFormType,
+  ProductsFormType,
+  RegistrationSettingsFormType,
+  TermsFormType,
+} from '../../../../features/admin/events/types';
+import { BotaoEnviando } from '../../../../features/events/components/botaoEnviando';
 
-function Register() {
+/** O cadastro do evento, passo a passo. Nada vai para o servidor antes do fim */
+function Cadastro({ onOutro }: { onOutro: () => void }) {
   const navigate = useNavigate();
-  const { isSuperAdmin, igrejasQueAdministra } = useRole();
-  // mesma condição do campo no formulário: só quem tem escolha precisa escolher
-  const precisaEscolherIgreja = isSuperAdmin || igrejasQueAdministra.length > 1;
-  const [currentStep, setCurrentStep] = useState(1);
+  const { igrejas, escolhe, nomeDaIgreja } = useIgrejas();
+  const [passo, setPasso] = useState(1);
+  /** até onde a pessoa já foi: dali para trás, a barra leva a qualquer passo */
+  const [maisLonge, setMaisLonge] = useState(1);
+  const [descartando, setDescartando] = useState(false);
+  const [criado, setCriado] = useState<string>();
+
   const methodsCategoryEvent = useForm<CategoryEventFormType>({
     resolver: zodResolver(CATEGORY_EVENT_SCHEMA),
   });
-
   const methodsGeneralInfo = useForm<GeneralInfoFormType>({
     resolver: zodResolver(GENERAL_INFO_SCHEMA),
     defaultValues: {
@@ -99,25 +108,10 @@ function Register() {
     },
     mode: 'onChange',
   });
-  const [eventTypeSelected, setEventTypeSelected] = useState<
-    EventType | undefined
-  >(undefined);
-  const getDefaultGroupRoles = (eventType: EventType): GroupRole[] =>
-    GRUPOS_DO_TIPO[eventType];
   const methodsRegistrationSettings = useForm<RegistrationSettingsFormType>({
     resolver: zodResolver(REGISTRATION_SETTINGS_SCHEMA),
-    defaultValues: {
-      groupRoles: eventTypeSelected
-        ? getDefaultGroupRoles(eventTypeSelected!)
-        : [],
-    },
+    defaultValues: { groupRoles: [] },
   });
-  useEffect(() => {
-    if (!eventTypeSelected) return;
-    methodsRegistrationSettings.reset({
-      groupRoles: getDefaultGroupRoles(eventTypeSelected),
-    });
-  }, [eventTypeSelected]);
   const methodsProducts = useForm<ProductsFormType>({
     resolver: zodResolver(PRODUCTS_SCHEMA),
     defaultValues: { publicStore: false, products: [] },
@@ -126,95 +120,121 @@ function Register() {
   const methodsEquipe = useForm<EquipeFormType>({
     defaultValues: { admins: [], tesoureiros: [] },
   });
+
+  const tipo = methodsCategoryEvent.watch('eventType');
+  const geral = methodsGeneralInfo.watch();
   const igrejaDoEvento =
-    methodsGeneralInfo.watch('churchId') ||
-    (igrejasQueAdministra.length === 1 ? igrejasQueAdministra[0].id : null);
+    geral.churchId || (igrejas.length === 1 && !escolhe ? igrejas[0].id : null);
+  const ingresso: EventoNoIngresso = {
+    tipo,
+    geral,
+    local: methodsDateAndTime.watch(),
+    modulos: methodsModules.watch(),
+    imagens: methodsEventLogo.watch(),
+    grupos: methodsRegistrationSettings.watch('groupRoles') as GroupRole[],
+    temProdutos: methodsProducts.watch('products').length > 0,
+    igreja: nomeDaIgreja(igrejaDoEvento),
+  };
+
   const { mutate: mutatePostCreateEvent, isLoading: isCreatingEvent } =
-    usePostCreateEvent({
-      onSuccess: () => {
-        queryClient.invalidateQueries('GET_EVENTS');
-        navigate('/admin/eventos');
-      },
-    });
+    usePostCreateEvent({ onSuccess: ({ id }) => setCriado(id) });
 
-  function categoryEventSubmit() {
-    methodsCategoryEvent.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
-  }
-  function generalInfoSubmit() {
-    methodsGeneralInfo.trigger().then((isValid) => {
-      // o super admin não tem igreja no perfil para o backend herdar, então
-      // sem esta escolha a criação volta com 400 lá no fim do formulário
-      if (precisaEscolherIgreja && !methodsGeneralInfo.getValues().churchId) {
-        methodsGeneralInfo.setError('churchId', {
-          message: 'Escolha a igreja do evento',
-        });
-        return;
-      }
+  // sem a categoria, ainda não há nada preenchido
+  const comecou = !!tipo && !criado;
+  useAvisoAoSair(comecou);
 
-      if (isValid) {
-        handleNext();
-      }
-    });
+  /** Trocar a categoria troca os grupos que vêm prontos */
+  function escolherTipo(novo: EventType) {
+    if (novo === tipo) return;
+    methodsCategoryEvent.setValue('eventType', novo);
+    methodsRegistrationSettings.reset({ groupRoles: GRUPOS_DO_TIPO[novo] });
   }
-  function dateAndTimeSubmit() {
-    methodsDateAndTime.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
+
+  const passos = [
+    {
+      schema: CATEGORY_EVENT_SCHEMA,
+      metodos: methodsCategoryEvent,
+      tela: <SelectCategoryEvent tipo={tipo} onEscolher={escolherTipo} />,
+    },
+    {
+      schema: GENERAL_INFO_SCHEMA,
+      metodos: methodsGeneralInfo,
+      tela: <FormGeneralInfo igreja={ingresso.igreja} />,
+    },
+    {
+      schema: DATE_AND_LOCAL_SCHEMA,
+      metodos: methodsDateAndTime,
+      tela: <FormDateAndLocal status={geral.status} />,
+    },
+    {
+      schema: MODULES_SCHEMA,
+      metodos: methodsModules,
+      tela: <FormEventModules eventName={geral.name} />,
+    },
+    {
+      schema: EVENT_LOGO_SCHEMA,
+      metodos: methodsEventLogo,
+      tela: <FormLogoAndCover eventName={geral.name} eventType={tipo} />,
+    },
+    { schema: TERMS_SCHEMA, metodos: methodsTerms, tela: <FormTerms /> },
+    {
+      schema: REGISTRATION_SETTINGS_SCHEMA,
+      metodos: methodsRegistrationSettings,
+      tela: <FormRegistrationSettings />,
+    },
+    {
+      schema: PRODUCTS_SCHEMA,
+      metodos: methodsProducts,
+      tela: <FormProducts />,
+    },
+    {
+      metodos: methodsEquipe,
+      tela: <FormEquipe churchId={igrejaDoEvento} />,
+    },
+  ] as {
+    schema?: typeof GENERAL_INFO_SCHEMA;
+    metodos: UseFormReturn<any>;
+    tela: JSX.Element;
+  }[];
+
+  // o super admin não tem igreja no perfil para o backend herdar: sem a
+  // escolha, a criação voltaria com 400 lá no fim
+  const faltaIgreja = escolhe && !geral.churchId;
+  const pendenciasPorPasso = passos.map(({ schema, metodos }, i) =>
+    [
+      ...(i === 1 && faltaIgreja ? ['Falta escolher a igreja'] : []),
+      ...(schema ? pendenciasDoFormulario(schema, metodos.getValues()) : []),
+    ].map((texto): Pendencia => ({ passo: i + 1, texto }))
+  );
+  const ultimo = passo === STEPS.length;
+  // no fim valem todos: dá para voltar e mexer em qualquer passo
+  const pendencias = ultimo
+    ? pendenciasPorPasso.flat()
+    : pendenciasPorPasso[passo - 1];
+
+  function irPara(id: number) {
+    setPasso(id);
+    setMaisLonge((atual) => Math.max(atual, id));
   }
-  function eventLogoSubmit() {
-    methodsEventLogo.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
+
+  /** Abre o passo da pendência com os erros marcados */
+  async function mostrarPendencia({ passo: id }: Pendencia) {
+    irPara(id);
+    await passos[id - 1].metodos.handleSubmit(() => undefined)();
+    if (id === 2 && faltaIgreja) {
+      methodsGeneralInfo.setError('churchId', {
+        message: 'Escolha a igreja do evento',
+      });
+    }
   }
-  function modulesSubmit() {
-    methodsModules.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
-  }
-  function termsSubmit() {
-    methodsTerms.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
-  }
-  function registrationSettingsSubmit() {
-    methodsRegistrationSettings.trigger().then((isValid) => {
-      if (isValid) {
-        handleNext();
-      }
-    });
-  }
-  /** Produtos são opcionais: a lista vazia passa direto */
-  function productsSubmit() {
-    methodsProducts.trigger().then((isValid) => {
-      if (isValid) {
-        setCurrentStep((passo) => passo + 1);
-      }
-    });
-  }
-  /**
-   * Última etapa: a equipe é opcional. Os grupos e os produtos já foram
-   * conferidos nas etapas deles, mas são conferidos de novo — o stepper deixa
-   * clicar nas etapas e voltar a mexer neles.
-   */
-  function equipeSubmit() {
+
+  function criar() {
     if (isCreatingEvent) return;
 
     Promise.all([
       methodsRegistrationSettings.trigger(),
       methodsProducts.trigger(),
-    ]).then(async ([gruposValidos, produtosValidos]) => {
+    ]).then(([gruposValidos, produtosValidos]) => {
       if (gruposValidos && produtosValidos) {
         const generalInfoData = methodsGeneralInfo.getValues();
         const dateAndTimeData = methodsDateAndTime.getValues();
@@ -225,20 +245,6 @@ function Register() {
         const termsData = methodsTerms.getValues();
 
         try {
-          // OPÇÃO 2: Converter para Base64 e enviar como JSON
-          // const logoBase64 = eventLogoData.eventLogo?.[0]
-          //   ? await fileToBase64(eventLogoData.eventLogo[0])
-          //   : undefined;
-          // const coverBase64 = eventLogoData.eventCover?.[0]
-          //   ? await fileToBase64(eventLogoData.eventCover[0])
-          //   : undefined;
-          // OPÇÃO 3: Para SVG, pode enviar como texto XML direto
-          // const logoSvgText = eventLogoData.eventLogo?.[0]
-          //   ? await svgFileToText(eventLogoData.eventLogo[0])
-          //   : undefined;
-          // const coverSvgText = eventLogoData.eventCover?.[0]
-          //   ? await svgFileToText(eventLogoData.eventCover[0])
-          //   : undefined;
           const finalDataBase64 = {
             name: generalInfoData.name,
             groupLink: generalInfoData.groupLink || '',
@@ -246,7 +252,7 @@ function Register() {
             status: generalInfoData.status,
             startDate: new Date(dateAndTimeData.startDate),
             endDate: new Date(dateAndTimeData.endDate),
-            type: eventTypeSelected!,
+            type: tipo!,
             groupRoles: registrationSettingsData.groupRoles,
             products: produtosParaEnvio(methodsProducts.getValues().products),
             ...equipeParaEnvio(methodsEquipe.getValues()),
@@ -273,13 +279,8 @@ function Register() {
                 transport: modulesData.moduleTransport,
               },
               showQuadrante: modulesData.showQuadrante,
-              // logoUrl: logoSvgText,
-              // coverUrl: coverSvgText,
-              // logoFile: logoSvgText, // Base64 string
-              // coverFile: coverSvgText, // Base64 string
             },
           };
-          // console.log(finalDataBase64);
           mutatePostCreateEvent({
             data: finalDataBase64,
             files: {
@@ -296,202 +297,137 @@ function Register() {
     });
   }
 
-  const handleNext = () => {
-    if (currentStep < STEPS.length) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-  const handleClose = () => {
-    navigate(-1);
-  };
-
-  const stepMethods = [
-    {
-      step: 1,
-      schema: CATEGORY_EVENT_SCHEMA,
-      formMethods: methodsCategoryEvent,
-      onSubmit: categoryEventSubmit,
-      component: SelectCategoryEvent,
-      props: { selectEventType: setEventTypeSelected },
-    },
-    {
-      step: 2,
-      schema: GENERAL_INFO_SCHEMA,
-      formMethods: methodsGeneralInfo,
-      onSubmit: generalInfoSubmit,
-      component: FormGeneralInfo,
-      props: {},
-    },
-    {
-      step: 3,
-      schema: DATE_AND_LOCAL_SCHEMA,
-      formMethods: methodsDateAndTime,
-      onSubmit: dateAndTimeSubmit,
-      component: FormDateAndLocal,
-      props: { status: methodsGeneralInfo.getValues().status },
-    },
-    {
-      step: 4,
-      schema: MODULES_SCHEMA,
-      formMethods: methodsModules,
-      onSubmit: modulesSubmit,
-      component: FormEventModules,
-      props: {},
-    },
-    {
-      step: 5,
-      schema: EVENT_LOGO_SCHEMA,
-      formMethods: methodsEventLogo,
-      onSubmit: eventLogoSubmit,
-      component: FormLogoAndCover,
-      props: {
-        eventName: methodsGeneralInfo.getValues().name,
-        eventType: eventTypeSelected,
-      },
-    },
-    {
-      step: 6,
-      schema: TERMS_SCHEMA,
-      formMethods: methodsTerms,
-      onSubmit: termsSubmit,
-      component: FormTerms,
-      props: {},
-    },
-    {
-      step: 7,
-      schema: REGISTRATION_SETTINGS_SCHEMA,
-      formMethods: methodsRegistrationSettings,
-      onSubmit: registrationSettingsSubmit,
-      component: FormRegistrationSettings,
-      props: {},
-    },
-    {
-      step: 8,
-      schema: PRODUCTS_SCHEMA,
-      formMethods: methodsProducts,
-      onSubmit: productsSubmit,
-      component: FormProducts,
-      props: {},
-    },
-    {
-      step: 9,
-      formMethods: methodsEquipe,
-      onSubmit: equipeSubmit,
-      component: FormEquipe,
-      props: { churchId: igrejaDoEvento },
-    },
-  ];
-
-  /**
-   * O que falta no passo aberto. O "Finalizar" confere de novo os grupos e os
-   * produtos (ver `equipeSubmit`), então no último passo valem os dois.
-   */
-  const passoAtual = stepMethods[currentStep - 1];
-  const pendencias =
-    currentStep === STEPS.length
-      ? [
-          ...pendenciasDoFormulario(
-            REGISTRATION_SETTINGS_SCHEMA,
-            methodsRegistrationSettings.watch(),
-            'Configurações de inscrição'
-          ),
-          ...pendenciasDoFormulario(
-            PRODUCTS_SCHEMA,
-            methodsProducts.watch(),
-            'Produtos'
-          ),
-        ]
-      : passoAtual.schema
-        ? pendenciasDoFormulario(
-            passoAtual.schema,
-            passoAtual.formMethods.watch()
-          )
-        : [];
-  if (
-    currentStep === 2 &&
-    precisaEscolherIgreja &&
-    !methodsGeneralInfo.watch('churchId')
-  ) {
-    pendencias.push('Igreja: Escolha a igreja do evento');
+  if (criado) {
+    return <EventoCriado id={criado} ingresso={ingresso} onOutro={onOutro} />;
   }
 
+  const { metodos, tela } = passos[passo - 1];
   return (
-    <PageStyle>
-      <Header title="Cadastrar evento" buttonBack />
-      <Paper
-        sx={{ padding: 3, gap: 3, display: 'flex', flexDirection: 'column' }}
-      >
-        <StepProgress
-          steps={STEPS}
-          currentStep={currentStep}
-          setCurrentStep={setCurrentStep}
-          // onStepClick={(index) => setStep(index)}
-          className="sm:pl-10 sm:pr-15"
-        />
-
-        <FormProvider
-          {...(stepMethods[currentStep - 1].formMethods as any)}
-          key={currentStep - 1}
-        >
-          <form
-            onSubmit={(
-              stepMethods[currentStep - 1].formMethods as any
-            ).handleSubmit(stepMethods[currentStep - 1].onSubmit)}
-          >
-            {React.createElement(
-              stepMethods[currentStep - 1].component as any,
-              stepMethods[currentStep - 1].props as any
-            )}
-            <AvisoDePendencias pendencias={pendencias} />
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-              }}
-            >
-              <Button
-                variant="outlined"
-                startIcon={currentStep === 1 ? '' : <ArrowBack />}
-                sx={{ marginTop: 2, width: '120px' }}
-                onClick={currentStep === 1 ? handleClose : handleBack}
-                disabled={isCreatingEvent}
-              >
-                {currentStep === 1 ? 'Cancelar' : 'Voltar'}
-              </Button>
-              <Button
-                variant="contained"
-                sx={{ marginTop: 2, width: '120px' }}
-                type="submit"
-                // trava pelas pendências, calculadas com o schema do passo, e
-                // não pelo `isValid` do react-hook-form, que só é calculado
-                // depois de o formulário mudar (o passo opcional vazio, como o de
-                // produtos, ficava travado). Sem a trava, o clique falhava calado
-                // quando o erro estava num campo fora da vista
-                disabled={isCreatingEvent || pendencias.length > 0}
-                endIcon={
-                  isCreatingEvent ? (
-                    <CircularProgress size={16} color="inherit" />
-                  ) : currentStep === STEPS.length ? (
-                    <Check />
+    <>
+      <MolduraDoCadastro
+        titulo="Novo evento"
+        descricao="Só é criado no último passo"
+        passos={STEPS}
+        atual={passo}
+        onPasso={irPara}
+        estado={(id) => {
+          const visitado = id <= maisLonge;
+          const falta = pendenciasPorPasso[id - 1].length > 0;
+          return {
+            feito: visitado && id !== passo && !falta,
+            falta: visitado && id !== passo && falta,
+            // para a frente, só com o passo aberto em ordem
+            travado:
+              isCreatingEvent ||
+              !visitado ||
+              (id > passo && pendenciasPorPasso[passo - 1].length > 0),
+          };
+        }}
+        tituloDoIngresso="O ingresso até aqui"
+        ingresso={<PreviaDoIngresso {...ingresso} />}
+        rodape={
+          <RodapeDoCadastro
+            pendencias={pendencias}
+            onPendencia={mostrarPendencia}
+            voltar={
+              passo === 1 ? (
+                <Button
+                  variant="outlined"
+                  onClick={() =>
+                    comecou ? setDescartando(true) : navigate(-1)
+                  }
+                >
+                  Cancelar
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  disabled={isCreatingEvent}
+                  onClick={() => irPara(passo - 1)}
+                >
+                  Voltar
+                </Button>
+              )
+            }
+            recado={
+              !pendencias.length && (
+                <Typography
+                  sx={{
+                    display: { xs: 'none', sm: 'flex' },
+                    alignItems: 'center',
+                    gap: 0.75,
+                    fontSize: 14,
+                    color: 'text.secondary',
+                    '& svg': { fontSize: 20, color: 'success.main' },
+                  }}
+                >
+                  {ultimo ? (
+                    <>
+                      <CheckCircleOutlined />
+                      Tudo pronto para criar
+                    </>
                   ) : (
-                    <ArrowForward />
-                  )
-                }
-              >
-                {currentStep === STEPS.length ? 'Finalizar' : 'Próximo'}
-              </Button>
-            </Box>
+                    `A seguir: ${STEPS[passo].label}`
+                  )}
+                </Typography>
+              )
+            }
+          >
+            <BotaoEnviando
+              className="direita"
+              type="submit"
+              form="cadastro-do-evento"
+              enviando={isCreatingEvent}
+              frase="Criando..."
+              disabled={pendencias.length > 0}
+              endIcon={
+                !isCreatingEvent && (ultimo ? <Check /> : <ArrowForward />)
+              }
+            >
+              {ultimo ? 'Criar evento' : 'Próximo'}
+            </BotaoEnviando>
+          </RodapeDoCadastro>
+        }
+      >
+        <FormProvider {...metodos} key={passo}>
+          <form
+            id="cadastro-do-evento"
+            noValidate
+            style={{ display: 'contents' }}
+            onSubmit={metodos.handleSubmit(() => {
+              if (pendencias.length) return;
+              if (ultimo) criar();
+              else irPara(passo + 1);
+            })}
+          >
+            <fieldset
+              disabled={isCreatingEvent}
+              style={{ display: 'contents' }}
+            >
+              {tela}
+            </fieldset>
           </form>
         </FormProvider>
-      </Paper>
-    </PageStyle>
+      </MolduraDoCadastro>
+
+      <ConfirmModal
+        open={descartando}
+        onClose={() => setDescartando(false)}
+        title="Descartar este cadastro?"
+        message="O que você preencheu até aqui se perde. O evento ainda não foi criado."
+        onConfirm={() => navigate(-1)}
+        cancelLabel="Continuar preenchendo"
+        confirmLabel="Descartar"
+        perigo
+      />
+    </>
   );
+}
+
+function Register() {
+  // "Criar outro" recomeça com os formulários em branco
+  const [vez, setVez] = useState(0);
+  return <Cadastro key={vez} onOutro={() => setVez((atual) => atual + 1)} />;
 }
 
 export { Register };

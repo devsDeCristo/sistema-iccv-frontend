@@ -1,52 +1,32 @@
-import {
-  alpha,
-  Box,
-  Button,
-  Grid,
-  InputBase,
-  Paper,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { alpha, Box, Button, InputBase, Typography } from '@mui/material';
 import { AutoAwesome } from '@mui/icons-material';
 import { useCallback, useEffect, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { EventLogoFormType } from '../types';
 import { coresDaImagem, ehCorHex } from '../eventColors';
+import { Bloco } from './cadastro/pecas';
+import { usePreviaArquivo } from './uploadHelpers';
 
 type CampoDeCor = 'primaryColor' | 'secondaryColor' | 'tertiaryColor';
 
 /**
- * Onde cada cor aparece na página do evento (src/pages/events/details).
- *
- * Escrito no campo, e não só na documentação: escolher três cores sem saber o
- * que cada uma pinta é escolher no escuro — e a primária, que manda em quase
- * tudo, precisa ser a mais forte das três.
- *
- * Se a divisão mudar lá, muda aqui junto, ou o formulário passa a prometer o
- * que a página não faz.
+ * Onde cada cor aparece na página do evento (src/pages/events/details). Se a
+ * divisão mudar lá, muda aqui, ou o formulário promete o que a página não faz.
  */
 const CAMPOS: { nome: CampoDeCor; rotulo: string; pinta: string }[] = [
   {
     nome: 'primaryColor',
     rotulo: 'Primária',
-    pinta: 'Barras e detalhes · card Quando',
+    pinta: 'Nome, botões e card Ingressos',
   },
-  { nome: 'secondaryColor', rotulo: 'Secundária', pinta: 'Card Onde' },
   {
-    nome: 'tertiaryColor',
-    rotulo: 'Terciária',
-    pinta: 'Card Tipos de ingresso',
+    nome: 'secondaryColor',
+    rotulo: 'Secundária',
+    pinta: 'Fundo sem capa e card Onde',
   },
+  { nome: 'tertiaryColor', rotulo: 'Terciária', pinta: 'Fitas e card Quando' },
 ];
-
-type FormEventColorsProps = {
-  /** logo em exibição: arquivo recém-escolhido ou a que está salva */
-  logoImagem: string | null;
-  coverImagem: string | null;
-};
 
 /**
  * As três cores do evento.
@@ -60,9 +40,12 @@ type FormEventColorsProps = {
  * Storage, de outro domínio, e o navegador não deixa ler os pixels de lá — por
  * isso a sugestão nunca apaga o que já está preenchido.
  */
-function FormEventColors({ logoImagem, coverImagem }: FormEventColorsProps) {
-  const theme = useTheme();
-  const { control, getValues, setValue } = useFormContext<EventLogoFormType>();
+function FormEventColors() {
+  const { control, getValues, setValue, watch } =
+    useFormContext<EventLogoFormType>();
+  const logoImagem = usePreviaArquivo(watch('eventLogo')) || watch('logoUrl');
+  const coverImagem =
+    usePreviaArquivo(watch('eventCover')) || watch('coverUrl');
   const [lendo, setLendo] = useState(false);
 
   const aplicar = useCallback(
@@ -136,195 +119,112 @@ function FormEventColors({ logoImagem, coverImagem }: FormEventColorsProps) {
     }
   };
 
-  const styles = {
-    paper: {
-      p: { xs: 2, sm: 2.5 },
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 2,
-      boxShadow:
-        theme.palette.mode === 'dark' ? '' : '0px 0px 5px 2px rgba(0,0,0,0.1)',
-    },
-    cartao: {
-      borderRadius: 2,
-      overflow: 'hidden',
-      border: `1px solid ${theme.palette.divider}`,
-      transition: theme.transitions.create('border-color'),
-      '&:hover': { borderColor: theme.palette.text.disabled },
-    },
-    /**
-     * A cor é o campo: uma faixa grande, do tamanho de quem manda no cartão, e
-     * não um quadradinho ao lado de uma caixa de texto. O seletor do sistema
-     * fica por cima dela, invisível, porque o desenho nativo dele muda em cada
-     * navegador e nenhum deles combina com o resto da tela.
-     */
-    faixa: {
-      position: 'relative',
-      height: 64,
-      display: 'grid',
-      placeItems: 'center',
-      cursor: 'pointer',
-      color: 'text.disabled',
-    },
-    // xadrez de campo vazio: diz que ali não há cor, em vez de fingir branco
-    vazia: {
-      backgroundImage: `linear-gradient(45deg, ${alpha(
-        theme.palette.text.primary,
-        0.08
-      )} 25%, transparent 25%, transparent 75%, ${alpha(
-        theme.palette.text.primary,
-        0.08
-      )} 75%), linear-gradient(45deg, ${alpha(
-        theme.palette.text.primary,
-        0.08
-      )} 25%, transparent 25%, transparent 75%, ${alpha(
-        theme.palette.text.primary,
-        0.08
-      )} 75%)`,
-      backgroundSize: '12px 12px',
-      backgroundPosition: '0 0, 6px 6px',
-    },
-    seletor: {
-      position: 'absolute',
-      inset: 0,
-      width: '100%',
-      height: '100%',
-      padding: 0,
-      border: 'none',
-      opacity: 0,
-      cursor: 'pointer',
-    },
-    rodape: {
-      display: 'flex',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 1,
-      px: 1.25,
-      py: 0.75,
-    },
-    rotulo: {
-      fontSize: 11,
-      fontWeight: 800,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      color: 'text.secondary',
-    },
-    // onde a cor aparece na página, em letra de apoio: é referência, não campo
-    ondePinta: {
-      fontSize: 11,
-      lineHeight: 1.35,
-      color: 'text.disabled',
-    },
-    hex: {
-      width: 90,
-      '& input': {
-        p: 0,
-        fontSize: 13,
-        fontFamily: 'monospace',
-        textAlign: 'right',
-      },
-    },
-  };
-
   return (
-    <Paper sx={styles.paper}>
-      <Stack
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        flexWrap="wrap"
-        gap={1}
-      >
-        <Box>
-          <Typography variant="h6" fontSize={18}>
-            Cores do evento
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            A primária sai da logo; as outras duas, da capa. Sem cores, o evento
-            usa o padrão do sistema.
-          </Typography>
-        </Box>
-
+    <Bloco
+      separado
+      titulo="Cores do evento"
+      apoio="A primária sai da logo; as outras duas, da capa. Sem cores, vale o padrão do sistema."
+      acao={
         <Button
-          size="small"
           startIcon={<AutoAwesome />}
           onClick={lerDasImagens}
           disabled={lendo || (!logoImagem && !coverImagem)}
-          sx={{ textTransform: 'none' }}
+          sx={{ flexShrink: 0 }}
         >
           Tirar das imagens
         </Button>
-      </Stack>
-
-      <Grid container spacing={2}>
-        {CAMPOS.map((campo) => (
-          <Grid item xs={12} sm={4} key={campo.nome}>
-            <Controller
-              name={campo.nome}
-              control={control}
-              render={({ field }) => {
-                const definida = ehCorHex(field.value);
-                const cor = definida && field.value ? field.value : '#FFFFFF';
-
-                return (
-                  <Box sx={styles.cartao}>
-                    <Box
-                      sx={{
-                        ...styles.faixa,
-                        ...(definida ? { backgroundColor: cor } : styles.vazia),
-                      }}
-                    >
-                      {!definida && (
-                        <Typography variant="caption">Escolher</Typography>
-                      )}
-                      <Box
-                        component="input"
-                        type="color"
-                        value={cor}
-                        aria-label={`Cor ${campo.rotulo.toLowerCase()}`}
-                        onChange={(
-                          evento: React.ChangeEvent<HTMLInputElement>
-                        ) => field.onChange(evento.target.value.toUpperCase())}
-                        sx={styles.seletor}
-                      />
-                    </Box>
-
-                    <Box sx={styles.rodape}>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={styles.rotulo}>
-                          {campo.rotulo}
-                        </Typography>
-                        <Typography sx={styles.ondePinta}>
-                          {campo.pinta}
-                        </Typography>
-                      </Box>
-
-                      {/* digitar é o caminho de quem já tem o código da marca;
-                          o texto entra como veio e só vira cor quando fecha os
-                          seis dígitos, senão a faixa piscaria a cada tecla */}
-                      <InputBase
-                        value={field.value ?? ''}
-                        onChange={(evento) =>
-                          field.onChange(
-                            evento.target.value.toUpperCase().slice(0, 7)
-                          )
-                        }
-                        placeholder="#2563EB"
-                        sx={styles.hex}
-                        inputProps={{
-                          maxLength: 7,
-                          'aria-label': `Código da cor ${campo.rotulo.toLowerCase()}`,
-                        }}
-                      />
-                    </Box>
-                  </Box>
-                );
-              }}
-            />
-          </Grid>
+      }
+    >
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { sm: 'repeat(3, minmax(0, 1fr))' },
+          gap: 1.5,
+        }}
+      >
+        {CAMPOS.map(({ nome, rotulo, pinta }) => (
+          <Controller
+            key={nome}
+            name={nome}
+            control={control}
+            render={({ field: { value, onChange } }) => (
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '76px 1fr', sm: '1fr' },
+                  overflow: 'hidden',
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: 'border',
+                }}
+              >
+                {/* a faixa é o campo: o seletor do navegador fica invisível
+                    por cima dela, porque o desenho dele muda em cada um */}
+                <Box
+                  sx={({ palette }) => ({
+                    position: 'relative',
+                    display: 'grid',
+                    placeItems: 'center',
+                    minHeight: 52,
+                    fontSize: 13,
+                    color: 'text.secondary',
+                    // quadriculado: ali não há cor
+                    background: ehCorHex(value)
+                      ? value
+                      : `repeating-conic-gradient(${alpha(palette.text.primary, 0.08)} 0 25%, transparent 0 50%) 0 / 12px 12px`,
+                    '&:focus-within': {
+                      outline: `2px solid ${palette.primary.main}`,
+                      outlineOffset: -2,
+                    },
+                    '& input': {
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      opacity: 0,
+                      cursor: 'pointer',
+                    },
+                  })}
+                >
+                  {!ehCorHex(value) && 'Escolher'}
+                  <input
+                    type="color"
+                    value={ehCorHex(value) ? value : '#FFFFFF'}
+                    aria-label={`Cor ${rotulo.toLowerCase()}`}
+                    onChange={(e) => onChange(e.target.value.toUpperCase())}
+                  />
+                </Box>
+                <Box sx={{ px: 1.5, py: 1 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                    {rotulo}
+                  </Typography>
+                  <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                    {pinta}
+                  </Typography>
+                  {/* para quem já tem o código: só vira cor com os seis dígitos */}
+                  <InputBase
+                    fullWidth
+                    value={value ?? ''}
+                    onChange={(e) =>
+                      onChange(e.target.value.toUpperCase().slice(0, 7))
+                    }
+                    placeholder="#2563EB"
+                    sx={{
+                      minHeight: { xs: 44, lg: 32 },
+                      fontSize: { xs: 16, lg: 14 },
+                    }}
+                    inputProps={{
+                      maxLength: 7,
+                      'aria-label': `Código da cor ${rotulo.toLowerCase()}`,
+                    }}
+                  />
+                </Box>
+              </Box>
+            )}
+          />
         ))}
-      </Grid>
-    </Paper>
+      </Box>
+    </Bloco>
   );
 }
 

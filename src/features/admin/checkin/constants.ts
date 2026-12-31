@@ -12,6 +12,9 @@ export const GET_CHECKIN_STATS = 'GET_CHECKIN_STATS';
  */
 export const CHECKIN_REFETCH_MS = 15000;
 
+/** Os postos, na ordem em que a pessoa passa por eles */
+export type Posto = 'financeiro' | 'recepcao' | 'foto';
+
 /** As situações na ordem em que a pessoa passa por elas no evento. */
 export const CHECKIN_STATUS_ORDER: CheckinStatus[] = [
   'PENDING',
@@ -25,6 +28,17 @@ export const CHECKIN_STATUS_LABEL: Record<CheckinStatus, string> = {
   QUEUED: 'Na fila da foto',
   IN_PROGRESS: 'Em atendimento',
   DONE: 'Check-in concluído',
+};
+
+/** Os nomes na faixa dos números, no plural; os curtos são do celular */
+export const ETAPA_NO_CAMINHO: Record<
+  CheckinStatus,
+  { nome: string; curto: string }
+> = {
+  PENDING: { nome: 'Ainda não chegaram', curto: 'A chegar' },
+  QUEUED: { nome: 'Na fila da foto', curto: 'Na fila' },
+  IN_PROGRESS: { nome: 'Em atendimento', curto: 'Na foto' },
+  DONE: { nome: 'Concluídos', curto: 'Concluídos' },
 };
 
 /**
@@ -43,6 +57,9 @@ export const corDoStatusCheckin = (
   IN_PROGRESS: theme.palette.chips.alert,
   DONE: theme.palette.chips.success,
 });
+
+/** A partir daqui a espera vira alerta na fila: é gente em pé, de crachá. */
+export const ESPERA_LONGA_MIN = 15;
 
 /** "há 3 min" a partir do horário em que a pessoa entrou na fila */
 export function esperaEmMinutos(desde?: string | null): number | null {

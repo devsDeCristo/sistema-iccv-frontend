@@ -36,7 +36,7 @@ type ResponsiveAutocompleteProps<
   Option,
   Multiple extends boolean | undefined,
   DisableClearable extends boolean | undefined,
-  FreeSolo extends boolean | undefined
+  FreeSolo extends boolean | undefined,
 > = AutocompleteProps<Option, Multiple, DisableClearable, FreeSolo> & {
   /** Título da folha de seleção no celular */
   mobileTitle?: string;
@@ -54,7 +54,7 @@ function ResponsiveAutocomplete<
   Option,
   Multiple extends boolean | undefined = undefined,
   DisableClearable extends boolean | undefined = undefined,
-  FreeSolo extends boolean | undefined = undefined
+  FreeSolo extends boolean | undefined = undefined,
 >({
   mobileTitle,
   mobileNotice,
@@ -208,7 +208,6 @@ function ResponsiveAutocomplete<
       <ResponsiveModal
         open={open}
         onClose={() => setOpen(false)}
-        mobileMode="bottomSheet"
         fullHeight
         title={mobileTitle}
         // a folha é aberta de dentro de outro modal e precisa ficar por cima

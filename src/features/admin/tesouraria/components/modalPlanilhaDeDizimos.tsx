@@ -182,7 +182,6 @@ function ModalPlanilhaDeDizimos({
       disableClose={ocupado}
       maxWidth="md"
       fullWidth
-      mobileMode="fullScreen"
       title="Importar planilha de dízimos"
       actions={
         <>

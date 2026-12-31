@@ -3,10 +3,7 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import Webcam from 'react-webcam';
 import jsQR from 'jsqr';
 import { ResponsiveModal } from '../responsiveModal';
-import {
-  describeCameraError,
-  isSecureCameraContext,
-} from '../../utils/camera';
+import { describeCameraError, isSecureCameraContext } from '../../utils/camera';
 
 interface QrScannerModalProps {
   open: boolean;
@@ -94,7 +91,6 @@ function QrScannerModal({
     <ResponsiveModal
       open={open}
       onClose={onClose}
-      mobileMode="bottomSheet"
       title={title}
       actions={
         <Button onClick={onClose} variant="outlined">
@@ -122,7 +118,9 @@ function QrScannerModal({
               ref={webcamRef}
               screenshotFormat="image/jpeg"
               videoConstraints={VIDEO_CONSTRAINTS}
-              onUserMediaError={(erro) => setErroCamera(describeCameraError(erro))}
+              onUserMediaError={(erro) =>
+                setErroCamera(describeCameraError(erro))
+              }
               style={{
                 width: '100%',
                 height: '100%',

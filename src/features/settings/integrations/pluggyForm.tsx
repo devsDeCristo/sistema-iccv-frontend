@@ -3,22 +3,28 @@ import {
   Alert,
   Box,
   Button,
-  FormControlLabel,
   IconButton,
   Link,
   MenuItem,
-  Radio,
-  RadioGroup,
   Stack,
   Switch,
   TextField,
   Typography,
 } from '@mui/material';
-import { Add, DeleteOutline, Lock, OpenInNew } from '@mui/icons-material';
+import {
+  Add,
+  AutoStoriesOutlined,
+  DeleteOutline,
+  LibraryBooksOutlined,
+  LockOutlined,
+  OpenInNew,
+} from '@mui/icons-material';
 
+import { CartaoDeEscolha } from '../../../components/cartaoDeEscolha';
 import { Input } from '../../../components/input';
 import { ResponsiveModal } from '../../../components/responsiveModal';
 import { ContaDoBanco, PluggyIntegration, useSavePluggy } from './api';
+import { CartaoDoBanco, corDoBanco } from './caminhoDosBancos';
 import { PluggyLogo } from './pluggyLogo';
 import { semAutopreencher } from '../shared/semAutopreencher';
 
@@ -171,10 +177,11 @@ function PluggyForm({
       }
       actions={
         <>
-          <Button onClick={onClose} disabled={salvar.isLoading} color="inherit">
+          <Button size="large" onClick={onClose} disabled={salvar.isLoading}>
             Cancelar
           </Button>
           <Button
+            size="large"
             variant="contained"
             onClick={enviar}
             disabled={
@@ -248,50 +255,33 @@ function PluggyForm({
             <Typography variant="body2" fontWeight={600}>
               Bancos conectados
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
               Um Item ID para cada banco conectado no MeuPluggy.
             </Typography>
           </div>
 
-          <RadioGroup
-            value={divisao}
-            onChange={(evento) =>
-              setDivisao(evento.target.value as typeof divisao)
-            }
-            sx={{ gap: 0.5 }}
+          <Stack
+            role="radiogroup"
+            aria-label="Bancos e tesourarias"
+            spacing={1}
           >
-            {[
-              {
-                valor: 'LIVRE',
-                titulo: 'Sem restrição de tesouraria',
-                ajuda:
-                  'O extrato de qualquer banco pode ser conciliado em qualquer tesouraria.',
-              },
-              {
-                valor: 'POR_TESOURARIA',
-                titulo: 'Bancos divididos por tesouraria',
-                ajuda:
-                  'Cada banco é de uma tesouraria: administrativa, eventos ou congregações.',
-              },
-            ].map((opcao) => (
-              <FormControlLabel
-                key={opcao.valor}
-                value={opcao.valor}
-                control={<Radio size="small" />}
-                sx={{ alignItems: 'flex-start', mr: 0 }}
-                label={
-                  <Box sx={{ pt: 0.75 }}>
-                    <Typography variant="body2">{opcao.titulo}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {opcao.ajuda}
-                    </Typography>
-                  </Box>
-                }
-              />
-            ))}
-          </RadioGroup>
+            <CartaoDeEscolha
+              marcado={!porTesouraria}
+              onEscolher={() => setDivisao('LIVRE')}
+              titulo="Sem restrição de tesouraria"
+              apoio="O extrato de qualquer banco pode ser conciliado em qualquer tesouraria."
+              figura={<AutoStoriesOutlined />}
+            />
+            <CartaoDeEscolha
+              marcado={porTesouraria}
+              onEscolher={() => setDivisao('POR_TESOURARIA')}
+              titulo="Bancos divididos por tesouraria"
+              apoio="Cada banco é de uma tesouraria: administrativa, eventos ou congregações."
+              figura={<LibraryBooksOutlined />}
+            />
+          </Stack>
 
-          {/* ponytail: travado em "uma para todas"; a conta por congregação
+          {/* shortcut: travado em "uma para todas"; a conta por congregação
               fica à vista, desligada, até a tesouraria das congregações
               existir de verdade */}
           {porTesouraria && (
@@ -317,10 +307,33 @@ function PluggyForm({
               key={indice}
               direction="row"
               spacing={1}
-              alignItems="center"
+              alignItems="flex-end"
               flexWrap="wrap"
               useFlexGap
             >
+              <CartaoDoBanco
+                cor={corDoBanco(
+                  indice,
+                  porTesouraria
+                    ? PARA_API[tesourariaDoBanco[id.trim()] ?? 'ADMINISTRATIVA']
+                    : undefined
+                )}
+                sx={{
+                  width: 32,
+                  height: 22,
+                  mb: 1,
+                  borderRadius: '4px',
+                  '&::before': {
+                    content: '""',
+                    left: 5,
+                    top: 5,
+                    width: 9,
+                    height: 7,
+                    borderRadius: '2px',
+                    background: '#e8c069',
+                  },
+                }}
+              />
               <Input
                 sx={{ flex: '1 1 220px' }}
                 label={`Banco ${indice + 1} · Item ID`}
@@ -347,7 +360,7 @@ function PluggyForm({
                       [id.trim()]: evento.target.value as TesourariaDoBanco,
                     }))
                   }
-                  sx={{ flex: '0 0 160px' }}
+                  sx={{ flex: { xs: '1 1 160px', sm: '0 0 160px' } }}
                 >
                   {TESOURARIAS_DO_BANCO.map((t) => (
                     <MenuItem key={t.valor} value={t.valor}>
@@ -367,34 +380,46 @@ function PluggyForm({
           ))}
 
           <Button
-            size="small"
+            size="large"
+            variant="outlined"
             startIcon={<Add />}
             onClick={() => {
               setNovo(itemIds.length);
               setItemIds([...itemIds, '']);
             }}
-            sx={{ alignSelf: 'flex-start', textTransform: 'none' }}
+            sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
           >
             Adicionar banco
           </Button>
         </Stack>
 
-        <FormControlLabel
-          control={
-            <Switch
-              checked={ativa}
-              onChange={(evento) => setAtiva(evento.target.checked)}
-            />
-          }
-          label={<Typography variant="body2">Integração ativa</Typography>}
-        />
+        <Box
+          component="label"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            px: 1.75,
+            py: 0.75,
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 3,
+            fontSize: 14,
+            fontWeight: 600,
+          }}
+        >
+          Integração ativa
+          <Switch
+            checked={ativa}
+            onChange={(evento) => setAtiva(evento.target.checked)}
+          />
+        </Box>
 
         <Typography
-          variant="caption"
           color="text.secondary"
-          sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+          sx={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 0.5 }}
         >
-          <Lock sx={{ fontSize: 13 }} />
+          <LockOutlined sx={{ fontSize: 16 }} />
           Credenciais são gravadas cifradas e não voltam para a tela.
         </Typography>
       </Stack>

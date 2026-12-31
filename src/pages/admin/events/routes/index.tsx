@@ -10,6 +10,7 @@ import {
 import { ADMIN_AREA_ROLES, ADMIN_ROLES } from '../../../../constants/roles';
 import { Checkin } from '../../checkin';
 import { Quadrante } from '../quadrante';
+import { AbrindoEvento } from '../../../../features/admin/events/components/cadastro/abrindoEvento';
 import { TemaDoModulo } from '../../../../components/temaDoModulo';
 
 function RoutesEventsAdmin() {
@@ -42,7 +43,7 @@ function RoutesEventsAdmin() {
       <Route
         path="/admin/eventos/:id/editar"
         element={
-          <RequireEventRole>
+          <RequireEventRole carregando={<AbrindoEvento />}>
             <Edit />
           </RequireEventRole>
         }

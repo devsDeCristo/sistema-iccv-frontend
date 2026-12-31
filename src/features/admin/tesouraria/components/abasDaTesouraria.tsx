@@ -1,11 +1,11 @@
-import { ReactElement } from 'react';
+import { ReactElement, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  CompareArrows,
-  ReceiptLong,
-  VolunteerActivism,
+  SyncAlt,
+  ReceiptLongOutlined,
+  VolunteerActivismOutlined,
 } from '@mui/icons-material';
-import { NavTabs } from '../../../../components/navTabs';
+import { LinhaDeAbas } from './linhaDeAbas';
 
 export interface AbaDaTesouraria {
   valor: string;
@@ -15,14 +15,16 @@ export interface AbaDaTesouraria {
 
 // o ícone vem do valor da aba, que é o mesmo em toda tesouraria
 const ICONES: Record<string, ReactElement> = {
-  conciliacao: <CompareArrows fontSize="small" />,
-  dizimos: <VolunteerActivism fontSize="small" />,
-  lancamentos: <ReceiptLong fontSize="small" />,
+  conciliacao: <SyncAlt fontSize="inherit" />,
+  dizimos: <VolunteerActivismOutlined fontSize="inherit" />,
+  lancamentos: <ReceiptLongOutlined fontSize="inherit" />,
 };
 
 interface Props {
   abas: AbaDaTesouraria[];
   atual: string;
+  texto?: ReactNode;
+  children?: ReactNode;
 }
 
 /**
@@ -30,11 +32,11 @@ interface Props {
  * aba é trocar de endereço: cada aba é uma rota, e a régua lateral continua
  * acesa na tesouraria.
  */
-function AbasDaTesouraria({ abas, atual }: Props) {
+function AbasDaTesouraria({ abas, atual, texto, children }: Props) {
   const navigate = useNavigate();
 
   return (
-    <NavTabs
+    <LinhaDeAbas
       value={atual}
       onChange={(valor) => {
         const aba = abas.find((a) => a.valor === valor);
@@ -45,9 +47,10 @@ function AbasDaTesouraria({ abas, atual }: Props) {
         label: a.rotulo,
         icon: ICONES[a.valor],
       }))}
-      fullWidth
-      sx={{ mb: 2 }}
-    />
+      texto={texto}
+    >
+      {children}
+    </LinhaDeAbas>
   );
 }
 

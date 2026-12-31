@@ -38,5 +38,7 @@ export interface PdfTemplate {
 /** Um bloco do PDF: título do agrupamento + usuários dele */
 export interface ExportGroup {
   title: string | null;
+  /** líder(es) da equipe, quando a exportação pede para mostrar */
+  leader?: string;
   users: ExportUser[];
 }

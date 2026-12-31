@@ -1,44 +1,45 @@
+import { useState } from 'react';
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Alert,
-  alpha,
   Box,
   Button,
   Chip,
-  Grid,
   IconButton,
-  InputAdornment,
+  LinearProgress,
   Popover,
   Stack,
   Switch,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
-import { Input } from '../../../../components/input';
-import { useState } from 'react';
 import {
   Add,
   ArrowDownward,
   ArrowUpward,
-  DeleteOutline,
-  ExpandMore,
   GroupsOutlined,
   Schedule,
 } from '@mui/icons-material';
-import { GroupRole, RegistrationSettingsFormType } from '../types';
-import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import Swal from 'sweetalert2';
-import { sanitizePrice, sanitizeInteger } from '../../../../utils';
-import { estadoDoGrupo, quandoDoGrupo } from '../groups';
+import { Controller, useFormContext } from 'react-hook-form';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
+import { EstadoVazio } from '../../../../components/estadoVazio';
 import { SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
+import { formatCurrency } from '../../../../utils';
+import { estadoDoGrupo, quandoDoGrupo } from '../groups';
+import { GroupRole, RegistrationSettingsFormType } from '../types';
+import { Campo, CampoDePreco, CampoDeQuantidade } from './cadastro/campos';
+import {
+  AdicionarNaLista,
+  CartaoPicotado,
+  Remover,
+  TituloDoPasso,
+} from './cadastro/pecas';
+import { useAbertos } from './cadastro/useAbertos';
+
+type Formulario = RegistrationSettingsFormType;
 
 /**
- * Grupo e regra nascem vazios para o admin preencher, mas o schema pede número
- * em `capacity` e `price` — é a validação que cobra o preenchimento, não o
- * valor inicial.
+ * Grupo e valor nascem vazios, mas o schema pede número em `capacity` e
+ * `price`: é a validação que cobra o preenchimento, não o valor inicial.
  */
 const grupoVazio = (): GroupRole => ({
   name: '',
@@ -47,231 +48,205 @@ const grupoVazio = (): GroupRole => ({
   roles: [],
 });
 
-const regraVazia = () => ({
+const valorVazio = () => ({
   price: null as unknown as number,
   description: '',
 });
 
-/** inscritos + lista de espera: quem já entrou no grupo por qualquer porta */
-function contarInscritos(grupo: GroupRole) {
-  return (grupo.roles ?? []).reduce(
-    (total, regra) => total + (regra.registered ?? 0) + (regra.waitlisted ?? 0),
-    0
-  );
+const somar = (grupo: GroupRole, parte: 'registered' | 'waitlisted') =>
+  (grupo.roles ?? []).reduce((total, valor) => total + (valor[parte] ?? 0), 0);
+
+const plural = (quantidade: number, um: string, varios: string) =>
+  `${quantidade} ${quantidade === 1 ? um : varios}`;
+
+/** O que se lê com o grupo fechado: vagas, espera e quanto custa */
+function resumoDoGrupo(grupo: GroupRole) {
+  const inscritos = somar(grupo, 'registered');
+  const espera = somar(grupo, 'waitlisted');
+  const precos = (grupo.roles ?? []).map(({ price }) => price ?? 0);
+  const [menor, maior] = [Math.min(...precos), Math.max(...precos)];
+
+  return [
+    grupo.capacity
+      ? `${inscritos ? `${inscritos} de ` : ''}${plural(grupo.capacity, 'vaga', 'vagas')}`
+      : inscritos
+        ? plural(inscritos, 'inscrito', 'inscritos')
+        : 'sem vagas',
+    espera && `${espera} na espera`,
+    !precos.length
+      ? 'nenhum valor'
+      : !maior
+        ? 'grátis'
+        : menor === maior
+          ? formatCurrency(maior)
+          : `${menor ? formatCurrency(menor) : 'grátis'} a ${formatCurrency(maior)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
-function plural(quantidade: number, singular: string, plural: string) {
-  return `${quantidade} ${quantidade === 1 ? singular : plural}`;
+/** O selo do grupo; aberto sem data para encerrar é o normal, e não tem */
+function seloDoGrupo(grupo: GroupRole) {
+  const estado = estadoDoGrupo(grupo);
+  if (estado === 'inativo') return { texto: 'Desligado' };
+  if (estado === 'encerrado') return { texto: 'Encerrado' };
+  if (estado === 'agendado') {
+    return {
+      texto: `Abre ${quandoDoGrupo(grupo.opensAt!)}`,
+      cor: 'info' as const,
+    };
+  }
+  return grupo.closesAt
+    ? {
+        texto: `Aberto até ${quandoDoGrupo(grupo.closesAt)}`,
+        cor: 'success' as const,
+      }
+    : null;
 }
 
-type CartaoGrupoProps = {
+interface CartaoDoGrupoProps {
   index: number;
   grupo: GroupRole;
-  expandido: boolean;
+  aberto: boolean;
   onAlternar: () => void;
   onRemover: () => void;
-  /** ausente na ponta da lista: o botão fica desabilitado */
+  /** Sem ele, já está na ponta da lista */
   onSubir?: () => void;
   onDescer?: () => void;
-  onAdicionarRegra: () => void;
-  onRemoverRegra: (indexRegra: number) => void;
-};
+  onMudarValores: (valores: GroupRole['roles']) => void;
+}
 
-/**
- * Um grupo por acordeão: o cabeçalho resume o que está dentro (nome, vagas,
- * regras, inscritos) e as regras ficam recolhidas até serem chamadas. Antes o
- * recolher era um `Chip` dentro de um `Divider`, sem foco por teclado e sem o
- * resumo — de fora não dava para saber o que o grupo tinha.
- */
-function CartaoGrupo({
+function CartaoDoGrupo({
   index,
   grupo,
-  expandido,
+  aberto,
   onAlternar,
   onRemover,
   onSubir,
   onDescer,
-  onAdicionarRegra,
-  onRemoverRegra,
-}: CartaoGrupoProps) {
-  const theme = useTheme();
+  onMudarValores,
+}: CartaoDoGrupoProps) {
   const {
     control,
     setValue,
-    formState: { errors },
-  } = useFormContext<RegistrationSettingsFormType>();
-  const [ancoraDaJanela, setAncoraDaJanela] = useState<HTMLElement | null>(
-    null
-  );
+    formState: { errors, defaultValues },
+  } = useFormContext<Formulario>();
+  const [ancora, setAncora] = useState<HTMLElement | null>(null);
 
-  const regras = grupo.roles ?? [];
-  const inscritos = contarInscritos(grupo);
-  const temInscricoes = inscritos > 0;
-  const errosDoGrupo = errors.groupRoles?.[index];
-
+  const valores = grupo.roles ?? [];
+  const inscritos = somar(grupo, 'registered');
+  const temInscricoes = inscritos + somar(grupo, 'waitlisted') > 0;
+  const nome = grupo.name?.trim() || `Grupo ${index + 1}`;
+  const selo = seloDoGrupo(grupo);
   const temDatas = !!grupo.opensAt || !!grupo.closesAt;
-  const erroNaJanela = Boolean(errosDoGrupo?.closesAt);
-  const limparDatas = () => {
-    for (const campo of ['opensAt', 'closesAt'] as const) {
-      setValue(`groupRoles.${index}.${campo}`, null, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    }
+  const erroNasDatas = errors.groupRoles?.[index]?.closesAt;
+  const precoSalvo = (id?: string) =>
+    id &&
+    (defaultValues?.groupRoles as GroupRole[] | undefined)
+      ?.flatMap(({ roles }) => roles)
+      .find((valor) => valor.id === id)?.price;
+
+  const mudarDatas = (de: Date | null, ate: Date | null) => {
+    const opcoes = { shouldDirty: true, shouldValidate: true };
+    setValue(`groupRoles.${index}.opensAt`, de?.toISOString() ?? null, opcoes);
+    setValue(
+      `groupRoles.${index}.closesAt`,
+      ate?.toISOString() ?? null,
+      opcoes
+    );
   };
 
-  const estado = estadoDoGrupo(grupo);
-  // aberto sem data para encerrar é o normal, e não ganha selo
-  const seloDaJanela =
-    estado === 'inativo'
-      ? { texto: 'Inativo', cor: 'default' as const }
-      : estado === 'agendado'
-        ? {
-            texto: `Abre ${quandoDoGrupo(grupo.opensAt!)}`,
-            cor: 'info' as const,
-          }
-        : estado === 'encerrado'
-          ? { texto: 'Encerrado', cor: 'default' as const }
-          : grupo.closesAt
-            ? {
-                texto: `Aberto até ${quandoDoGrupo(grupo.closesAt)}`,
-                cor: 'success' as const,
-              }
-            : null;
-
-  const styles = {
-    cartao: {
-      // o MUI arredonda só o primeiro e o último de um grupo de acordeões, e
-      // aqui cada um é um cartão solto
-      boxShadow:
-        theme.palette.mode == 'dark' ? '' : '0px 0px 5px 2px rgba(0,0,0,0.1)',
-      borderRadius: 2,
-      '&:first-of-type, &:last-of-type': { borderRadius: 2 },
-      // a linha que o MUI desenha entre acordeões empilhados sobra: o
-      // espaçamento entre os cartões já separa um do outro
-      '&:before': { display: 'none' },
-    },
-    resumo: {
-      '& .MuiAccordionSummary-content': {
-        alignItems: 'center',
-        gap: 1,
-        flexWrap: 'wrap',
-        my: 1,
-        mr: 1,
-      },
-    },
-    /**
-     * O padding fica no Box e o espaçamento interno num Stack com `gap`. Com
-     * `Grid container spacing` aqui, as margens negativas do próprio Grid
-     * (-16px em cima e à esquerda) comiam essa padding e jogavam os campos por
-     * cima da borda.
-     */
-    linhaRegra: {
-      p: 1.5,
-      ml: 0,
-      borderRadius: 2,
-      border: `1px solid ${theme.palette.divider}`,
-      bgcolor: alpha(theme.palette.text.primary, 0.02),
-    },
-    semRegras: {
-      p: 2,
-      borderRadius: 2,
-      border: `1px dashed ${theme.palette.divider}`,
-      textAlign: 'center',
-    },
-  };
+  const setas = [
+    { rotulo: 'Subir grupo', Icone: ArrowUpward, faz: onSubir },
+    { rotulo: 'Descer grupo', Icone: ArrowDownward, faz: onDescer },
+  ];
 
   return (
-    <Accordion
-      expanded={expandido}
-      onChange={onAlternar}
-      disableGutters
-      sx={styles.cartao}
-    >
-      <AccordionSummary expandIcon={<ExpandMore />} sx={styles.resumo}>
-        <Typography fontWeight={600} sx={{ mr: 'auto' }}>
-          {grupo.name?.trim() || `Grupo ${index + 1}`}
-        </Typography>
-
-        {!!grupo.capacity && (
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`${grupo.capacity} vagas`}
-          />
-        )}
-        {seloDaJanela && (
-          <Chip
-            size="small"
-            variant="outlined"
-            color={seloDaJanela.cor}
-            label={seloDaJanela.texto}
-          />
-        )}
-        <Chip
-          size="small"
-          variant="outlined"
-          label={plural(regras.length, 'regra', 'regras')}
-          color={regras.length ? 'default' : 'warning'}
-        />
-        {temInscricoes && (
-          <Chip
-            size="small"
-            variant="outlined"
-            color="warning"
-            label={plural(inscritos, 'inscrito', 'inscritos')}
-          />
-        )}
-
-        {/* os controles do cabeçalho não abrem nem fecham o grupo: clique,
-            tecla e foco param aqui antes de chegar ao acordeão */}
-        <Box
-          onClick={(evento) => evento.stopPropagation()}
-          onKeyDown={(evento) => evento.stopPropagation()}
-          onFocus={(evento) => evento.stopPropagation()}
-          sx={{ display: 'flex', alignItems: 'center' }}
-        >
-          <Tooltip title="Subir grupo">
-            <span>
-              <IconButton
-                size="small"
-                aria-label="Subir grupo"
-                disabled={!onSubir}
-                onClick={onSubir}
-              >
-                <ArrowUpward fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title="Descer grupo">
-            <span>
-              <IconButton
-                size="small"
-                aria-label="Descer grupo"
-                disabled={!onDescer}
-                onClick={onDescer}
-              >
-                <ArrowDownward fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip
-            title={
-              erroNaJanela
-                ? 'Datas inválidas: confira a abertura automática'
-                : 'Abertura automática'
-            }
-          >
-            <IconButton
-              size="small"
-              aria-label="Abertura automática"
-              color={erroNaJanela ? 'error' : temDatas ? 'info' : 'default'}
-              onClick={(evento) => setAncoraDaJanela(evento.currentTarget)}
+    <>
+      <CartaoPicotado
+        aberto={aberto}
+        onAlternar={onAlternar}
+        apagado={grupo.active === false}
+        resumo={
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography
+              noWrap
+              sx={{
+                fontSize: 16,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                color:
+                  grupo.active === false ? 'text.secondary' : 'text.primary',
+              }}
             >
-              <Schedule fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
+              {nome}
+            </Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {resumoDoGrupo(grupo)}
+            </Typography>
+            {inscritos > 0 && grupo.capacity > 0 && (
+              <LinearProgress
+                aria-hidden
+                variant="determinate"
+                value={Math.min(100, (inscritos / grupo.capacity) * 100)}
+                color={inscritos >= grupo.capacity ? 'warning' : 'primary'}
+                sx={{ maxWidth: 260, mt: 0.5, height: 5, borderRadius: 99 }}
+              />
+            )}
+          </Box>
+        }
+        acoes={
+          <>
+            {selo && (
+              <Chip
+                size="small"
+                color={selo.cor}
+                label={selo.texto}
+                sx={{ mr: { xs: 'auto', md: 0.5 }, ml: { xs: 1, md: 0 } }}
+              />
+            )}
+            {/* juntos: no celular descem inteiros quando o selo é comprido */}
+            <Stack direction="row" gap={0.5}>
+              {setas.map(({ rotulo, Icone, faz }) => (
+                <Tooltip key={rotulo} title={rotulo}>
+                  {/* o `span` segura a dica com o botão desabilitado */}
+                  <span>
+                    <IconButton
+                      aria-label={rotulo}
+                      disabled={!faz}
+                      onClick={faz}
+                    >
+                      <Icone sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              ))}
+              <Tooltip
+                title={
+                  erroNasDatas
+                    ? 'Datas inválidas: confira a abertura automática'
+                    : 'Abertura automática'
+                }
+              >
+                <IconButton
+                  aria-label="Abertura automática"
+                  color={erroNasDatas ? 'error' : temDatas ? 'info' : 'default'}
+                  onClick={(e) => setAncora(e.currentTarget)}
+                >
+                  <Schedule sx={{ fontSize: 20 }} />
+                </IconButton>
+              </Tooltip>
+              <Remover
+                rotulo="Remover grupo"
+                preso={
+                  temInscricoes && 'Grupo com inscrições não pode ser removido'
+                }
+                onClick={onRemover}
+              />
+            </Stack>
+          </>
+        }
+        chave={
           <Controller
             control={control}
             name={`groupRoles.${index}.active`}
@@ -284,571 +259,280 @@ function CartaoGrupo({
                 }
               >
                 <Switch
-                  size="small"
                   checked={value !== false}
                   onChange={(_, ligado) => onChange(ligado)}
-                  inputProps={{ 'aria-label': 'Grupo ligado' }}
+                  inputProps={{
+                    'aria-label': `${nome} recebe inscrições`,
+                  }}
                 />
               </Tooltip>
             )}
           />
-        </Box>
-
-        <Tooltip
-          title={
-            temInscricoes
-              ? 'Grupo com inscrições não pode ser removido'
-              : 'Remover grupo'
-          }
-        >
-          {/* o span mantém o tooltip vivo quando o botão está desabilitado */}
-          <span>
-            <IconButton
-              size="small"
-              disabled={temInscricoes}
-              aria-label="Remover grupo"
-              // sem isto o clique no botão também abriria e fecharia o grupo
-              onClick={(event) => {
-                event.stopPropagation();
-                onRemover();
-              }}
-              sx={{ '&:hover': { color: theme.palette.error.main } }}
-            >
-              <DeleteOutline fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
-      </AccordionSummary>
-
-      <AccordionDetails sx={{ pt: 0, mt:1 }}>
-        <Grid container spacing={2}>
-          <Grid item xs={12} sm={8}>
-            <Controller
-              control={control}
+        }
+      >
+        <Stack gap={2}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: 'minmax(0, 1fr) 104px',
+                md: 'minmax(0, 1fr) 104px minmax(0, 1fr)',
+              },
+              gap: 1.5,
+              '& > :last-child': { gridColumn: { xs: '1 / -1', md: 'auto' } },
+            }}
+          >
+            <Campo<Formulario>
               name={`groupRoles.${index}.name`}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  required
-                  label="Nome do grupo"
-                  placeholder="Ex: Completo"
-                  value={value ?? ''}
-                  onChange={onChange}
-                  error={Boolean(errosDoGrupo?.name)}
-                  errorMessage={errosDoGrupo?.name?.message}
-                  InputLabelProps={{ shrink: true }}
-                />
-              )}
+              label="Nome do grupo"
+              placeholder="Ex.: Completo"
             />
-          </Grid>
-
-          <Grid item xs={12} sm={4}>
-            <Controller
-              control={control}
+            <CampoDeQuantidade<Formulario>
               name={`groupRoles.${index}.capacity`}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  required
-                  type="text"
-                  label="Capacidade"
-                  placeholder="Ex: 200"
-                  value={value ?? ''}
-                  onChange={(e) => {
-                    const sanitized = sanitizeInteger(e.target.value);
-                    onChange(sanitized ? Number(sanitized) : null);
-                  }}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const colado = e.clipboardData.getData('text');
-                    const sanitized = sanitizeInteger(colado);
-                    onChange(sanitized ? Number(sanitized) : null);
-                  }}
-                  onKeyDown={(e) => {
-                    const liberadas = [
-                      'Backspace',
-                      'Tab',
-                      'ArrowLeft',
-                      'ArrowRight',
-                      'Delete',
-                    ];
-                    if (liberadas.includes(e.key)) return;
-                    if (!/^[0-9]$/.test(e.key)) e.preventDefault();
-                  }}
-                  error={Boolean(errosDoGrupo?.capacity)}
-                  errorMessage={
-                    errosDoGrupo?.capacity?.message
-                  }
-                  inputProps={{
-                    inputMode: 'numeric',
-                    pattern: '\\d*',
-                    min: 0,
-                  }}
-                  InputLabelProps={{ shrink: true }}
-                />
-              )}
+              label="Vagas"
+              placeholder="200"
             />
-          </Grid>
-
-          <Grid item xs={12}>
-            <Controller
-              control={control}
+            <Campo<Formulario>
               name={`groupRoles.${index}.link`}
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  size="small"
-                  label="Link do grupo (opcional)"
-                  placeholder="Ex: https://chat.whatsapp.com/xxxxxxxx"
-                  value={value ?? ''}
-                  onChange={onChange}
-                  error={Boolean(errosDoGrupo?.link)}
-                  errorMessage={errosDoGrupo?.link?.message}
-                  InputLabelProps={{ shrink: true }}
-                />
-              )}
+              label="Link do grupo"
+              opcional
+              placeholder="https://chat.whatsapp.com/..."
             />
-          </Grid>
+          </Box>
 
-          {temInscricoes && (
-            <Grid item xs={12}>
-              <Alert
-                severity="warning"
-                variant="outlined"
-                sx={{ bgcolor: alpha(theme.palette.warning.main, 0.08) }}
-              >
-                Este grupo já tem inscrições: ele e as regras em uso não podem
-                ser removidos.
-              </Alert>
-            </Grid>
+          {grupo.capacity > 0 && inscritos > grupo.capacity && (
+            <Alert severity="warning">
+              {plural(inscritos, 'inscrito', 'inscritos')} para{' '}
+              {plural(grupo.capacity, 'vaga', 'vagas')}. Ninguém perde a
+              inscrição, mas o grupo fica lotado.
+            </Alert>
           )}
 
-          <Grid item xs={12}>
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              gap={1}
-              sx={{ mt: 1 }}
-            >
-              <Stack direction="column" gap={0}>
-                <Typography variant="subtitle2">Regras de valor</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Cada regra é um valor de inscrição dentro do grupo.
-                </Typography>
-              </Stack>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Add />}
-                onClick={onAdicionarRegra}
-                sx={{ flexShrink: 0 }}
-              >
-                Adicionar regra
-              </Button>
-            </Stack>
-          </Grid>
-
-          {regras.length === 0 ? (
-            <Grid item xs={12}>
-              <Box sx={styles.semRegras}>
-                <Typography variant="body2" color="text.secondary">
-                  Nenhuma regra ainda. Sem pelo menos uma, ninguém consegue se
-                  inscrever neste grupo.
-                </Typography>
-              </Box>
-            </Grid>
-          ) : (
-            regras.map((regra, indexRegra) => {
-              const errosDaRegra = errosDoGrupo?.roles?.[indexRegra];
-              const inscritosNaRegra =
-                (regra.registered ?? 0) + (regra.waitlisted ?? 0);
+          <Stack gap={1} alignItems="flex-start">
+            <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>
+              Valores
+            </Typography>
+            {(!valores.length || temInscricoes) && (
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {valores.length
+                  ? 'O grupo e os valores que já têm inscrições não podem ser removidos.'
+                  : 'Sem um valor, ninguém consegue se inscrever neste grupo.'}
+              </Typography>
+            )}
+            {valores.map((valor, i) => {
+              const nele = (valor.registered ?? 0) + (valor.waitlisted ?? 0);
+              const antes = precoSalvo(valor.id);
+              const mudou =
+                typeof antes === 'number' &&
+                valor.price !== null &&
+                valor.price !== antes;
 
               return (
-                <Grid item xs={12} key={regra.id ?? `regra-${indexRegra}`}>
-                  <Box sx={styles.linhaRegra}>
-                    <Stack
-                      direction={{ xs: 'column', sm: 'row' }}
-                      alignItems={{ sm: 'center' }}
-                      gap={2}
-                    >
-                      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                        <Controller
-                          control={control}
-                          name={`groupRoles.${index}.roles.${indexRegra}.description`}
-                          render={({ field: { onChange, value } }) => (
-                            <Input
-                              size="small"
-                              required
-                              label="Descrição"
-                              placeholder="Ex: Idade entre 2 e 10 anos"
-                              value={value ?? ''}
-                              onChange={onChange}
-                              error={Boolean(errosDaRegra?.description)}
-                              errorMessage={errosDaRegra?.description?.message}
-                              InputLabelProps={{ shrink: true }}
-                            />
-                          )}
-                        />
-                      </Box>
-
-                      <Box
-                        sx={{ width: { xs: '100%', sm: 150 }, flexShrink: 0 }}
-                      >
-                        <Controller
-                          control={control}
-                          name={`groupRoles.${index}.roles.${indexRegra}.price`}
-                          render={({ field: { onChange, value } }) => (
-                            <Input
-                              size="small"
-                              required
-                              type="number"
-                              label="Preço"
-                              placeholder="0,00"
-                              value={value ?? ''}
-                              onChange={(e) => {
-                                const digitado = e.target.value;
-                                onChange(
-                                  digitado ? sanitizePrice(digitado) : null
-                                );
-                              }}
-                              onKeyDown={(e) => {
-                                // notação científica e sinal não fazem sentido em preço
-                                if (['e', 'E', '+', '-'].includes(e.key)) {
-                                  e.preventDefault();
-                                }
-                              }}
-                              error={Boolean(errosDaRegra?.price)}
-                              errorMessage={errosDaRegra?.price?.message}
-                              InputProps={{
-                                startAdornment: (
-                                  <InputAdornment position="start">
-                                    R$
-                                  </InputAdornment>
-                                ),
-                              }}
-                              InputLabelProps={{ shrink: true }}
-                            />
-                          )}
-                        />
-                      </Box>
-
-                      <Stack
-                        direction="row"
-                        alignItems="center"
-                        justifyContent="flex-end"
-                        gap={0.5}
-                        sx={{ flexShrink: 0 }}
-                      >
-                        {inscritosNaRegra > 0 && (
-                          <Chip
-                            size="small"
-                            variant="outlined"
-                            color="warning"
-                            label={inscritosNaRegra}
-                          />
-                        )}
-                        <Tooltip
-                          title={
-                            inscritosNaRegra > 0
-                              ? 'Regra com inscrições não pode ser removida'
-                              : 'Remover regra'
-                          }
-                        >
-                          <span>
-                            <IconButton
-                              size="small"
-                              aria-label="Remover regra"
-                              disabled={inscritosNaRegra > 0}
-                              onClick={() => onRemoverRegra(indexRegra)}
-                              sx={{
-                                '&:hover': { color: theme.palette.error.main },
-                              }}
-                            >
-                              <DeleteOutline fontSize="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      </Stack>
-                    </Stack>
+                <Box
+                  key={valor.id ?? `valor-${i}`}
+                  sx={{
+                    width: '100%',
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr) 112px 48px',
+                      sm: 'minmax(0, 1fr) 134px 56px',
+                    },
+                    gap: 1,
+                  }}
+                >
+                  <Campo<Formulario>
+                    name={`groupRoles.${index}.roles.${i}.description`}
+                    placeholder="Ex.: 13 a 20 anos"
+                    inputProps={{ 'aria-label': 'Para quem é o valor' }}
+                  />
+                  <CampoDePreco<Formulario>
+                    name={`groupRoles.${index}.roles.${i}.price`}
+                    inputProps={{ 'aria-label': 'Preço', step: 'any' }}
+                  />
+                  <Box sx={{ display: 'grid', placeItems: 'center start' }}>
+                    <Remover
+                      rotulo="Remover valor"
+                      preso={
+                        nele > 0 && 'Valor com inscrições não pode ser removido'
+                      }
+                      quantos={nele}
+                      onClick={() =>
+                        onMudarValores(valores.filter((_, v) => v !== i))
+                      }
+                    />
                   </Box>
-                </Grid>
+                  {mudou && nele > 0 && (
+                    <Typography
+                      sx={{
+                        gridColumn: '1 / -1',
+                        fontSize: 13,
+                        color: 'text.secondary',
+                      }}
+                    >
+                      Antes {formatCurrency(antes)}. Vale para quem ainda não
+                      pagou.
+                    </Typography>
+                  )}
+                </Box>
               );
-            })
-          )}
-        </Grid>
-      </AccordionDetails>
-      {/* fora do cabeçalho: lá dentro, cada clique e cada tecla nos campos de
-          data também abriria e fecharia o grupo. Aqui o Popover vai para um
-          portal, e continua aparecendo com o grupo recolhido */}
+            })}
+            <Button
+              startIcon={<Add />}
+              onClick={() => onMudarValores([...valores, valorVazio()])}
+            >
+              Adicionar valor
+            </Button>
+          </Stack>
+        </Stack>
+      </CartaoPicotado>
+
       <Popover
-        open={!!ancoraDaJanela}
-        anchorEl={ancoraDaJanela}
-        onClose={() => setAncoraDaJanela(null)}
+        open={!!ancora}
+        anchorEl={ancora}
+        onClose={() => setAncora(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         PaperProps={{
-          sx: {
-            p: 2,
-            width: 340,
-            maxWidth: 'calc(100vw - 32px)',
-            borderRadius: 2,
-          },
+          sx: { p: 2, width: 340, maxWidth: 'calc(100vw - 32px)' },
         }}
       >
-        <Typography variant="subtitle2">Abertura automática</Typography>
-        <Typography variant="caption" color="text.secondary">
-          O grupo abre e encerra as inscrições sozinho nas datas marcadas.
+        <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+          Abertura automática
         </Typography>
-
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          O grupo abre e encerra as inscrições sozinho.
+        </Typography>
         {grupo.active === false && (
-          <Alert severity="info" sx={{ mt: 1.5, py: 0 }}>
+          <Alert severity="info" sx={{ mt: 1.5 }}>
             O grupo está desligado: as datas só valem com ele ligado.
           </Alert>
         )}
-
-        <Stack gap={2} sx={{ mt: 2 }}>
-          {/* abrir e encerrar num campo só: com hora, as duas opcionais */}
-          <SeletorDeIntervalo
-            label="Inscrições abertas"
-            semInicio="desde já"
-            semFim="sem data"
-            value={{
-              de: grupo.opensAt ? new Date(grupo.opensAt) : null,
-              ate: grupo.closesAt ? new Date(grupo.closesAt) : null,
-            }}
-            onChange={({ de, ate }) => {
-              const opcoes = { shouldDirty: true, shouldValidate: true };
-              setValue(`groupRoles.${index}.opensAt`, de?.toISOString() ?? null, opcoes);
-              setValue(`groupRoles.${index}.closesAt`, ate?.toISOString() ?? null, opcoes);
-            }}
-            error={erroNaJanela}
-            helperText={errosDoGrupo?.closesAt?.message}
-            sx={{ width: '100%' }}
-          />
-        </Stack>
-
+        <SeletorDeIntervalo
+          label="Inscrições abertas"
+          semInicio="desde já"
+          semFim="sem data"
+          value={{
+            de: grupo.opensAt ? new Date(grupo.opensAt) : null,
+            ate: grupo.closesAt ? new Date(grupo.closesAt) : null,
+          }}
+          onChange={({ de, ate }) => mudarDatas(de, ate)}
+          error={!!erroNasDatas}
+          helperText={erroNasDatas?.message}
+          sx={{ width: '100%', mt: 2 }}
+        />
         <Stack direction="row" justifyContent="space-between" sx={{ mt: 2 }}>
-          <Button size="small" disabled={!temDatas} onClick={limparDatas}>
+          <Button disabled={!temDatas} onClick={() => mudarDatas(null, null)}>
             Limpar datas
           </Button>
-          <Button
-            size="small"
-            variant="contained"
-            onClick={() => setAncoraDaJanela(null)}
-          >
+          <Button variant="contained" onClick={() => setAncora(null)}>
             Pronto
           </Button>
         </Stack>
       </Popover>
-    </Accordion>
+    </>
   );
 }
 
+/** Passo 7: os grupos de inscrição e quanto cada um paga */
 function FormRegistrationSettings() {
-  const { control, setValue } = useFormContext<RegistrationSettingsFormType>();
-  const theme = useTheme();
+  const { setValue, watch } = useFormContext<Formulario>();
+  const grupos = (watch('groupRoles') ?? []) as GroupRole[];
+  const { abertos, alternar, mudar } = useAbertos('groupRoles', grupos.length);
+  const [aRemover, setARemover] = useState<number | null>(null);
 
-  const grupos = (useWatch({ control, name: 'groupRoles' }) ??
-    []) as GroupRole[];
+  const atualizar = (proximos: GroupRole[]) =>
+    setValue('groupRoles', proximos as Formulario['groupRoles']);
 
-  /**
-   * Um booleano por grupo, na mesma ordem da lista: ao remover um grupo o
-   * estado é recortado junto. O controle anterior era uma lista de objetos
-   * `{ [índice]: boolean }` procurada por `Object.keys(...)[0]`, e depois de
-   * remover um grupo o estado passava a apontar para o grupo errado.
-   */
-  const [expandidos, setExpandidos] = useState<boolean[]>(() =>
-    grupos.map(() => true)
-  );
-
-  const estaExpandido = (index: number) => expandidos[index] ?? true;
-
-  const alternarGrupo = (index: number) =>
-    setExpandidos((atual) => {
-      const proximos = grupos.map((_, i) => atual[i] ?? true);
-      proximos[index] = !estaExpandido(index);
-      return proximos;
-    });
-
-  /**
-   * Toda alteração devolve arrays novos. O código antigo dava `splice` e `push`
-   * direto no array observado pelo formulário, mexendo no estado interno do
-   * react-hook-form sem avisar ninguém.
-   */
-  const atualizarGrupos = (proximos: GroupRole[]) =>
-    setValue(
-      'groupRoles',
-      proximos as RegistrationSettingsFormType['groupRoles']
-    );
-
-  const adicionarGrupo = () => {
-    atualizarGrupos([...grupos, grupoVazio()]);
-    setExpandidos((atual) => [...grupos.map((_, i) => atual[i] ?? true), true]);
+  const adicionar = () => {
+    atualizar([...grupos, grupoVazio()]);
+    mudar((atual) => [...atual, true]);
   };
 
-  const removerGrupo = (index: number) => {
-    Swal.fire({
-      title: 'Tem certeza?',
-      text: 'Essa ação irá remover o grupo de inscrições.',
-      icon: 'warning',
-      showCancelButton: true,
-      // apaga o grupo: o vermelho do tema (ver `TemaDosAlertas`)
-      customClass: { confirmButton: 'swal2-perigo' },
-      confirmButtonText: 'Sim, remover!',
-      cancelButtonText: 'Cancelar',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
-
-      atualizarGrupos(grupos.filter((_, i) => i !== index));
-      setExpandidos((atual) =>
-        grupos.map((_, i) => atual[i] ?? true).filter((_, i) => i !== index)
-      );
-    });
+  const remover = () => {
+    const fica = (_: unknown, i: number) => i !== aRemover;
+    atualizar(grupos.filter(fica));
+    mudar((atual) => atual.filter(fica));
+    setARemover(null);
   };
 
-  /** a ordem da lista é a ordem do grupo na página do evento */
-  const moverGrupo = (index: number, para: number) => {
+  /** A ordem da lista é a ordem na página do evento */
+  const mover = (index: number, para: number) => {
     const trocar = <T,>(lista: T[]) => {
       const proxima = [...lista];
       [proxima[index], proxima[para]] = [proxima[para], proxima[index]];
       return proxima;
     };
-    atualizarGrupos(trocar(grupos));
-    setExpandidos((atual) => trocar(grupos.map((_, i) => atual[i] ?? true)));
+    atualizar(trocar(grupos));
+    mudar(trocar);
   };
 
-  const adicionarRegra = (index: number) =>
-    atualizarGrupos(
-      grupos.map((grupo, i) =>
-        i === index
-          ? { ...grupo, roles: [...(grupo.roles ?? []), regraVazia()] }
-          : grupo
-      )
-    );
-
-  const removerRegra = (index: number, indexRegra: number) =>
-    atualizarGrupos(
-      grupos.map((grupo, i) =>
-        i === index
-          ? {
-              ...grupo,
-              roles: (grupo.roles ?? []).filter((_, r) => r !== indexRegra),
-            }
-          : grupo
-      )
-    );
-
-  const totalRegras = grupos.reduce(
-    (total, grupo) => total + (grupo.roles?.length ?? 0),
-    0
-  );
-  const totalVagas = grupos.reduce(
-    (total, grupo) => total + (grupo.capacity ?? 0),
-    0
-  );
-
-  const styles = {
-    aviso: {
-      bgcolor: alpha(theme.palette.info.main, 0.08),
-      '& .MuiAlert-message': { py: 0.5 },
-    },
-    vazio: {
-      p: 4,
-      borderRadius: 2,
-      border: `1px dashed ${theme.palette.divider}`,
-      textAlign: 'center',
-    },
-  };
+  const vagas = grupos.reduce((n, { capacity }) => n + (capacity ?? 0), 0);
 
   return (
-    <Stack gap={2} sx={{ mb: 1 }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'stretch', sm: 'flex-start' }}
-        gap={2}
+    <>
+      <TituloDoPasso
+        titulo="Grupos e valores"
+        total={
+          grupos.length > 0 &&
+          `${plural(grupos.length, 'grupo', 'grupos')}, ${plural(vagas, 'vaga', 'vagas')}`
+        }
       >
-        <Box>
-          <Typography variant="h6" fontSize={18}>
-            Grupos e regras de inscrição
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Definem como os participantes se separam e quanto cada um paga.
-          </Typography>
-          {grupos.length > 0 && (
-            <Typography variant="caption" color="text.secondary">
-              {[
-                plural(grupos.length, 'grupo', 'grupos'),
-                plural(totalRegras, 'regra', 'regras'),
-                `${totalVagas} vagas`,
-              ].join(' · ')}
-            </Typography>
-          )}
-        </Box>
+        Os grupos separam as pessoas, como “Completo” e “Diárias”. Dentro de
+        cada um, os valores mudam por idade ou tipo de ingresso.
+      </TituloDoPasso>
 
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          onClick={adicionarGrupo}
-          sx={{ flexShrink: 0 }}
-        >
-          Adicionar grupo
-        </Button>
-      </Stack>
-
-      <Alert severity="info" variant="outlined" sx={styles.aviso}>
-        <Typography variant="body2">
-          <strong>Grupos</strong> separam os participantes em categorias — como{' '}
-          {
-            '“Cursilhistas” e “Cursilheiros” num Cursilho, ou “Completo” e “Diárias” num Retiro.'
-          }
-        </Typography>
-        <Typography variant="body2">
-          <strong>Regras</strong> definem os valores dentro de um grupo, por
-          faixa de idade ou tipo de ingresso.
-        </Typography>
-      </Alert>
-
-      {grupos.length === 0 ? (
-        <Box sx={styles.vazio}>
-          <GroupsOutlined sx={{ fontSize: 40, color: 'text.secondary' }} />
-          <Typography fontWeight={500} sx={{ mt: 1 }}>
-            Nenhum grupo criado
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Sem grupo não há como se inscrever no evento.
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={adicionarGrupo}
-          >
-            Adicionar grupo
-          </Button>
-        </Box>
-      ) : (
+      {grupos.length ? (
         <Stack gap={1.5}>
-          {grupos.map((grupo, index) => (
-            <CartaoGrupo
-              key={grupo.id ?? `grupo-${index}`}
-              index={index}
+          {grupos.map((grupo, i) => (
+            <CartaoDoGrupo
+              key={grupo.id ?? `grupo-${i}`}
+              index={i}
               grupo={grupo}
-              expandido={estaExpandido(index)}
-              onAlternar={() => alternarGrupo(index)}
-              onRemover={() => removerGrupo(index)}
-              onSubir={index > 0 ? () => moverGrupo(index, index - 1) : undefined}
+              aberto={abertos[i]}
+              onAlternar={() => alternar(i)}
+              onRemover={() => setARemover(i)}
+              onSubir={i > 0 ? () => mover(i, i - 1) : undefined}
               onDescer={
-                index < grupos.length - 1
-                  ? () => moverGrupo(index, index + 1)
-                  : undefined
+                i < grupos.length - 1 ? () => mover(i, i + 1) : undefined
               }
-              onAdicionarRegra={() => adicionarRegra(index)}
-              onRemoverRegra={(indexRegra) => removerRegra(index, indexRegra)}
+              onMudarValores={(roles) =>
+                atualizar(grupos.map((g, k) => (k === i ? { ...g, roles } : g)))
+              }
             />
           ))}
+          <AdicionarNaLista onClick={adicionar}>
+            Adicionar grupo
+          </AdicionarNaLista>
         </Stack>
+      ) : (
+        <EstadoVazio
+          solto
+          desenho={<GroupsOutlined color="disabled" />}
+          titulo="Nenhum grupo criado"
+          acao={
+            <Button variant="contained" startIcon={<Add />} onClick={adicionar}>
+              Adicionar grupo
+            </Button>
+          }
+        >
+          Sem grupo não há como se inscrever no evento.
+        </EstadoVazio>
       )}
-    </Stack>
+
+      <ConfirmModal
+        open={aRemover !== null}
+        onClose={() => setARemover(null)}
+        title="Remover grupo?"
+        message={
+          aRemover === null
+            ? ''
+            : `${grupos[aRemover]?.name?.trim() || `Grupo ${aRemover + 1}`} e os valores dele saem do evento.`
+        }
+        onConfirm={remover}
+        confirmLabel="Remover"
+        perigo
+      />
+    </>
   );
 }
 

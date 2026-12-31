@@ -1,50 +1,59 @@
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  alpha,
   Box,
-  Paper,
+  ButtonBase,
+  IconButton,
   Skeleton,
-  Stack,
   Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
-import { CalendarMonthOutlined } from '@mui/icons-material';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
-import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
-import { ptBR } from 'date-fns/locale';
-import dayjs from 'dayjs';
+import { ChevronLeft, ChevronRight } from '@mui/icons-material';
+import dayjs, { Dayjs } from 'dayjs';
 import 'dayjs/locale/pt-br';
+import { CaixaDoModulo } from '../../../components/caixaDoModulo';
+import { corDoModulo } from '../../../constants/identidadeDosModulos';
 import { useGetEvents } from '../../admin/events/api/getEvents';
 import { useGetGroupsByUser } from '../../admin/events/api/getGroupsByUser';
 import { emAndamento } from '../../admin/events/utils/eventStatus';
-import { ehCorHex } from '../../admin/events/eventColors';
 import { Event, PayLoadGroup } from '../../admin/events/types';
+import { textoSobre } from '../../oportunidades/corDaImagem';
+import { tonsDoEvento } from '../identidadeDoEvento';
 import { formatarPeriodo, jaAcabou } from '../utils';
 
 /** evento longo (um acampamento de mês) não precisa marcar dia a dia além disso */
 const DIAS_MARCADOS_POR_EVENTO = 62;
+const DIAS_DA_SEMANA = [
+  'domingo',
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+];
 
 type MeuEvento = { event: Event; naEspera: boolean };
 
-/** Os dias de cada evento, pela data do dia: a chave do calendário */
+const corDe = (event: Event) => event.data?.colors?.primary;
+const chaveDoDia = (dia: Dayjs) => dia.format('YYYY-MM-DD');
+
+/** Os eventos de cada dia, pela data */
 function diasDosEventos(eventos: MeuEvento[]) {
   const mapa = new Map<string, Event[]>();
 
   eventos.forEach(({ event }) => {
-    const dia = dayjs(event.startDate).startOf('day');
+    const inicio = dayjs(event.startDate).startOf('day');
     const fim = dayjs(event.endDate ?? event.startDate).startOf('day');
-    if (!dia.isValid()) return;
+    if (!inicio.isValid()) return;
 
     for (
-      let atual = dia, passos = 0;
-      !atual.isAfter(fim) && passos < DIAS_MARCADOS_POR_EVENTO;
-      atual = atual.add(1, 'day'), passos++
+      let dia = inicio, passos = 0;
+      !dia.isAfter(fim) && passos < DIAS_MARCADOS_POR_EVENTO;
+      dia = dia.add(1, 'day'), passos++
     ) {
-      const chave = atual.toDate().toDateString();
+      const chave = chaveDoDia(dia);
       mapa.set(chave, [...(mapa.get(chave) ?? []), event]);
     }
   });
@@ -52,148 +61,191 @@ function diasDosEventos(eventos: MeuEvento[]) {
   return mapa;
 }
 
-type DiaProps = PickersDayProps<Date> & { eventosDoDia?: Map<string, Event[]> };
-
-/** A cor do evento (a mesma paleta da página dele), ou o azul do sistema */
-function corDoEvento(event: Event, corPadrao: string) {
-  return ehCorHex(event.data?.colors?.primary)
-    ? event.data!.colors!.primary!
-    : corPadrao;
-}
-
 /**
- * O dia do calendário, pintado quando cai num evento da pessoa — na cor do
- * próprio evento (a mesma paleta da página dele), e não numa cor genérica do
- * sistema: é o que deixa claro, olhando o mês inteiro, que um bloco de dias é
- * de um evento e outro bloco é de outro.
+ * O mês, com os dias de cada evento da pessoa numa faixa contínua na cor dele:
+ * olhando o mês inteiro dá para ver que um bloco de dias é de um evento e outro
+ * bloco é de outro.
  *
- * Dois eventos no mesmo dia (raro) dividem o dia: a marcação usa a cor do
- * primeiro, e o nome dos dois aparece na dica ao passar o mouse.
+ * Dois eventos no mesmo dia (raro) dividem o dia: a faixa é do primeiro, e o
+ * nome dos dois aparece na dica.
  */
-function DiaDoCalendario({ eventosDoDia, ...props }: DiaProps) {
+function Mes({ inicial, eventos }: { inicial: Dayjs; eventos: MeuEvento[] }) {
   const theme = useTheme();
-  const eventos = props.outsideCurrentMonth
-    ? undefined
-    : eventosDoDia?.get(props.day.toDateString());
+  const corDoAnel = corDoModulo(theme, 'eventos');
+  const [mes, setMes] = useState(() => inicial.startOf('month'));
+  const eventosDoDia = useMemo(() => diasDosEventos(eventos), [eventos]);
+  const dono = (dia: Dayjs) =>
+    dia.isSame(mes, 'month') ? eventosDoDia.get(chaveDoDia(dia)) : undefined;
 
-  const cor = eventos
-    ? corDoEvento(eventos[0], theme.palette.primary.main)
-    : theme.palette.primary.main;
+  const vazios = mes.day();
+  const dias = Array.from({ length: mes.daysInMonth() }, (_, i) =>
+    mes.add(i, 'day')
+  );
+  const hoje = chaveDoDia(dayjs());
 
-  const dia = (
-    <PickersDay
-      {...props}
-      sx={
-        eventos
-          ? {
-              fontWeight: 700,
-              color: cor,
-              backgroundColor: alpha(cor, 0.16),
-              '&:hover, &:focus': { backgroundColor: alpha(cor, 0.24) },
-            }
-          : undefined
-      }
-    />
+  const botao = (Icone: typeof ChevronLeft, rotulo: string, passo: number) => (
+    <IconButton
+      aria-label={rotulo}
+      onClick={() => setMes((atual) => atual.add(passo, 'month'))}
+      sx={{ width: { xs: 44, lg: 36 }, height: { xs: 44, lg: 36 } }}
+    >
+      <Icone sx={{ fontSize: 20 }} />
+    </IconButton>
   );
 
-  // o `title` nativo demora ~1s para aparecer e passa despercebido; a dica do
-  // MUI abre na hora e segue o tema
-  return eventos ? (
-    <Tooltip title={eventos.map((event) => event.name).join(' · ')} arrow>
-      {dia}
-    </Tooltip>
-  ) : (
-    dia
+  return (
+    <Box sx={{ px: 2, pt: 1, pb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <Typography
+          aria-live="polite"
+          sx={{
+            flex: 1,
+            fontSize: 16,
+            fontWeight: 600,
+            '&::first-letter': { textTransform: 'uppercase' },
+          }}
+        >
+          {mes.locale('pt-br').format('MMMM [de] YYYY')}
+        </Typography>
+        {botao(ChevronLeft, 'Mês anterior', -1)}
+        {botao(ChevronRight, 'Próximo mês', 1)}
+      </Box>
+
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          rowGap: '3px',
+          fontSize: 14,
+          textAlign: 'center',
+          lineHeight: '36px',
+        }}
+      >
+        {DIAS_DA_SEMANA.map((dia) => (
+          <Box
+            key={dia}
+            role="img"
+            aria-label={dia}
+            sx={{ fontSize: 13, lineHeight: '32px', color: 'text.secondary' }}
+          >
+            {dia[0].toUpperCase()}
+          </Box>
+        ))}
+        {dias.map((dia, i) => {
+          const doDia = dono(dia);
+          const cor = doDia && tonsDoEvento(theme, corDe(doDia[0])).cor;
+          const mesmo = (outro: Dayjs) => dono(outro)?.[0].id === doDia?.[0].id;
+          // a faixa arredonda onde o evento começa e acaba, e na quebra da semana
+          const comeca = dia.day() === 0 || !mesmo(dia.subtract(1, 'day'));
+          const acaba = dia.day() === 6 || !mesmo(dia.add(1, 'day'));
+
+          const casa = (
+            <Box
+              key={chaveDoDia(dia)}
+              aria-current={chaveDoDia(dia) === hoje ? 'date' : undefined}
+              sx={{
+                ...(i === 0 && { gridColumnStart: vazios + 1 }),
+                height: 36,
+                ...(chaveDoDia(dia) === hoje && {
+                  borderRadius: '18px',
+                  fontWeight: 600,
+                  boxShadow: `inset 0 0 0 2px ${corDoAnel}`,
+                }),
+                ...(cor && {
+                  fontWeight: 700,
+                  color: textoSobre(cor) === '#fff' ? '#fff' : '#16131E',
+                  backgroundColor: cor,
+                  borderRadius: `${comeca ? 18 : 0}px ${acaba ? 18 : 0}px ${acaba ? 18 : 0}px ${comeca ? 18 : 0}px`,
+                }),
+              }}
+            >
+              {dia.date()}
+            </Box>
+          );
+
+          return doDia ? (
+            <Tooltip
+              key={chaveDoDia(dia)}
+              title={doDia.map((event) => event.name).join(' · ')}
+              arrow
+              enterTouchDelay={0}
+            >
+              {casa}
+            </Tooltip>
+          ) : (
+            casa
+          );
+        })}
+      </Box>
+    </Box>
   );
 }
 
 function LinhaDoEvento({ event, naEspera }: MeuEvento) {
   const theme = useTheme();
-  const navigate = useNavigate();
   const inicio = dayjs(event.startDate).locale('pt-br');
-  const cor = corDoEvento(event, theme.palette.primary.main);
+  const { cor } = tonsDoEvento(theme, corDe(event));
 
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      gap={1.5}
-      role="link"
-      tabIndex={0}
-      onClick={() => navigate(`/eventos/${event.id}`)}
-      onKeyDown={(tecla) => {
-        if (tecla.key === 'Enter') navigate(`/eventos/${event.id}`);
-      }}
+    <ButtonBase
+      component={Link}
+      to={`/eventos/${event.id}`}
       sx={{
-        p: 1,
-        pl: 1.25,
-        mx: -1,
+        display: 'grid',
+        gridTemplateColumns: '5px 46px minmax(0, 1fr)',
+        gap: 1.25,
+        alignItems: 'center',
+        width: '100%',
+        px: 1.25,
+        py: 1,
         borderRadius: 2,
-        cursor: 'pointer',
-        '&:hover, &:focus-visible': {
-          backgroundColor: theme.palette.background.hover,
+        textAlign: 'left',
+        // a barra na cor do evento, a mesma do calendário
+        '&::before': {
+          content: '""',
+          alignSelf: 'stretch',
+          borderRadius: 99,
+          backgroundColor: cor,
         },
-        '&:hover .nome-do-evento': { color: theme.palette.primary.main },
+        '&:hover, &.Mui-focusVisible': { backgroundColor: 'background.hover' },
       }}
     >
-      {/* a barra na cor do evento — a mesma do calendário — para quem tem
-          vários eventos na lista achar de relance o dia dele lá em cima */}
+      {/* a data em folhinha: é o que a pessoa procura primeiro */}
       <Box
         sx={{
-          flexShrink: 0,
-          alignSelf: 'stretch',
-          width: 4,
-          borderRadius: 999,
-          backgroundColor: cor,
-        }}
-      />
-
-      {/* a data em bloco, como folhinha: é o que a pessoa procura primeiro */}
-      <Box
-        sx={{
-          flexShrink: 0,
-          width: 44,
-          py: 0.5,
+          overflow: 'hidden',
           borderRadius: 2,
+          border: '1px solid',
+          borderColor: `color-mix(in srgb, ${cor} 55%, ${theme.palette.divider})`,
           textAlign: 'center',
-          color: theme.palette.primary.main,
-          backgroundColor: alpha(theme.palette.primary.main, 0.1),
+          lineHeight: 1.2,
         }}
       >
-        <Typography
-          sx={{ fontSize: '1.125rem', fontWeight: 700, lineHeight: 1.1 }}
-        >
-          {inicio.format('D')}
-        </Typography>
-        <Typography
+        <Box
           sx={{
-            fontSize: 10.5,
+            pb: '2px',
+            fontSize: 12,
             fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
+            color: textoSobre(cor),
+            backgroundColor: cor,
           }}
         >
           {inicio.format('MMM').replace('.', '')}
-        </Typography>
+        </Box>
+        <Box sx={{ py: '3px', fontSize: 18, fontWeight: 700 }}>
+          {inicio.format('D')}
+        </Box>
       </Box>
-
       <Box sx={{ minWidth: 0 }}>
-        <Typography
-          className="nome-do-evento"
-          noWrap
-          sx={{ fontSize: '0.9375rem', fontWeight: 600 }}
-        >
+        <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>
           {event.name}
         </Typography>
-        <Typography
-          noWrap
-          sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
-        >
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
           {formatarPeriodo(event.startDate, event.endDate)}
           {naEspera && ' · Lista de espera'}
         </Typography>
       </Box>
-    </Stack>
+    </ButtonBase>
   );
 }
 
@@ -203,36 +255,33 @@ function Secao({ titulo, eventos }: { titulo: string; eventos: MeuEvento[] }) {
   return (
     <Box>
       <Typography
+        component="h3"
         sx={{
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
+          px: 1.25,
+          pb: 0.5,
+          fontSize: 13,
+          fontWeight: 600,
           color: 'text.secondary',
-          mb: 0.5,
         }}
       >
         {titulo}
       </Typography>
-      <Stack gap={0.5}>
-        {eventos.map((meu) => (
-          <LinhaDoEvento key={meu.event.id} {...meu} />
-        ))}
-      </Stack>
+      {eventos.map((meu) => (
+        <LinhaDoEvento key={meu.event.id} {...meu} />
+      ))}
     </Box>
   );
 }
 
 /**
- * A agenda de quem está logado: o calendário com os dias dos eventos em que a
- * pessoa está inscrita marcados, e a lista deles embaixo — primeiro o que está
- * acontecendo, depois o que vem, por data. O que já acabou não entra.
+ * A agenda de quem está logado: o mês com os dias dos eventos em que a pessoa
+ * está marcados, e a lista deles embaixo — primeiro o que está acontecendo,
+ * depois o que vem, por data. O que já acabou não entra.
  *
  * Usa as mesmas consultas do catálogo ao lado (eventos e grupos do usuário),
  * que o react-query já tem em cache: o card não pede nada a mais ao servidor.
  */
 function MinhaAgenda() {
-  const theme = useTheme();
   const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
   const { data, isLoading: carregandoEventos } = useGetEvents({});
   const { data: grupos, isLoading: carregandoGrupos } = useGetGroupsByUser(
@@ -263,94 +312,56 @@ function MinhaAgenda() {
 
   const acontecendo = meusEventos.filter(({ event }) => emAndamento(event));
   const proximos = meusEventos.filter((meu) => !acontecendo.includes(meu));
-  const eventosDoDia = useMemo(
-    () => diasDosEventos(meusEventos),
-    [meusEventos]
-  );
 
   // o calendário abre no mês do que está acontecendo, ou do próximo — e não
   // num mês vazio, quando o evento é daqui a dois meses
-  const mesInicial = acontecendo.length
-    ? new Date()
-    : proximos.length
-      ? new Date(proximos[0].event.startDate)
-      : new Date();
+  const mesInicial = dayjs(
+    acontecendo.length ? undefined : proximos[0]?.event.startDate
+  );
 
-  const carregando = carregandoEventos || (!!userId && carregandoGrupos);
-
-  return (
-    <Paper sx={{ borderRadius: 3, p: 2 }}>
-      <Stack direction="row" alignItems="center" gap={1}>
-        <Box
-          sx={{
-            width: 30,
-            height: 30,
-            borderRadius: 2,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: alpha(theme.palette.primary.main, 0.12),
-            color: theme.palette.primary.main,
-          }}
-        >
-          <CalendarMonthOutlined sx={{ fontSize: 18 }} />
-        </Box>
-        <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600 }}>
-          Agenda de Inscrições
-        </Typography>
-      </Stack>
-
-      {carregando ? (
-        <Stack gap={1.5} sx={{ mt: 1.5 }}>
+  if (carregandoEventos || (!!userId && carregandoGrupos)) {
+    return (
+      <CaixaDoModulo modulo="eventos" titulo="Agenda de inscrições">
+        <Box sx={{ display: 'grid', gap: 1.5, p: 2 }}>
           <Skeleton variant="rounded" height={280} />
           <Skeleton variant="rounded" height={52} />
-        </Stack>
-      ) : (
-        <>
-          {/* o calendário do sistema está sem idioma: aqui ele fala português */}
-          <LocalizationProvider
-            dateAdapter={AdapterDateFns}
-            adapterLocale={ptBR}
-          >
-            <DateCalendar
-              // o mês inicial só vale na montagem: a chave o renova quando a
-              // agenda muda
-              key={mesInicial.toDateString()}
-              referenceDate={mesInicial}
-              value={null}
-              readOnly
-              slots={{ day: DiaDoCalendario }}
-              slotProps={{
-                day: { eventosDoDia } as Partial<PickersDayProps<unknown>>,
-              }}
-              sx={{
-                width: '100%',
-                maxWidth: 340,
-                height: 'fit-content',
-                mx: 'auto',
-                '& .MuiPickersCalendarHeader-label': {
-                  textTransform: 'capitalize',
-                },
-              }}
-            />
-          </LocalizationProvider>
+        </Box>
+      </CaixaDoModulo>
+    );
+  }
 
-          {meusEventos.length === 0 ? (
-            <Typography
-              sx={{ fontSize: '0.875rem', color: 'text.secondary', mt: 0.5 }}
-            >
-              Você não tem inscrição em eventos que vêm por aí. Quando se
-              inscrever, eles aparecem aqui e ficam marcados no calendário.
-            </Typography>
-          ) : (
-            <Stack sx={{ mt: 0.5 }}>
-              <Secao titulo="Acontecendo agora" eventos={acontecendo} />
-              <Secao titulo="Meus eventos" eventos={proximos} />
-            </Stack>
-          )}
-        </>
-      )}
-    </Paper>
+  return (
+    <CaixaDoModulo modulo="eventos" titulo="Agenda de inscrições">
+      {/* o mês inicial só vale na montagem: a chave o renova quando a agenda
+          muda */}
+      <Mes
+        key={mesInicial.format('YYYY-MM')}
+        inicial={mesInicial}
+        eventos={meusEventos}
+      />
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 1.5,
+          px: 1,
+          py: 1.5,
+          borderTop: 1,
+          borderColor: 'divider',
+        }}
+      >
+        {meusEventos.length === 0 ? (
+          <Typography sx={{ px: 1, fontSize: 14, color: 'text.secondary' }}>
+            Sua agenda está livre. Os dias dos seus eventos aparecem marcados
+            aqui.
+          </Typography>
+        ) : (
+          <>
+            <Secao titulo="Acontecendo agora" eventos={acontecendo} />
+            <Secao titulo="Meus eventos" eventos={proximos} />
+          </>
+        )}
+      </Box>
+    </CaixaDoModulo>
   );
 }
 

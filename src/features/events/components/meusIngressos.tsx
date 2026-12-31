@@ -1,20 +1,45 @@
-import { useMemo } from 'react';
-import { alpha, Box, Paper, Typography, useTheme } from '@mui/material';
-import { ConfirmationNumberOutlined } from '@mui/icons-material';
-import { useGetEvents } from '../../admin/events/api/getEvents';
-import { Event } from '../../admin/events/types';
-import { useGetPayments } from '../../myRegisters/api/getPaymentByUser';
-import { EventCard, PaymentData } from '../../myRegisters/components/cards';
-import { paymentsWithRoles } from '../../myRegisters/types';
-import { filtrarPorIgreja, jaAcabou } from '../utils';
+import { Box, Typography } from '@mui/material';
+import { Marca } from '../../../components/marca';
+import { IconeIngresso } from '../../../components/iconeDoModulo';
+import { TituloDaSecao } from '../../../components/tituloDaSecao';
+import {
+  EsqueletoDoIngresso,
+  EventCard,
+} from '../../myRegisters/components/eventCard';
+import { useMeusIngressos } from '../useMeusIngressos';
+
+const styles = {
+  /** quantos couberem, com o mínimo que o conteúdo aguenta */
+  grade: {
+    display: 'grid',
+    gap: 2,
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      sm: 'repeat(auto-fill, minmax(236px, 1fr))',
+    },
+  },
+  /** entram da esquerda, um depois do outro, como quem os põe na mesa */
+  chega: {
+    animation: 'chegaDoLado .65s cubic-bezier(.2, .7, .2, 1) both',
+    '@keyframes chegaDoLado': {
+      from: { opacity: 0, transform: 'translateX(-22px)' },
+    },
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+  },
+  vazio: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 2,
+    p: 2,
+    border: '1px dashed',
+    borderColor: 'border',
+    borderRadius: 3,
+  },
+};
 
 /**
- * Os ingressos na home: só dos eventos que ainda vão acontecer ou estão
- * acontecendo. O histórico continua em Minhas Inscrições.
- *
- * A inscrição não traz a data do evento; ela sai do catálogo que a home já
- * carrega (mesma consulta, em cache). Evento fora do catálogo fica de fora:
- * sem data não dá para saber se já passou.
+ * Os ingressos ativos na página inicial (ver `useMeusIngressos`). O filtro de
+ * igreja da página vale para eles também.
  */
 function MeusIngressos({
   igrejaId,
@@ -24,99 +49,59 @@ function MeusIngressos({
   /** nome da igreja escolhida no filtro, quando há uma */
   igrejaFiltrada?: string;
 }) {
-  const theme = useTheme();
-  const userId = JSON.parse(localStorage.getItem('user') || '{}')?.id || '';
-  const { data: inscricoes, isLoading: carregando } = useGetPayments(
-    { userId },
-    { enabled: !!userId }
-  );
-  const { data: catalogo } = useGetEvents({});
-
-  const ingressos = useMemo(() => {
-    // o mesmo filtro de igreja do catálogo: ingresso de outra igreja sai junto
-    const eventos = new Map(
-      filtrarPorIgreja(
-        Array.isArray(catalogo) ? (catalogo as Event[]) : [],
-        igrejaId
-      ).map((event) => [event.id, event])
-    );
-    // cada ingresso sai junto do evento: é dele que vem a data
-    return ((inscricoes ?? []) as paymentsWithRoles[])
-      .map((inscricao) => ({
-        inscricao,
-        event: eventos.get(inscricao.eventId),
-      }))
-      .filter(
-        (item): item is { inscricao: paymentsWithRoles; event: Event } =>
-          !!item.event && !jaAcabou(item.event)
-      )
-      .sort(
-        (a, b) =>
-          new Date(a.event.startDate).getTime() -
-          new Date(b.event.startDate).getTime()
-      );
-  }, [inscricoes, catalogo, igrejaId]);
+  const { ingressos, carregando } = useMeusIngressos(igrejaId);
 
   return (
-    <Box sx={{ mb: 3 }}>
-      <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600, mb: 1.25 }}>
-        Meus Ingressos Ativos
-      </Typography>
-      {/* quantos couberem, com um mínimo que o conteúdo aguenta: a coluna
-          divide a tela com o menu e a agenda, e contar colunas pela largura da
-          janela espremia o ingresso até quebrar. Na tela larga dá 4 */}
-      {ingressos.length > 0 ? (
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-          }}
-        >
-          {ingressos.map(({ inscricao, event }) => (
-            <EventCard
+    <Box component="section">
+      <TituloDaSecao
+        modulo="eventos"
+        Icone={IconeIngresso}
+        lado={
+          ingressos.length > 0 &&
+          (ingressos.length === 1
+            ? '1 ingresso'
+            : `${ingressos.length} ingressos`)
+        }
+      >
+        Meus ingressos ativos
+      </TituloDaSecao>
+
+      {carregando ? (
+        <Box sx={styles.grade}>
+          {[0, 1, 2].map((posicao) => (
+            <EsqueletoDoIngresso key={posicao} />
+          ))}
+        </Box>
+      ) : ingressos.length > 0 ? (
+        // a chave faz a entrada valer de novo quando a igreja muda
+        <Box key={igrejaId} sx={styles.grade}>
+          {ingressos.map(({ inscricao, event }, posicao) => (
+            <Box
               key={inscricao.eventId}
-              payment={inscricao as paymentsWithRoles & { data: PaymentData }}
-              compacto
-              periodo={event}
-            />
+              sx={{ ...styles.chega, animationDelay: `${posicao * 55}ms` }}
+            >
+              <EventCard payment={inscricao} compacto periodo={event} />
+            </Box>
           ))}
         </Box>
       ) : (
-        // enquanto carrega, só o título: o aviso de vazio piscaria antes dos
-        // ingressos chegarem
-        !carregando && (
-          <Paper sx={{ borderRadius: 3, p: 2.5, textAlign: 'center' }}>
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                mx: 'auto',
-                mb: 1,
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: alpha(theme.palette.primary.main, 0.1),
-                color: theme.palette.primary.main,
-              }}
-            >
-              <ConfirmationNumberOutlined sx={{ fontSize: 22 }} />
-            </Box>
-            <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+        <Box sx={styles.vazio}>
+          <Box aria-hidden sx={{ flexShrink: 0, display: 'flex' }}>
+            <Marca soCoroa altura={48} />
+          </Box>
+          <Box>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
               {igrejaFiltrada
                 ? `Nenhum ingresso ativo em ${igrejaFiltrada}`
-                : 'Nenhum ingresso ativo'}
+                : 'Seus ingressos ficam aqui'}
             </Typography>
-            <Typography
-              sx={{ mt: 0.5, fontSize: '0.8125rem', color: 'text.secondary' }}
-            >
+            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
               {igrejaFiltrada
                 ? 'Ingressos de eventos de outras igrejas aparecem em "Todas as igrejas".'
-                : 'Quando você se inscrever em um evento que vem por aí, o ingresso aparece aqui.'}
+                : 'Assim que você se inscrever num evento, o ingresso aparece neste lugar.'}
             </Typography>
-          </Paper>
-        )
+          </Box>
+        </Box>
       )}
     </Box>
   );

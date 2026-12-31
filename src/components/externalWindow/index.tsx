@@ -25,7 +25,7 @@ const BASE_CSS = `
     margin: 0;
     background: #ffffff;
     color: #111B21;
-    font-family: Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-family: Outfit, Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 `;
@@ -76,6 +76,10 @@ function ExternalWindow({
     const estilo = documento.createElement('style');
     estilo.textContent = BASE_CSS;
     documento.head.appendChild(estilo);
+    // as letras do sistema: cada janela carrega as próprias
+    document
+      .querySelectorAll('link[href*="fonts.googleapis.com/css2?family=Outfit"]')
+      .forEach((fonte) => documento.head.append(documento.importNode(fonte)));
 
     setCache(
       createCache({ key: 'janela', container: documento.head, prepend: true })

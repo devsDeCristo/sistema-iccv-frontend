@@ -1,6 +1,7 @@
 import { Navigate, Route } from 'react-router-dom';
 import { DispatcherWhatsapp } from '../dispatchers';
 import { PaymentsSettings } from '../payments';
+import { TemaDoModulo } from '../../../components/temaDoModulo';
 import { RequireRole } from '../../../components/requireRole';
 import {
   ADMIN_AREA_ROLES,
@@ -60,7 +61,7 @@ function InicioDasConfiguracoes() {
  */
 function RoutesSettings() {
   return (
-    <>
+    <Route element={<TemaDoModulo modulo="configuracoes" />}>
       <Route path="/configuracoes" element={<InicioDasConfiguracoes />} />
       {/*
         "Disparadores" é grupo, não tela: quem clica nele na régua cai no
@@ -70,9 +71,7 @@ function RoutesSettings() {
       */}
       <Route
         path="/configuracoes/disparadores"
-        element={
-          <Navigate replace to="/configuracoes/disparadores/whatsapp" />
-        }
+        element={<Navigate replace to="/configuracoes/disparadores/whatsapp" />}
       />
       {/* os termos valem para a plataforma inteira: só super admin e dev */}
       <Route
@@ -108,7 +107,7 @@ function RoutesSettings() {
           </RequireRole>
         }
       />
-    </>
+    </Route>
   );
 }
 

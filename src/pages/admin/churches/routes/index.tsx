@@ -3,6 +3,7 @@ import { Churches } from '../../../../features/admin/churches';
 import { ChurchHome } from '../../../../features/admin/churchHome';
 import { Planos } from '../../../../features/admin/planos';
 import { MeusPlanos } from '../../../../features/admin/planos/meusPlanos';
+import { TemaDoModulo } from '../../../../components/temaDoModulo';
 import { RequireRole } from '../../../../components/requireRole';
 import {
   ADMIN_AREA_ROLES,
@@ -28,14 +29,16 @@ function RoutesChurchesAdmin() {
   return (
     <>
       <Route path="/admin/igrejas">
-        <Route
-          index
-          element={
-            <RequireRole allowedRoles={SUPER_ADMIN_ROLES}>
-              <Churches />
-            </RequireRole>
-          }
-        />
+        <Route element={<TemaDoModulo modulo="igrejas" />}>
+          <Route
+            index
+            element={
+              <RequireRole allowedRoles={SUPER_ADMIN_ROLES}>
+                <Churches />
+              </RequireRole>
+            }
+          />
+        </Route>
         <Route
           path=":churchId"
           element={
@@ -45,24 +48,26 @@ function RoutesChurchesAdmin() {
           }
         />
       </Route>
-      {/* o plano da igreja e os outros, para comparar: de quem trabalha nela */}
-      <Route
-        path="/admin/meus-planos"
-        element={
-          <RequireRole allowedRoles={ADMIN_AREA_ROLES}>
-            <MeusPlanos />
-          </RequireRole>
-        }
-      />
-      {/* os planos (o que cada igreja pode usar): também só do super admin */}
-      <Route
-        path="/admin/planos"
-        element={
-          <RequireRole allowedRoles={SUPER_ADMIN_ROLES}>
-            <Planos />
-          </RequireRole>
-        }
-      />
+      <Route element={<TemaDoModulo modulo="planos" />}>
+        {/* o plano da igreja e os outros, para comparar: de quem trabalha nela */}
+        <Route
+          path="/admin/meus-planos"
+          element={
+            <RequireRole allowedRoles={ADMIN_AREA_ROLES}>
+              <MeusPlanos />
+            </RequireRole>
+          }
+        />
+        {/* os planos (o que cada igreja pode usar): também só do super admin */}
+        <Route
+          path="/admin/planos"
+          element={
+            <RequireRole allowedRoles={SUPER_ADMIN_ROLES}>
+              <Planos />
+            </RequireRole>
+          }
+        />
+      </Route>
     </>
   );
 }

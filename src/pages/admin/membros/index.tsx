@@ -1,34 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Button,
-  InputAdornment,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  useTheme,
-} from '@mui/material';
-import {
-  Add,
-  FamilyRestroom,
-  HowToReg,
-  People,
-  PersonOutline,
-  Search,
-} from '@mui/icons-material';
+import { Alert, Box, Button } from '@mui/material';
+import { Add } from '@mui/icons-material';
 
-import { PageStyle } from '../../../components/pageStyle';
-import { NavTabs } from '../../../components/navTabs';
-import { Header } from '../../../components/header';
+import { CampoDeBusca } from '../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../components/ConfirmModal';
-import { StatusCards } from '../../../components/statusCards';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../components/listPageStyles';
+import { EstadoVazio } from '../../../components/estadoVazio';
+import { FiltroEmBotoes } from '../../../components/filtroEmBotoes';
+import { Header } from '../../../components/header';
+import { Buscando } from '../../../components/loading';
+import { NavTabs } from '../../../components/navTabs';
+import { PageStyle } from '../../../components/pageStyle';
 import { ChurchScopeBar } from '../../../features/settings/shared/churchScopeBar';
 import { useIgrejaSelecionada } from '../../../features/settings/shared/useIgrejaSelecionada';
 import {
@@ -39,16 +21,25 @@ import {
   useRemoverMembro,
   useTirarDaFamilia,
 } from '../../../features/admin/membros/api';
+import { EsqueletoDosMembros } from '../../../features/admin/membros/components/esqueletoDosMembros';
 import { ListaDeMembros } from '../../../features/admin/membros/components/listaDeMembros';
 import { ListaDePedidos } from '../../../features/admin/membros/components/listaDePedidos';
 import { ModalAdicionarMembro } from '../../../features/admin/membros/components/modalAdicionarMembro';
 import { ModalFamilia } from '../../../features/admin/membros/components/modalFamilia';
+import { ResumoDosMembros } from '../../../features/admin/membros/components/resumoDosMembros';
 import { Familia, Membro } from '../../../features/admin/membros/types';
 import { ModalPermissaoEmMassa } from '../../../features/admin/users/components/modalPermissaoEmMassa';
 import { useRole } from '../../../hooks/useRole';
 import { Role } from '../../../constants/roles';
-import { propsDeSelectDeFiltro } from '../../../components/filtroDeLista';
 import { semAcento } from '../../../utils';
+
+type FiltroDeFamilia = 'todos' | 'com' | 'sem';
+
+const FILTROS: { valor: FiltroDeFamilia; rotulo: string }[] = [
+  { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'com', rotulo: 'Em família' },
+  { valor: 'sem', rotulo: 'Sem família' },
+];
 
 type Confirmacao =
   { tipo: 'remover'; membro: Membro } | { tipo: 'desfazer'; familia: Familia };
@@ -66,7 +57,6 @@ type Confirmacao =
  * um evento dela também.
  */
 function Membros() {
-  const theme = useTheme();
   const { isSuperAdmin, perfilNaIgreja } = useRole();
   // as igrejas que administra, e as que só consulta (tesouraria, tesoureiro)
   const escopo = useIgrejaSelecionada(true, true);
@@ -81,16 +71,15 @@ function Membros() {
   const setAba = (nova: 'membros' | 'pedidos') =>
     setParams(nova === 'pedidos' ? { aba: nova } : {}, { replace: true });
   const [busca, setBusca] = useState('');
-  const [filtroFamilia, setFiltroFamilia] = useState<'todos' | 'com' | 'sem'>(
-    'todos'
-  );
+  const [filtroFamilia, setFiltroFamilia] = useState<FiltroDeFamilia>('todos');
   const [adicionando, setAdicionando] = useState(false);
   const [juntando, setJuntando] = useState<Membro[] | null>(null);
   const [renomeando, setRenomeando] = useState<Familia | null>(null);
   const [confirmando, setConfirmando] = useState<Confirmacao | null>(null);
   const [dandoPermissao, setDandoPermissao] = useState<Membro[] | null>(null);
 
-  const { data, isFetching } = useGetMembros(churchId);
+  const { data, isLoading, isError, refetch, isPreviousData } =
+    useGetMembros(churchId);
   const aceitar = useAceitarPedido();
   const recusar = useRecusarPedido();
   const remover = useRemoverMembro();
@@ -116,15 +105,110 @@ function Membros() {
     );
   }, [membros, busca, filtroFamilia]);
 
+  const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
+  // trocando de igreja, a lista da anterior não pode passar pela da nova
+  const buscando = temIgreja && (isLoading || isPreviousData);
+
+  /** Os pedaços da fita do resumo: mostram só aquelas pessoas */
+  const verSo = (termo: string, familia: FiltroDeFamilia) => {
+    setAba('membros');
+    setBusca(termo);
+    setFiltroFamilia(familia);
+  };
+  const limparBusca = () => verSo('', 'todos');
+
+  const adicionarMembro = (
+    <Button
+      variant="contained"
+      size="large"
+      startIcon={<Add />}
+      onClick={() => setAdicionando(true)}
+      sx={{ flexShrink: 0 }}
+    >
+      Adicionar membro
+    </Button>
+  );
+
+  const lista = buscando ? (
+    <EsqueletoDosMembros somenteLeitura={somenteLeitura} />
+  ) : isError && !data ? (
+    <EstadoVazio
+      modulo="membros"
+      titulo="Não deu para buscar os membros"
+      acao={
+        <Button variant="outlined" size="large" onClick={() => refetch()}>
+          Tentar de novo
+        </Button>
+      }
+    >
+      Confira a conexão e tente outra vez.
+    </EstadoVazio>
+  ) : !membros.length ? (
+    <EstadoVazio
+      modulo="membros"
+      titulo="Nenhum membro ainda"
+      acao={!somenteLeitura && adicionarMembro}
+    >
+      {somenteLeitura
+        ? 'Quando o admin da igreja colocar as pessoas, elas aparecem aqui.'
+        : 'Adicione as pessoas da igreja. Depois, junte cada uma na sua família.'}
+    </EstadoVazio>
+  ) : !visiveis.length ? (
+    <EstadoVazio
+      modulo="membros"
+      titulo="Ninguém com essa busca"
+      acao={
+        <Button variant="outlined" size="large" onClick={limparBusca}>
+          Limpar busca
+        </Button>
+      }
+    >
+      Confira o nome, o CPF ou o nome da família.
+    </EstadoVazio>
+  ) : (
+    <ListaDeMembros
+      // os marcados são de uma igreja só
+      key={churchId}
+      membros={visiveis}
+      todos={membros}
+      familias={familias}
+      somenteLeitura={somenteLeitura}
+      onPermissao={setDandoPermissao}
+      onJuntar={setJuntando}
+      onRenomear={setRenomeando}
+      onDesfazer={(familia) => setConfirmando({ tipo: 'desfazer', familia })}
+      onTirarDaFamilia={(membro) =>
+        churchId && tirar.mutate({ churchId, id: membro.id })
+      }
+      onRemover={(membro) => setConfirmando({ tipo: 'remover', membro })}
+    />
+  );
+
   return (
     <PageStyle>
       <Header
         title="Membros"
         modulo="membros"
         description="Quem é da igreja, em famílias"
-        acaoAoLado
+        resumo={
+          temIgreja &&
+          (buscando ? (
+            <Buscando>Buscando membros</Buscando>
+          ) : (
+            data && (
+              <ResumoDosMembros
+                membros={membros.length}
+                familias={familias}
+                semFamilia={membros.filter((m) => !m.family).length}
+                onFamilia={(nome) => verSo(nome, 'todos')}
+                onSemFamilia={() => verSo('', 'sem')}
+              />
+            )
+          ))
+        }
       >
         <ChurchScopeBar escopo={escopo} oQueMuda="os membros" />
+        {temIgreja && !somenteLeitura && adicionarMembro}
       </Header>
 
       {escopo.precisaEscolher ? (
@@ -139,159 +223,63 @@ function Membros() {
         </Alert>
       ) : (
         <>
-          <StatusCards
-            isLoading={!data}
-            // quem só consulta não vê os pedidos
-            cards={[
-              {
-                title: 'Membros',
-                value: membros.length,
-                subtitle: 'Na igreja',
-                icon: <People sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.info,
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: { xs: 1, lg: 1.5 },
+              mb: {
+                xs: 1.5,
+                lg: somenteLeitura || aba === 'membros' ? 1 : 1.5,
               },
-              {
-                title: 'Famílias',
-                value: familias.length,
-                subtitle: `${membros.filter((m) => m.family).length} membros em família`,
-                icon: <FamilyRestroom sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.success,
-              },
-              {
-                title: 'Sem família',
-                value: membros.filter((m) => !m.family).length,
-                subtitle: 'Membros ainda soltos',
-                icon: <PersonOutline sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.pending,
-              },
-              ...(somenteLeitura
-                ? []
-                : [
-                    {
-                      title: 'Pedidos',
-                      value: pendentes.length,
-                      subtitle: 'Escolheram a igreja na inscrição',
-                      icon: <HowToReg sx={{ fontSize: 20 }} />,
-                      color: theme.palette.chips.alert,
-                    },
-                  ]),
-            ]}
-          />
-
-          {!somenteLeitura && (
-            <NavTabs
-              fullWidth
-              value={aba}
-              onChange={setAba}
-              sx={{ mb: 2 }}
-              options={[
-                {
-                  value: 'membros',
-                  label: 'Membros',
-                  icon: <People fontSize="small" />,
-                },
-                {
-                  value: 'pedidos',
-                  // a contagem no rótulo: é o que diz que há gente esperando
-                  label: pendentes.length
-                    ? `Pedidos (${pendentes.length})`
-                    : 'Pedidos',
-                  icon: <HowToReg fontSize="small" />,
-                },
-              ]}
-            />
-          )}
+            }}
+          >
+            {!somenteLeitura && (
+              <NavTabs
+                value={aba}
+                onChange={setAba}
+                sx={{
+                  width: { xs: '100%', lg: 'fit-content' },
+                  '& .MuiTab-root': { flex: { xs: 1, lg: 'none' } },
+                }}
+                options={[
+                  { value: 'membros', label: 'Membros' },
+                  {
+                    value: 'pedidos',
+                    label: 'Pedidos',
+                    // é o que diz que há gente esperando
+                    contagem: pendentes.length || undefined,
+                  },
+                ]}
+              />
+            )}
+            {aba === 'membros' && (buscando || membros.length > 0) && (
+              <>
+                <CampoDeBusca
+                  valor={busca}
+                  onChange={setBusca}
+                  exemplo="Nome, CPF ou família"
+                  rotulo="Buscar membro"
+                  sx={{ flexBasis: { xs: '100%', lg: 170 } }}
+                />
+                <FiltroEmBotoes
+                  rotulo="Filtrar por família"
+                  valor={filtroFamilia}
+                  onChange={setFiltroFamilia}
+                  opcoes={FILTROS}
+                />
+              </>
+            )}
+          </Box>
 
           {aba === 'membros' ? (
-            <>
-              <Paper
-                sx={{
-                  ...superficieSx,
-                  ...barraLarguraCheiaNoCelularSx,
-                  p: 2,
-                  mb: 2,
-                }}
-              >
-                <Stack
-                  direction="row"
-                  spacing={2}
-                  alignItems="center"
-                  flexWrap="wrap"
-                  useFlexGap
-                >
-                  <TextField
-                    size="small"
-                    placeholder="Nome, CPF ou família"
-                    value={busca}
-                    onChange={(e) => setBusca(e.target.value)}
-                    sx={{ width: 280 }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Search
-                            sx={{ fontSize: 20, color: 'text.secondary' }}
-                          />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                  <TextField
-                    select
-                    {...propsDeSelectDeFiltro}
-                    size="small"
-                    label="Família"
-                    value={filtroFamilia}
-                    onChange={(e) =>
-                      setFiltroFamilia(e.target.value as typeof filtroFamilia)
-                    }
-                    sx={{ width: 160 }}
-                  >
-                    <MenuItem value="todos">Todos</MenuItem>
-                    <MenuItem value="com">Em família</MenuItem>
-                    <MenuItem value="sem">Sem família</MenuItem>
-                  </TextField>
-
-                  <Box sx={{ flex: 1 }} />
-
-                  {!somenteLeitura && (
-                    <Button
-                      variant="contained"
-                      startIcon={<Add />}
-                      onClick={() => setAdicionando(true)}
-                      sx={{
-                        textTransform: 'none',
-                        width: { xs: '100%', sm: 'auto' },
-                      }}
-                    >
-                      Adicionar membro
-                    </Button>
-                  )}
-                </Stack>
-              </Paper>
-
-              <ListaDeMembros
-                membros={visiveis}
-                familias={familias}
-                carregando={isFetching}
-                somenteLeitura={somenteLeitura}
-                onPermissao={setDandoPermissao}
-                onJuntar={setJuntando}
-                onRenomear={setRenomeando}
-                onDesfazer={(familia) =>
-                  setConfirmando({ tipo: 'desfazer', familia })
-                }
-                onTirarDaFamilia={(membro) =>
-                  churchId && tirar.mutate({ churchId, id: membro.id })
-                }
-                onRemover={(membro) =>
-                  setConfirmando({ tipo: 'remover', membro })
-                }
-              />
-            </>
+            lista
+          ) : buscando ? (
+            <EsqueletoDosMembros somenteLeitura />
           ) : (
             <ListaDePedidos
               pendentes={pendentes}
-              carregando={isFetching}
               ocupado={aceitar.isLoading || recusar.isLoading}
               onAceitar={(p) =>
                 churchId && aceitar.mutate({ churchId, id: p.id })
@@ -314,6 +302,7 @@ function Membros() {
                 churchId={churchId}
                 escolhidos={juntando ?? []}
                 familias={familias}
+                membros={membros}
                 renomeando={renomeando}
                 onClose={() => {
                   setJuntando(null);
@@ -334,15 +323,25 @@ function Membros() {
           <ConfirmModal
             open={!!confirmando}
             onClose={() => setConfirmando(null)}
+            perigo
             title={
               confirmando?.tipo === 'remover'
                 ? 'Deixar de ser membro?'
                 : 'Desfazer a família?'
             }
             message={
-              confirmando?.tipo === 'remover'
-                ? `${confirmando.membro.fullName} deixa de ser membro desta igreja: sai da família e da lista de dizimistas. Os lançamentos dele continuam no livro-caixa, e ele pode ser colocado em outra igreja.`
-                : `As pessoas da ${confirmando?.familia.name} continuam membros, só deixam de estar juntas.`
+              confirmando?.tipo === 'remover' ? (
+                <>
+                  <strong>{confirmando.membro.fullName}</strong> sai da família
+                  e da lista de dizimistas, e pode entrar em outra igreja. Os
+                  lançamentos continuam no livro-caixa.
+                </>
+              ) : (
+                <>
+                  As pessoas da <strong>{confirmando?.familia.name}</strong>{' '}
+                  continuam membros. Só deixam de estar juntas.
+                </>
+              )
             }
             confirmLabel={
               confirmando?.tipo === 'remover' ? 'Tirar da igreja' : 'Desfazer'

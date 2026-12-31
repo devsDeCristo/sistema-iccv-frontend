@@ -1,12 +1,15 @@
-import { alpha, Box, Card, Stack, Typography, useTheme } from '@mui/material';
+import { ElementType } from 'react';
+import { Box, ButtonBase, Typography, useTheme } from '@mui/material';
 import {
-  ArrowForward,
-  HourglassEmptyOutlined,
-  PendingActionsOutlined,
+  AccessTime,
+  ChevronRight,
+  HourglassEmpty,
+  ReceiptLongOutlined,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import {
-  corDoModulo,
+  ChaveDoModulo,
+  CORES_DO_MODULO,
   ICONE_DO_MODULO,
 } from '../../../../constants/identidadeDosModulos';
 import { useIgrejaEscolhida } from '../../../../hooks/useIgrejaEscolhida';
@@ -20,157 +23,174 @@ interface PendingActionsProps {
   showChurch?: boolean;
 }
 
+interface Tarefa {
+  modulo: ChaveDoModulo;
+  /** No lugar do ícone do módulo */
+  Icone?: ElementType;
+  titulo: string;
+  detalhe: string;
+  destino: string;
+}
+
+function tarefaDe(p: DashboardPending): Tarefa {
+  const quantos = (um: string, varios: string) =>
+    `${p.count} ${p.count === 1 ? um : varios}`;
+
+  switch (p.kind) {
+    case 'members':
+      return {
+        modulo: 'membros',
+        titulo: quantos(
+          'pessoa pedindo para ser membro',
+          'pessoas pedindo para ser membro'
+        ),
+        detalhe: 'Aceite ou recuse na aba Pedidos',
+        destino: '/admin/membros?aba=pedidos',
+      };
+    case 'requests':
+      return {
+        modulo: 'solicitacoes',
+        titulo: quantos(
+          'solicitação esperando resposta',
+          'solicitações esperando resposta'
+        ),
+        // conta também as que esperam o pastor ou a tesouraria
+        detalhe: 'Pedidos dos ministérios ainda sem decisão',
+        destino: '/admin/solicitacoes',
+      };
+    case 'receipts':
+      return {
+        modulo: 'eventos',
+        Icone: ReceiptLongOutlined,
+        titulo: quantos(
+          'comprovante esperando conferência',
+          'comprovantes esperando conferência'
+        ),
+        detalhe: `${formatCurrency(p.amount ?? 0)} parados até alguém aprovar`,
+        destino: `/admin/eventos/${p.eventId}/detalhes/pagamentos`,
+      };
+    default:
+      return {
+        modulo: 'eventos',
+        Icone: HourglassEmpty,
+        titulo: quantos(
+          'pessoa na lista de espera',
+          'pessoas na lista de espera'
+        ),
+        detalhe: `Há ${p.seatsOpen} ${
+          p.seatsOpen === 1 ? 'vaga em aberto' : 'vagas em aberto'
+        } para chamar`,
+        destino: `/admin/eventos/${p.eventId}/detalhes/lista-espera`,
+      };
+  }
+}
+
 /**
- * O que espera uma ação de quem entrou.
- *
- * A diferença entre "6 comprovantes em análise" e "45° Cursilho: 6
- * comprovantes esperando conferência" é que o segundo é uma tarefa com
- * endereço — dá para clicar e resolver. O primeiro é um número que a pessoa
- * lê, não entende de onde veio, e ignora.
+ * O que espera uma ação de quem entrou: tarefas com endereço, que dá para
+ * clicar e resolver.
  *
  * A seção some quando não há nada: uma lista vazia com "tudo em dia" ocupa a
  * mesma altura de uma com tarefas e ensina o olho a pular a região.
  */
 export function PendingActions({ pending, showChurch }: PendingActionsProps) {
-  const theme = useTheme();
+  const { palette } = useTheme();
   const navigate = useNavigate();
   const [, setEscolhida] = useIgrejaEscolhida();
 
   if (!pending.length) return null;
 
-  const conteudo = (tarefa: DashboardPending) => {
-    if (tarefa.kind === 'members') {
-      const Icone = ICONE_DO_MODULO.membros;
-      return {
-        cor: corDoModulo(theme, 'membros'),
-        icone: <Icone sx={{ fontSize: 20 }} />,
-        titulo: `${tarefa.count} pessoa(s) pedindo para ser membro`,
-        detalhe: 'aceite ou recuse na aba Pedidos',
-        destino: '/admin/membros?aba=pedidos',
-      };
-    }
-
-    if (tarefa.kind === 'requests') {
-      const Icone = ICONE_DO_MODULO.solicitacoes;
-      return {
-        cor: corDoModulo(theme, 'solicitacoes'),
-        icone: <Icone sx={{ fontSize: 20 }} />,
-        titulo: `${tarefa.count} solicitação(ões) esperando resposta`,
-        // conta também as que esperam o pastor ou a tesouraria
-        detalhe: 'pedidos dos ministérios ainda sem decisão final',
-        destino: '/admin/solicitacoes',
-      };
-    }
-
-    if (tarefa.kind === 'receipts') {
-      return {
-        cor: theme.palette.chips.pending,
-        icone: <PendingActionsOutlined sx={{ fontSize: 20 }} />,
-        titulo: `${tarefa.count} comprovante(s) esperando conferência`,
-        detalhe: `${formatCurrency(tarefa.amount ?? 0)} parados até alguém aprovar`,
-        destino: `/admin/eventos/${tarefa.eventId}/detalhes/pagamentos`,
-      };
-    }
-
-    return {
-      cor: theme.palette.chips.alert,
-      icone: <HourglassEmptyOutlined sx={{ fontSize: 20 }} />,
-      titulo: `${tarefa.count} pessoa(s) na lista de espera`,
-      detalhe: `há ${tarefa.seatsOpen} vaga(s) em aberto para chamar`,
-      destino: `/admin/eventos/${tarefa.eventId}/detalhes/lista-espera`,
-    };
-  };
-
   return (
-    <SecaoDaHome titulo="Precisa de você">
-      <Stack gap={1.5}>
-        {pending.map((tarefa) => {
-          const { cor, icone, titulo, detalhe, destino } = conteudo(tarefa);
+    <SecaoDaHome
+      titulo="Precisa de você"
+      Icone={AccessTime}
+      acao={pending.length === 1 ? '1 tarefa' : `${pending.length} tarefas`}
+    >
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 1.5,
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            md: 'repeat(2, minmax(0, 1fr))',
+          },
+        }}
+      >
+        {pending.map((p) => {
+          const { modulo, Icone, titulo, detalhe, destino } = tarefaDe(p);
+          const Desenho = Icone ?? ICONE_DO_MODULO[modulo];
+          const { primaria, secundaria: cor } =
+            CORES_DO_MODULO[modulo][
+              palette.mode === 'dark' ? 'escuro' : 'claro'
+            ];
+          const deOnde = [
+            p.eventName,
+            (showChurch || !p.eventName) && p.churchName,
+          ]
+            .filter(Boolean)
+            .join(', ');
 
           return (
-            <Card
-              key={`${tarefa.kind}-${tarefa.eventId ?? tarefa.churchId}`}
-              elevation={0}
-              component="button"
-              type="button"
+            <ButtonBase
+              key={`${p.kind}-${p.eventId ?? p.churchId}`}
               onClick={() => {
                 // Membros e Solicitações abrem na igreja escolhida: a da tarefa
-                if (tarefa.churchId) setEscolhida(tarefa.churchId);
+                if (p.churchId) setEscolhida(p.churchId);
                 navigate(destino);
               }}
               sx={{
-                display: 'flex',
-                alignItems: 'center',
+                display: 'grid',
+                gridTemplateColumns: '36px minmax(0, 1fr) 20px',
                 gap: 1.5,
-                width: '100%',
-                p: 1.75,
-                border: 0,
-                textAlign: 'left',
-                cursor: 'pointer',
-                font: 'inherit',
-                color: 'inherit',
+                px: 2,
+                py: 1.5,
                 borderRadius: 3,
-                boxShadow: `0 0 0 1px ${alpha(cor, 0.3)}`,
-                backgroundImage: `linear-gradient(120deg, ${alpha(
-                  cor,
-                  0.1
-                )}, transparent 70%)`,
-                transition: theme.transitions.create(
-                  ['box-shadow', 'transform'],
-                  {
-                    duration: theme.transitions.duration.shorter,
-                  }
-                ),
-                '&:hover': {
+                border: `1px solid color-mix(in srgb, ${cor} 32%, transparent)`,
+                backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${cor} 13%, ${palette.background.paper}), ${palette.background.paper} 70%)`,
+                textAlign: 'left',
+                transition: 'transform .2s, border-color .2s',
+                '&:hover, &.Mui-focusVisible': {
                   transform: 'translateY(-2px)',
-                  boxShadow: `0 0 0 1px ${alpha(cor, 0.45)}, 0 10px 22px -8px ${alpha(
-                    cor,
-                    0.35
-                  )}`,
+                  borderColor: cor,
                 },
               }}
             >
               <Box
+                aria-hidden
                 sx={{
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 36,
+                  display: 'grid',
+                  placeItems: 'center',
                   height: 36,
-                  borderRadius: '10px',
-                  bgcolor: cor,
-                  color: theme.palette.common.white,
+                  borderRadius: '11px',
+                  backgroundColor: cor,
+                  color: 'background.paper',
+                  '& svg': { fontSize: 22 },
                 }}
               >
-                {icone}
+                <Desenho {...(!Icone && { umaCor: true })} />
               </Box>
-
-              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}
+                >
                   {titulo}
                 </Typography>
                 <Typography
-                  noWrap
-                  sx={{ fontSize: 12.5, color: 'text.secondary' }}
+                  sx={{
+                    mt: '2px',
+                    fontSize: 14,
+                    lineHeight: 1.35,
+                    color: 'text.secondary',
+                    '& b': { fontWeight: 600, color: primaria },
+                  }}
                 >
-                  {[
-                    tarefa.eventName,
-                    (showChurch || !tarefa.eventName) && tarefa.churchName,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}{' '}
-                  — {detalhe}
+                  <b>{deOnde}</b> · {detalhe}
                 </Typography>
               </Box>
-
-              <ArrowForward
-                sx={{ flexShrink: 0, fontSize: 18, color: 'text.disabled' }}
-              />
-            </Card>
+              <ChevronRight sx={{ fontSize: 20, color: 'text.secondary' }} />
+            </ButtonBase>
           );
         })}
-      </Stack>
+      </Box>
     </SecaoDaHome>
   );
 }

@@ -5,26 +5,57 @@ por vir.
 
 ## Regras
 
-- **Tudo entra:** cada evento com inscrição, lista de espera ou compra na loja da pessoa, incluindo os que já acabaram.
-- **Ordem e agrupamento:** da mais recente para a mais antiga, **agrupadas por ano** da data do evento. Cada grupo mostra o ano e a quantidade ("3 inscrições").
-- **Data:** vem do catálogo de eventos. Um evento que não está no catálogo vai para o grupo **"Sem data"**, no fim.
-- **Sem separação por pendência:** a página não divide mais em "Esperando você" / "Em dia". O que está pendente se vê no chip do próprio ingresso e na seção de pendências do modal de detalhes.
-- **Sem inscrições:** mostra o aviso "Você ainda não tem inscrições…".
-- **Pagar:** o botão do ingresso abre o modal "O que você quer pagar?" (`modalPayment.tsx`, no `ResponsiveModal`: folha de baixo no celular), que cria o checkout e abre o link em nova aba. Cada pagamento é um **ingresso**, no mesmo desenho dos cartões do módulo: corpo (o que é, os itens com o valor de cada um — o ingresso pelo preço e cada produto por quantidade × preço —, a linha de desconto quando a soma passa do cobrado, e os chips de status) e canhoto (a marcação e o valor — o cobrado, com produtos e desconto; sem pagamento ainda, o preço do ingresso), separados pelo picote tracejado com os furos recortados; marcado, o selo do canhoto vira um ✓ na cor cheia do evento (o papel do ingresso não muda de tom); seleção múltipla, com o que está em aberto já marcado; no fim da lista, quantos pagamentos estão marcados e o total, que se repete no botão ("Pagar R$ 120,00"). Com repasse de taxa na igreja (`serviceFee` do evento), embaixo do total vem o aviso da taxa de serviço, e na pergunta da forma cada opção mostra o valor já com a taxa dela ("R$ 126,29 — inclui R$ 6,29 de taxa de serviço"), pela mesma conta do servidor (`comTaxa`, em `src/features/events/taxaDeServico.ts`). Pago, em análise, lista de espera e cobrança já aberta numa forma aparecem apagados, sem marcar. Enquanto gera, a página inteira fica sob uma camada de espera (`Backdrop` acima do modal, com indicador, "Gerando pagamento…", o valor e o aviso de que o link abre em nova aba), o botão diz "Gerando pagamento…" e o modal não fecha; na etapa da escolha da forma a camada some, porque ali é a pessoa quem age. Com Pix ligado no gateway (PayPal, Mercado Pago, PagBank, Ton), antes do link vem a pergunta "Como você quer pagar?" — Pix numa tela do sistema ou o checkout do gateway —, como uma etapa do próprio modal (só um modal ativo por vez): o conteúdo troca para as duas saídas lado a lado (uma embaixo da outra no celular), cada uma um ingresso em pé — ícone, nome e explicação em cima; o valor no canhoto, embaixo do picote —, com o gateway que processa no alto, e "Voltar" desiste. O papel dos ingressos é o tom secundário de superfície do tema (`background.paperSecondary`, o dos cards), e não o fundo do modal, onde sumiam; marcado ou não, o tom é o mesmo — quem mostra a marcação é o selo do canhoto (✓ cheio na cor do evento). No modo claro os ingressos têm contorno fino (em `drop-shadow`, que segue os furos) e picote mais forte, e os ícones vão na cor da opção: verde do Pix e a cor primária no checkout. Com desconto de 100% (e nenhum produto pago junto), o servidor quita sem abrir cobrança e responde `paid` sem link: nenhuma aba abre, o modal fecha, sai o aviso "inscrição quitada" e a lista recarrega (`postCreateCheckoutEvent` invalida `GET_PAYMENTS_USER`); a inscrição e a loja seguem para o evento do mesmo jeito. É também por aqui que a pessoa volta ao QR Code que fechou. Ver [pagamento-pix.md](pagamento-pix.md).
+- **Tudo entra:** cada evento com inscrição, lista de espera ou compra na loja, incluindo os que já acabaram.
+- **Primeiro, "Próximos eventos":** os que não acabaram, do mais próximo ao mais distante. No fim desse grupo ficam os que não estão no catálogo, sem data.
+- **Depois da marca "Hoje", o histórico:** os que já acabaram, agrupados por ano, do mais recente ao mais antigo.
+- **Cada grupo** mostra a quantidade ("3 inscrições").
+- **Data:** vem do catálogo de eventos (`useGetEvents({})`).
+- **Sem separação por pendência:** o que está pendente se vê no próprio ingresso e nos detalhes dele.
+- **Sem inscrições:** "Você ainda não tem inscrições".
+- **Lista atualiza ao voltar para a aba** (`refetchOnWindowFocus`, só nesta página): quem paga na aba do gateway e volta vê o status novo.
 
-- **Voucher de desconto** (22/12/2026): no modal de pagamento, embaixo dos ingressos, o link "Tenho um voucher de desconto" abre o campo do código e "Aplicar". Vale para um ingresso — o primeiro marcado que é inscrição (compra avulsa e diferença de troca não levam), dito no texto de ajuda do campo. Aplicado, a lista recarrega (`useAplicarVoucher` invalida `GET_PAYMENTS_USER`) e o ingresso já aparece com a linha "Desconto" e o valor novo. Se o voucher zerou o ingresso (e não há produto pago junto), o servidor já quita: o toast diz "inscrição quitada" e o ingresso volta como pago, sem passar pela forma de pagamento. Erros do servidor (código inválido, já usado, ingresso já com desconto igual ou maior) saem no toast. Código em `src/features/admin/events/api/vouchers.ts`. **Os itens do modal são recalculados a cada recarga** (`itensDoPagamento`, num `useMemo` sobre o evento): antes o modal guardava uma cópia tirada na abertura, e depois do voucher seguia com o valor cheio — e, quitado, o ingresso continuava marcado e "Pagar" dava "pagamentos em andamento". O campo é o componente `CampoDoVoucher` (`components/campoDoVoucher.tsx`). **Igreja que não cobra pelo site** não tem o modal de pagamento: o mesmo campo fica no canhoto do detalhe do ingresso (`ModalIngresso`), no primeiro ingresso pago ainda em aberto (`STATUS_RESOLVIDOS`, agora exportado de `utils.ts`).
+## A trilha
 
-## Formato
+- Os ingressos (ver [ingresso.md](ingresso.md)) ficam pendurados numa linha que cresce com a rolagem. O que a linha ainda não alcançou aparece apagado.
+- A partir de 1316px os ingressos se alternam dos dois lados da linha; abaixo disso, a linha corre pela esquerda.
+- Botões presos no alto saltam para "Próximos" e para cada ano.
+- Pelo teclado, o ingresso apagado que recebe foco vem para o meio da tela.
+- Com `prefers-reduced-motion`, a linha e os ingressos aparecem prontos.
 
-- **Ingresso:** na versão normal, horizontal, com canhoto à direita (ver [ingresso.md](ingresso.md)), com a data do evento no lugar do local.
-- **Grade:** quantos couberem, com mínimo de 400px cada, a largura de que o ingresso horizontal precisa. Dá 2 por linha em 1440px, 3 em 1920px e 1 no celular, onde o ingresso fica vertical.
+Arquivos: `src/pages/myRegisters/index.tsx`,
+`src/features/myRegisters/components/cards.tsx` (agrupamento, vazio e
+carregando), `trilhaDeInscricoes.tsx`, `ramo.ts` (o desenho da linha),
+`src/features/events/useSecaoAtual.ts`,
+`src/features/events/components/pilulasDosAnos.tsx` e
+`src/features/myRegisters/fundoDeIngressos.ts` (o fundo da página).
 
-Arquivos: `src/pages/myRegisters/index.tsx` e `src/features/myRegisters/components/cards.tsx` (`Cards`).
+## Pagamento (`ModalPayment`)
 
-## Revisão do fluxo de inscrição (08/12/2026)
+Janela "O que você quer pagar?", aberta pelo "Pagar" dos detalhes do ingresso.
 
-- **Cobrança cancelada volta a ser pagável:** `STATUS_RESOLVIDOS` (em `utils.ts`) é só pago, em análise e estornado. Com `CANCELED` ali, a cobrança cancelada no gateway (Pix vencido, por exemplo) sumia das pendências e o "Pagar" não aparecia mais — a pessoa ficava sem como pagar.
-- **Lista atualiza ao voltar para a aba** (`refetchOnWindowFocus` só nesta chamada de `useGetPayments`): quem paga na aba do gateway e volta vê o status novo sem recarregar. Se a criação do checkout falhar, a lista também recarrega (`postCreateCheckoutEvent` invalida `GET_PAYMENTS_USER` no erro).
-- **Evento de igreja que não cobra pelo site** mostra "Pague direto à organização" (o servidor agora manda `modulePayment` por igreja).
-- **Diferença de troca de ingresso:** quando o admin troca o grupo de quem já pagou e o ingresso novo custa mais, o servidor cria uma cobrança só da diferença. Ela vem em `productPurchases` com `difference: { group, description }`, mas não é loja: no ingresso aparece numa seção própria, "TROCA DE INGRESSO" (`modalIngresso.tsx`), e no modal de pagamento com o chip "Troca de ingresso" e a linha do ingresso novo (`modalPayment.tsx`). Conta como pendência e vai ao checkout pelo id do pagamento, como a compra avulsa.
+- **Cada pagamento é um ingresso:** os itens com o valor de cada um (o ingresso pelo preço e cada produto por quantidade × preço), a linha "Desconto" quando a soma passa do cobrado, os status e, no canhoto, a marcação e o valor cobrado.
+- **Seleção múltipla,** com o que está em aberto já marcado. No fim, quantos pagamentos estão marcados e o total, que se repete no botão ("Pagar R$ 120,00").
+- **Aparecem apagados, sem marcar:** pago, em análise, lista de espera e cobrança já aberta numa forma.
+- **Diferença de troca de ingresso:** vem com o selo "Troca de ingresso" e a linha do ingresso novo. Conta como pendência e vai ao checkout pelo id do pagamento, como a compra avulsa.
+- **Taxa de serviço:** com repasse na igreja (`serviceFee`), o aviso fica embaixo do total.
+- **Gerando:** uma camada cobre a página ("Gerando pagamento…", o valor e o aviso de que o link abre em nova aba) e a janela não fecha.
+- **Pix:** com Pix ligado no gateway, antes do link vem a etapa "Como você quer pagar?", na mesma janela: Pix ou o checkout do gateway (`OpcoesDaForma`, em `src/features/events/components/escolhaDaForma.tsx`). Cada opção mostra o valor já com a taxa dela e quanto é de taxa, pela mesma conta do servidor. "Voltar" desiste. É também por aqui que a pessoa volta ao QR Code que fechou. Ver [pagamento-pix.md](pagamento-pix.md).
+- **Desconto de 100%** (sem produto pago junto): o servidor quita sem abrir cobrança e responde `paid` sem link. Nenhuma aba abre, a janela fecha e a lista recarrega.
+- **Falha ao criar o checkout:** a lista recarrega. Se a igreja não recebe pelo site, sai o aviso "Pagamento fora do site".
 
+Os itens são calculados por `itensDoPagamento`
+(`src/features/myRegisters/utils.ts`) a cada recarga, e não copiados na
+abertura: é o que faz o voucher aparecer na hora.
+
+Arquivo: `src/features/myRegisters/components/modalPayment.tsx`.
+
+### Voucher de desconto
+
+- "Tenho um voucher de desconto", embaixo dos ingressos, abre o campo do código.
+- Vale para um ingresso: o primeiro marcado que é inscrição (compra avulsa e diferença de troca não levam). O campo diz qual.
+- Aplicado, a lista recarrega e o ingresso mostra o desconto. Se o voucher zerou o ingresso (e não há produto pago junto), o servidor já quita.
+- Erros do servidor (código inválido, já usado, desconto já igual ou maior) saem no toast.
+- Em igreja que não cobra pelo site, o campo fica nos detalhes do ingresso (ver [ingresso.md](ingresso.md#pagar)).
+
+Arquivos: `src/features/myRegisters/components/campoDoVoucher.tsx` e
+`src/features/admin/events/api/vouchers.ts`.

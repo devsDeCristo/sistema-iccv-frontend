@@ -3,6 +3,7 @@ import { Users } from '..';
 import { RegisterUser } from '../register';
 import { EditUser } from '../edit';
 import { RequireRole } from '../../../../components/requireRole';
+import { TemaDoModulo } from '../../../../components/temaDoModulo';
 import { ADMIN_ROLES, SUPER_ADMIN_ROLES } from '../../../../constants/roles';
 // import { AssociateEvent } from '../associateEvent';
 
@@ -15,7 +16,7 @@ import { ADMIN_ROLES, SUPER_ADMIN_ROLES } from '../../../../constants/roles';
  */
 function RoutesUsersAdmin() {
   return (
-    <>
+    <Route element={<TemaDoModulo modulo="usuarios" />}>
       <Route
         path="/admin/usuarios"
         element={
@@ -45,7 +46,7 @@ function RoutesUsersAdmin() {
         path="/cadastro-cursilho-work/participar"
         element={<AssociateUser />}
       /> */}
-    </>
+    </Route>
   );
 }
 

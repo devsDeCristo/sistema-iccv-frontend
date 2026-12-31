@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+import { Role, ROLE_LABELS } from '../../../constants/roles';
 import { RegisterUsersFormType, User } from '../../../types/user';
 import { formatCPF, formatPhoneNumber, removeMask } from '../../../utils';
 import { ENUM_OPTION_LEADERSHIP_POSITION } from './constants';
@@ -106,3 +108,52 @@ export function consentimentoParaEnvio(data: RegisterUsersFormType) {
     ? {}
     : { sensitiveDataConsent: agora };
 }
+
+/** Login travado por senha errada: o fim do bloqueio, se ainda não passou */
+export const travadoAte = (user?: User | null) => {
+  const ate = user?.loginBloqueadoAte ? new Date(user.loginBloqueadoAte) : null;
+  return ate && ate > new Date() ? ate : null;
+};
+
+/**
+ * Os eventos ativos da pessoa que ainda vão acontecer ou estão acontecendo.
+ * Conta o dia, e não a hora — o que termina hoje à tarde ainda aparece de
+ * manhã. Compara só a data ("2026-10-12"): o fim vem como meia-noite UTC, e
+ * lido no horário de Brasília cairia no dia anterior, sumindo no último dia.
+ */
+export const eventosEmAberto = (user: User) => {
+  const hoje = dayjs().format('YYYY-MM-DD');
+  return (user.events ?? [])
+    .map(({ event }) => event)
+    .filter(
+      (event) =>
+        event?.status === 'ACTIVE' &&
+        (!event.endDate || event.endDate.slice(0, 10) >= hoje)
+    );
+};
+
+/**
+ * O que a coluna Permissão mostra. A permissão só diz metade: é a igreja que
+ * decide qual painel a pessoa enxerga, e a mesma pessoa pode ser admin de uma e
+ * tesouraria de outra. Sai um item por vínculo — só o super admin vê os de
+ * todas as igrejas. Sem vínculo, fica o perfil; perfil desconhecido é Usuário.
+ */
+export const permissoesDaPessoa = (user: User, isSuperAdmin: boolean) => {
+  const nomeDo = (role?: number) =>
+    ROLE_LABELS[Number(role)] ?? ROLE_LABELS[Role.USER];
+  const vinculos = isSuperAdmin ? (user.churchRoles ?? []) : [];
+
+  return vinculos.length
+    ? vinculos.map(({ role, church }) => ({
+        role,
+        texto: `${nomeDo(role)} · ${church.name}`,
+        dica: `${nomeDo(role)} da ${church.name} — enxerga no painel só os eventos e os inscritos dessa igreja`,
+      }))
+    : [
+        {
+          role: Number(user.role),
+          texto: nomeDo(user.role),
+          dica: `Perfil de acesso: ${nomeDo(user.role)}`,
+        },
+      ];
+};

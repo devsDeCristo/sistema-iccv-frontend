@@ -48,6 +48,9 @@ aparece, porque a igreja já veio na URL.
 - Saudação do dia + primeiro nome de quem entrou, com foto e um selo de perfil
   no canto do avatar (coroa para admin/super admin, cifrão para tesouraria,
   `</>` para dev).
+- À direita, a coroa de peças do Purim. Com o mouse ou o foco num card de
+  módulo, as peças viram a figura dele (`FIGURA_DO_MODULO`, em `index.tsx`):
+  ingresso, megafone, crachá.
 - Frase de apresentação (`apresentacao`, em `utils.ts`) diz o cargo e a igreja
   por extenso:
   - sem igreja (só o dev, na visão DEV): "Você é dev e acompanha todas as
@@ -73,12 +76,10 @@ que estão acontecendo ou a caminho (ver abaixo).
   tesouraria: a **apresentação** de cada módulo, sem números — Membros,
   Eventos, Notícias (só para quem é admin da igreja), Tesouraria,
   Solicitações (admin e tesouraria) e Oportunidades (só o admin). Cada um é
-  um tile de fundo tingido na cor do módulo, com o ícone grande em marca
-  d'água, a palavra "Módulo", o nome e uma frase do que ele faz; não usa o
-  card de números do sistema. Dois por linha no celular, todos numa linha na
-  tela larga.
+  um card (`CardDoModulo`) na cor do módulo, com o ícone, o nome, uma frase do
+  que ele faz e um objeto dele em miniatura (`MiniaturaDoModulo`).
 
-  O tile inteiro leva ao módulo. **Fora do plano**, o tile fica listrado e
+  O card inteiro leva ao módulo. **Fora do plano**, ele fica listrado e
   sem cor, com borda tracejada e cadeado, diz "Fora do seu plano · Ver planos" e leva a
   **Meus planos** (`/admin/meus-planos`). O plano vem da API (`resumo.modulos`) e não do acesso
   de quem olha: super admin e dev, que alcançam todos os módulos, veem a
@@ -91,19 +92,14 @@ que estão acontecendo ou a caminho (ver abaixo).
   quando a API manda `treasury` preenchido. Só dinheiro — recebido, a
   receber, a conferir e quantas pessoas devem. Vaga, ritmo e lista de espera
   saem, porque não são decisão dele.
-- **Lista de eventos (`EventsList`, "Eventos acontecendo e a caminho"):**
-  só os eventos **acontecendo agora ou a caminho** — o encerrado não entra;
-  primeiro os que acontecem, depois do mais próximo ao mais longe. Uma
-  **linha compacta por evento**, como tabela (cabeçalho Evento · Vagas ·
-  Recebido na tela larga): ponto da fase (com pulso no que acontece agora),
-  nome, período, quanto falta e o check-in feito; vagas ocupadas/total com
-  barra fina ("lotado" em laranja) e o recebido com a porcentagem do
-  esperado. A linha inteira abre o evento; durante o evento há o atalho do
-  check-in. No celular as duas leituras descem para baixo do nome, lado a
-  lado. Sem nenhum, "Nenhum evento acontecendo ou a caminho" e "Criar
-  evento". Até 13/10/2026 era um bloco grande por evento, com grupos e
-  check-in em barra, e entrava o último encerrado — três eventos ocupavam a
-  tela inteira. Some para a tesouraria — no lugar entra `EventEarnings`.
+- **Lista de eventos (`EventsList`, "Acontecendo e a caminho"):** só os
+  eventos **acontecendo agora ou a caminho** — o encerrado não entra. O que
+  acontece agora vem em destaque, com vagas, recebido e o atalho do check-in;
+  embaixo, uma linha por evento, do mais próximo ao mais longe: o dia, o nome,
+  quanto falta, vagas ocupadas/total com barra fina e o recebido com a
+  porcentagem do esperado. A linha inteira abre o evento. No celular as duas
+  leituras descem para baixo do nome. Sem nenhum, "Nenhum evento a caminho" e
+  o botão de criar. Some para a tesouraria — no lugar entra `EventEarnings`.
 - **Ganhos por evento (`EventEarnings`):** só da tesouraria. Uma barra
   empilhada por evento (recebido / em análise / a receber), escalada pelo
   maior evento, para comparar uns com os outros. Eventos sem cobrança
@@ -115,17 +111,19 @@ que estão acontecendo ou a caminho (ver abaixo).
   do evento). As da igreja vêm primeiro, com o ícone e a cor do módulo, e
   ao clicar escolhem a igreja da tarefa no seletor do painel. A seção some quando não há nada; não
   mostra "tudo em dia" para não ensinar o olho a pular a região.
-- **Eventos e mural lado a lado:** na tela larga, a lista de eventos ocupa
-  dois terços à esquerda e o mural a coluna da direita; abaixo disso, um
+- **Eventos e mural lado a lado:** na tela larga, o mural é uma coluna de
+  352px à direita e a lista de eventos fica com o resto; abaixo disso, um
   embaixo do outro. Sem um dos dois, o outro ocupa a largura toda.
 - **Mural (`news`):** só do admin — a tesouraria e o super admin não publicam
   notícia, e por isso não recebem o bloco. Até 13/10/2026 ficava ao lado das
   "Últimas inscrições", que saíram da home: os inscritos estão na lista de
   cada evento.
+- **Carregando e erro:** o esqueleto (`EsqueletoDaHome`) tem o formato da
+  página; se a consulta falha, a tela diz e oferece "Tentar de novo".
 - **O plano recorta os blocos:** sem Eventos no plano, a API manda `events` e
   `treasury` nulos e a tela não os monta; sem Notícias, o mural não vem.
 
-Arquivos: `src/features/admin/home/components/modulosDaIgreja.tsx`, `treasuryKpis.tsx`, `eventsList.tsx`, `eventEarnings.tsx`, `pendingActions.tsx`, `newsBoard.tsx`.
+Arquivos: `src/features/admin/home/components/modulosDaIgreja.tsx`, `treasuryKpis.tsx`, `cardDoModulo.tsx`, `miniaturaDoModulo.tsx`, `eventsList.tsx`, `diaDoEvento.tsx`, `leitura.tsx`, `eventEarnings.tsx`, `pendingActions.tsx`, `newsBoard.tsx`, `esqueletoDaHome.tsx`. As cores dos gráficos ficam em `src/features/admin/home/coresDosDados.ts`.
 
 ## Visão do sistema (só o dev)
 

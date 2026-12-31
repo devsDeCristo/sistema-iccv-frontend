@@ -16,25 +16,25 @@ import { CssBaseline } from '@mui/material';
  */
 import { ThemeProvider } from '@mui/material/styles';
 import routers from './routes';
+import { Loading } from './components/loading';
 import { TemaDosAlertas } from './components/temaDosAlertas';
 import { CustomThemeProvider, useThemeContext } from './contexts/themeContext';
 
-function Loading() {
-  return <p>Loading ...</p>;
-}
+/** Enquanto a primeira tela não chega: a sessão sendo conferida, por exemplo */
+const abrindo = <Loading sx={{ minHeight: '100vh' }} />;
 
 function AppContent() {
   const { theme } = useThemeContext();
   const router = routers();
-  
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       {/* os alertas do SweetAlert com a cara dos modais do sistema */}
       <TemaDosAlertas />
-      <React.Suspense fallback={<Loading />}>
+      <React.Suspense fallback={abrindo}>
         <div className="App">
-          <RouterProvider router={router} />
+          <RouterProvider router={router} fallbackElement={abrindo} />
           <ToastContainer autoClose={5000} closeOnClick />
         </div>
       </React.Suspense>

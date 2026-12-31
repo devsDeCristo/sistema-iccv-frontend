@@ -162,13 +162,14 @@ export function takeRememberedRoute(): string | null {
 
 /**
  * A página do evento de onde a pessoa saiu para entrar ou se cadastrar: a
- * página pública guarda a inscrição dele (`/eventos/:id/inscricao`). Lê sem
- * consumir — quem consome é o login ou o cadastro, ao terminar.
+ * página pública guarda a inscrição dele (`/eventos/:id/inscricao`, com ou
+ * sem o `?ingresso=` escolhido). Lê sem consumir — quem consome é o login ou
+ * o cadastro, ao terminar.
  */
 export function paginaDoEventoDeOrigem(): string | null {
   const id = sessionStorage
     .getItem(REDIRECT_KEY)
-    ?.match(/^\/eventos\/([^/?#]+)\/inscricao$/)?.[1];
+    ?.match(/^\/eventos\/([^/?#]+)\/inscricao(?:\?|$)/)?.[1];
 
   return id ? `/eventos/${id}` : null;
 }

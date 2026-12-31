@@ -1,57 +1,76 @@
 import { ReactNode } from 'react';
-import {
-  Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
-  Button,
-} from '@mui/material';
+import { Alert, Button, Typography } from '@mui/material';
+import { ResponsiveModal } from '../responsiveModal';
 
 type ConfirmModalProps = {
   open: boolean;
   onClose: () => void;
   title: string;
-  message: string;
+  /** Desenho em cima do título (ver `ResponsiveModal`) */
+  arte?: ReactNode;
+  message: ReactNode;
   onConfirm: () => void;
   /** Rótulos para quando "Confirmar" e "Cancelar" não dizem o que acontece */
   confirmLabel?: string;
   cancelLabel?: string;
   /** O que a pessoa precisa saber antes de confirmar, em destaque */
   alerta?: ReactNode;
+  /** O que não volta atrás (excluir, tirar): o botão fica vermelho */
+  perigo?: boolean;
 };
 
 function ConfirmModal({
   open,
   onClose,
   title,
+  arte,
   message,
   onConfirm,
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   alerta,
+  perigo = false,
 }: ConfirmModalProps) {
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
-        {alerta && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {alerta}
-          </Alert>
-        )}
-        <DialogContentText>{message}</DialogContentText>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} color="primary">
-          {cancelLabel}
-        </Button>
-        <Button onClick={onConfirm} color="primary" autoFocus>
-          {confirmLabel}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <ResponsiveModal
+      open={open}
+      onClose={onClose}
+      title={title}
+      arte={arte}
+      maxWidth="xs"
+      actions={
+        <>
+          <Button size="large" onClick={onClose}>
+            {cancelLabel}
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            color={perigo ? 'error' : 'primary'}
+            onClick={onConfirm}
+            autoFocus
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      {alerta && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {alerta}
+        </Alert>
+      )}
+      <Typography
+        component="div"
+        sx={{
+          fontSize: 14,
+          color: 'text.secondary',
+          '& strong': { fontWeight: 600, color: 'text.primary' },
+        }}
+      >
+        {message}
+      </Typography>
+    </ResponsiveModal>
   );
 }
 

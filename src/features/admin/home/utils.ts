@@ -1,24 +1,12 @@
 import dayjs from 'dayjs';
-import { Theme } from '@mui/material';
-import { ROLE_LABELS } from '../../../constants/roles';
+import { Role, ROLE_LABELS, SUPER_ADMIN_ROLES } from '../../../constants/roles';
 import { DashboardChurch, DashboardEvent, EventPhase } from './types';
 
-/**
- * Como o evento se apresenta na tela conforme a fase.
- *
- * A cor não é decoração: ela é o que separa, de relance, o evento que está
- * acontecendo agora do que ainda vai abrir e do que já passou. Fica junto do
- * rótulo para os dois nunca discordarem.
- */
-export function aparenciaDaFase(phase: EventPhase, theme: Theme) {
-  if (phase === 'ongoing') {
-    return { cor: theme.palette.chips.info, rotulo: 'Acontecendo agora' };
-  }
-  if (phase === 'upcoming') {
-    return { cor: theme.palette.chips.success, rotulo: 'Aberto' };
-  }
-  return { cor: theme.palette.text.disabled, rotulo: 'Encerrado' };
-}
+export const ROTULO_DA_FASE: Record<EventPhase, string> = {
+  ongoing: 'Acontecendo agora',
+  upcoming: 'Aberto',
+  finished: 'Encerrado',
+};
 
 /**
  * O quanto falta ou quanto já passou, em linguagem de quem opera.
@@ -122,9 +110,9 @@ export function apresentacao(
   // só o dev chega sem igreja (a visão DEV): ele atravessa todas
   if (churches === null) {
     return [
-      {
-        texto: `Você é ${meu} e acompanha todas as igrejas do sistema. A seguir, os indicadores do sistema.`,
-      },
+      { texto: 'Você acompanha ' },
+      { texto: 'todas as igrejas', forte: true },
+      { texto: ' do sistema.' },
     ];
   }
 
@@ -137,9 +125,30 @@ export function apresentacao(
   if (churches.length === 0) {
     return [
       {
-        texto: `Você é ${meu}, mas ainda não está vinculado a nenhuma igreja. Peça a um super admin para incluir você em uma.`,
+        texto: `Você é ${meu}, mas ainda não está em nenhuma igreja. Peça a um super admin para incluir você em uma.`,
       },
     ];
+  }
+
+  if (churches.length === 1) {
+    const [igreja] = churches;
+    const aqui = igreja.role ?? role;
+    const daqui = daIgreja(igreja.name);
+    // dev e super admin olham a igreja de fora: o painel é o do admin dela
+    if (SUPER_ADMIN_ROLES.includes(role)) {
+      return [
+        { texto: 'Este é o painel ' },
+        ...daqui,
+        { texto: ', como o admin dela vê.' },
+      ];
+    }
+    return aqui === Role.TESOURARIA
+      ? [{ texto: 'Você cuida da tesouraria ' }, ...daqui, { texto: '.' }]
+      : [
+          { texto: `Você é ${papel(aqui) || meu} ` },
+          ...daqui,
+          { texto: '. A seguir, um resumo dela.' },
+        ];
   }
 
   const vinculos = churches.map((igreja) => {
@@ -148,14 +157,9 @@ export function apresentacao(
     return [{ texto: `${cargo} ` }, ...daIgreja(igreja.name)];
   });
 
-  const resumo =
-    churches.length > 1
-      ? 'um resumo das suas igrejas'
-      : 'um resumo da sua igreja';
-
   return [
     { texto: 'Você é ' },
     ...listar(vinculos),
-    { texto: `. A seguir, ${resumo}.` },
+    { texto: '. A seguir, um resumo das suas igrejas.' },
   ];
 }

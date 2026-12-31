@@ -1,34 +1,24 @@
 import { useMemo, useState } from 'react';
+import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import {
-  Alert,
-  Button,
-  InputAdornment,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  useTheme,
-} from '@mui/material';
-import {
-  CalendarMonth,
-  People,
-  Savings,
-  Search,
+  CalendarTodayOutlined,
+  PeopleOutlined,
+  SavingsOutlined,
   UploadFile,
-  VolunteerActivism,
+  VolunteerActivismOutlined,
 } from '@mui/icons-material';
 
 import { PageStyle } from '../../../../components/pageStyle';
-import { Header } from '../../../../components/header';
-import { StatusCards } from '../../../../components/statusCards';
-import {
-  barraLarguraCheiaNoCelularSx,
-  superficieSx,
-} from '../../../../components/listPageStyles';
+import { CampoDeBusca } from '../../../../components/campoDeBusca';
 import { formatCurrency, semAcento } from '../../../../utils';
-import { ABAS_DA_ADMINISTRATIVA } from '../../../../features/admin/tesouraria/constants';
+import {
+  ABAS_DA_ADMINISTRATIVA,
+  FAIXA_DA_ADMINISTRATIVA,
+} from '../../../../features/admin/tesouraria/constants';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
-import { ChurchScopeBar } from '../../../../features/settings/shared/churchScopeBar';
+import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
+import { ResumoEmFaixa } from '../../../../features/admin/tesouraria/components/resumoEmFaixa';
+import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetDizimistas } from '../../../../features/admin/tesouraria/api';
 import { ListaDizimosPorMes } from '../../../../features/admin/tesouraria/components/listaDizimosPorMes';
@@ -37,7 +27,6 @@ import { ModalPlanilhaDeDizimos } from '../../../../features/admin/tesouraria/co
 import { Dizimista } from '../../../../features/admin/tesouraria/types';
 import { Role } from '../../../../constants/roles';
 import { useRole } from '../../../../hooks/useRole';
-import { propsDeSelectDeFiltro } from '../../../../components/filtroDeLista';
 
 const ANO_ATUAL = new Date().getFullYear();
 /** O ano corrente e os quatro anteriores */
@@ -52,7 +41,6 @@ const ANOS = Array.from({ length: 5 }, (_, i) => ANO_ATUAL - i);
  * valor do dízimo, que separa dízimo de oferta na importação.
  */
 function Dizimistas() {
-  const theme = useTheme();
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
 
@@ -68,7 +56,10 @@ function Dizimistas() {
     !!churchId &&
     (isDev || isSuperAdmin || perfilNaIgreja(churchId) === Role.ADMIN);
 
-  const { data, isFetching } = useGetDizimistas(churchId, ano);
+  const { data, isFetching, isError, refetch } = useGetDizimistas(
+    churchId,
+    ano
+  );
 
   // a lista de uma igreja é curta: filtrar aqui poupa ida ao servidor
   const visiveis = useMemo(() => {
@@ -84,6 +75,7 @@ function Dizimistas() {
   }, [data, noAno, busca]);
 
   const resumo = data?.resumo;
+  const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
   const media =
     resumo && resumo.dizimaramNoAno
       ? resumo.totalNoAno / resumo.dizimaramNoAno
@@ -91,14 +83,24 @@ function Dizimistas() {
 
   return (
     <PageStyle>
-      <Header
-        title="Tesouraria administrativa"
-        modulo="tesouraria"
-        description="Dízimos, ofertas e as contas do dia a dia da igreja"
-        acaoAoLado
-      >
-        <ChurchScopeBar escopo={escopo} oQueMuda="os dizimistas" />
-      </Header>
+      <FaixaDaTesouraria
+        {...FAIXA_DA_ADMINISTRATIVA}
+        buscando={temIgreja && !data && !isError}
+        escopo={escopo}
+        oQueMuda="os dizimistas"
+        acoes={
+          podeImportar && (
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<UploadFile />}
+              onClick={() => setImportando(true)}
+            >
+              Importar planilha
+            </Button>
+          )
+        }
+      />
       <AbasDaTesouraria abas={ABAS_DA_ADMINISTRATIVA} atual="dizimos" />
 
       {escopo.precisaEscolher ? (
@@ -111,117 +113,43 @@ function Dizimistas() {
           Você não é admin nem tesouraria de nenhuma igreja. A tesouraria é por
           igreja.
         </Alert>
+      ) : isError && !data ? (
+        <ErroAoBuscar oQue="os dízimos" onTentar={() => refetch()} />
       ) : (
         <>
-          <StatusCards
-            isLoading={!data}
-            cards={[
+          <ResumoEmFaixa
+            carregando={!data}
+            itens={[
               {
-                title: 'Membros',
-                value: resumo?.membros ?? 0,
-                subtitle: 'Dizimistas em potencial',
-                icon: <People sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.info,
+                rotulo: 'Membros',
+                valor: String(resumo?.membros ?? 0),
+                apoio: 'Dizimistas em potencial',
+                icone: <PeopleOutlined />,
+                tom: 'sugerido',
               },
               {
-                title: 'Dizimaram no mês',
-                value: resumo?.dizimaramNoMes ?? 0,
-                subtitle: `${formatCurrency(resumo?.totalNoMes)} em dízimos`,
-                icon: <CalendarMonth sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.success,
+                rotulo: 'Dizimaram no mês',
+                valor: String(resumo?.dizimaramNoMes ?? 0),
+                apoio: `${formatCurrency(resumo?.totalNoMes)} em dízimos`,
+                icone: <CalendarTodayOutlined />,
+                tom: 'certo',
               },
               {
-                title: `Total em ${ano}`,
-                value: formatCurrency(resumo?.totalNoAno),
-                subtitle: `${resumo?.dizimaramNoAno ?? 0} membros dizimaram`,
-                icon: <VolunteerActivism sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.alert,
-                compact: true,
+                rotulo: `Total em ${ano}`,
+                valor: formatCurrency(resumo?.totalNoAno),
+                apoio: `${resumo?.dizimaramNoAno ?? 0} membros dizimaram`,
+                icone: <VolunteerActivismOutlined />,
+                tom: 'atencao',
               },
               {
-                title: 'Média por dizimista',
-                value: formatCurrency(media),
-                subtitle: 'Entre quem dizimou no ano',
-                icon: <Savings sx={{ fontSize: 20 }} />,
-                color: theme.palette.chips.pending,
-                compact: true,
+                rotulo: 'Média por dizimista',
+                valor: formatCurrency(media),
+                apoio: 'Entre quem dizimou no ano',
+                icone: <SavingsOutlined />,
+                tom: 'neutro',
               },
             ]}
           />
-
-          <Paper
-            sx={{
-              ...superficieSx,
-              ...barraLarguraCheiaNoCelularSx,
-              p: 2,
-              mb: 2,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={2}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              <TextField
-                size="small"
-                placeholder="Nome ou CPF"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                sx={{ width: 260 }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search sx={{ fontSize: 20, color: 'text.secondary' }} />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label={`Dízimo em ${ano}`}
-                value={noAno}
-                onChange={(e) => setNoAno(e.target.value as typeof noAno)}
-                sx={{ width: 170 }}
-              >
-                <MenuItem value="todos">Todos</MenuItem>
-                <MenuItem value="com">Dizimaram</MenuItem>
-                <MenuItem value="sem">Não dizimaram</MenuItem>
-              </TextField>
-              <TextField
-                select
-                {...propsDeSelectDeFiltro}
-                size="small"
-                label="Ano"
-                value={ano}
-                onChange={(e) => setAno(Number(e.target.value))}
-                sx={{ width: 110 }}
-              >
-                {ANOS.map((a) => (
-                  <MenuItem key={a} value={a}>
-                    {a}
-                  </MenuItem>
-                ))}
-              </TextField>
-              {podeImportar && (
-                <Button
-                  variant="outlined"
-                  startIcon={<UploadFile />}
-                  onClick={() => setImportando(true)}
-                  sx={{
-                    textTransform: 'none',
-                    ml: { sm: 'auto' },
-                    width: { xs: '100%', sm: 'auto' },
-                  }}
-                >
-                  Importar planilha
-                </Button>
-              )}
-            </Stack>
-          </Paper>
 
           {/* sem membro, a lista fica vazia: diz de onde eles vêm */}
           {resumo && !resumo.membros && (
@@ -237,7 +165,43 @@ function Dizimistas() {
             porMesDaIgreja={resumo?.porMes ?? Array(12).fill(0)}
             totalDaIgreja={resumo?.totalNoAno ?? 0}
             carregando={isFetching}
+            filtrada={!!resumo?.membros}
             onEditar={setEditando}
+            barra={
+              <>
+                <CampoDeBusca
+                  valor={busca}
+                  onChange={setBusca}
+                  exemplo="Nome ou CPF"
+                  rotulo="Buscar membro"
+                  sx={{ flex: { xs: '1 0 100%', sm: '0 1 280px' } }}
+                />
+                <TextField
+                  select
+                  value={noAno}
+                  onChange={(e) => setNoAno(e.target.value as typeof noAno)}
+                  inputProps={{ 'aria-label': `Dízimo em ${ano}` }}
+                  sx={{ flex: { xs: 1, sm: 'none' } }}
+                >
+                  <MenuItem value="todos">Dízimo: todos</MenuItem>
+                  <MenuItem value="com">Dizimaram</MenuItem>
+                  <MenuItem value="sem">Não dizimaram</MenuItem>
+                </TextField>
+                <TextField
+                  select
+                  value={ano}
+                  onChange={(e) => setAno(Number(e.target.value))}
+                  inputProps={{ 'aria-label': 'Ano' }}
+                  sx={{ flex: { xs: 1, sm: 'none' } }}
+                >
+                  {ANOS.map((a) => (
+                    <MenuItem key={a} value={a}>
+                      {a}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </>
+            }
           />
 
           {churchId && podeImportar && (

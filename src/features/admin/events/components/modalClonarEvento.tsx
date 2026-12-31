@@ -1,13 +1,12 @@
 import {
+  Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Stack,
   TextField,
+  Theme,
   Typography,
 } from '@mui/material';
+import { Check, Close } from '@mui/icons-material';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -16,8 +15,52 @@ import {
   SeletorDeIntervalo,
 } from '../../../../components/seletorDeIntervalo';
 import { usePostClonarEvento } from '../api/postClonarEvento';
+import { ResponsiveModal } from '../../../../components/responsiveModal';
+import {
+  furos,
+  linhaDoPicote,
+  sombraDoIngresso,
+} from '../../../events/components/ingresso';
+import { formatarPeriodo } from '../../../events/utils';
+import { Event } from '../types';
+import { CapaNaLista, SeloDoStatus } from './pecasDaLista';
 
-type EventoParaClonar = { id: string; name: string };
+const styles = {
+  titulo: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 0.75,
+    fontSize: 14,
+    fontWeight: 600,
+    '& svg': { fontSize: 18 },
+  },
+  texto: { fontSize: 14, lineHeight: 1.4, color: 'text.secondary' },
+  corpo: {
+    flex: 1,
+    minWidth: 0,
+    display: 'flex',
+    alignItems: 'stretch',
+    minHeight: 96,
+    overflow: 'hidden',
+    borderRadius: '14px 0 0 14px',
+    bgcolor: 'background.paper',
+    '& > :last-child': { alignSelf: 'center' },
+    ...furos('direita'),
+  },
+  canhoto: {
+    display: 'grid',
+    placeItems: 'center',
+    width: { xs: 88, sm: 112 },
+    borderLeft: (theme: Theme) => linhaDoPicote(theme),
+    borderRadius: '0 14px 14px 0',
+    bgcolor: 'background.paper',
+    ...furos('esquerda'),
+  },
+} as const;
+
+/** Um dia só sai sem a hora: aqui só se escolhe o dia */
+const dataDaPrevia = (de: Date, ate: Date) =>
+  formatarPeriodo(de, ate, { comAno: true }).split(' · ')[0];
 
 /**
  * Pede só o que não pode repetir — nome e período — e abre a edição do evento
@@ -28,8 +71,8 @@ function ModalClonarEvento({
   evento,
   onFechar,
 }: {
-  /** evento escolhido; `null` fecha o diálogo */
-  evento: EventoParaClonar | null;
+  /** evento escolhido; `null` fecha a janela */
+  evento: Event | null;
   onFechar: () => void;
 }) {
   const navigate = useNavigate();
@@ -74,61 +117,115 @@ function ModalClonarEvento({
     );
 
   return (
-    <Dialog
+    <ResponsiveModal
       open={!!evento}
-      onClose={isLoading ? undefined : onFechar}
-      fullWidth
-      maxWidth="xs"
-      PaperProps={{ sx: { borderRadius: 3 } }}
+      onClose={onFechar}
+      disableClose={isLoading}
+      title="Clonar evento"
+      maxWidth="sm"
+      actions={
+        <>
+          <Button size="large" onClick={onFechar} disabled={isLoading}>
+            Cancelar
+          </Button>
+          <Button
+            size="large"
+            variant="contained"
+            onClick={enviar}
+            disabled={!pronto || isLoading}
+          >
+            {isLoading ? 'Clonando…' : 'Clonar'}
+          </Button>
+        </>
+      }
     >
-      <DialogTitle sx={{ fontWeight: 700, pb: 0.5 }}>Clonar evento</DialogTitle>
-      <DialogContent>
-        <Stack gap={2} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            O evento novo vem com as configurações de{' '}
-            <strong>{evento?.name}</strong>: textos, local, grupos e valores,
-            loja, certificado e os quartos, equipes e transportes — vazios.
-            Inscrições, lista de espera, pagamentos e a equipe do evento (admins
-            e tesoureiros) não vêm.
-          </Typography>
-          <TextField
-            size="small"
-            label="Nome do evento novo"
-            required
-            autoFocus
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            disabled={isLoading}
-          />
-          <SeletorDeIntervalo
-            label="Período do evento novo"
-            semHora
-            required
-            value={periodo}
-            onChange={setPeriodo}
-            sx={{ width: '100%' }}
-          />
-          <Typography variant="caption" color="text.secondary">
-            Ele nasce inativo. As datas de abertura dos lotes acompanham o novo
-            início.
-          </Typography>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <Button color="inherit" onClick={onFechar} disabled={isLoading}>
-          Cancelar
-        </Button>
-        <Button
-          variant="contained"
-          onClick={enviar}
-          disabled={!pronto || isLoading}
+      <Stack gap={2}>
+        <TextField
+          label="Nome do evento novo"
+          required
+          autoFocus
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          disabled={isLoading}
+        />
+        <SeletorDeIntervalo
+          label="Período do evento novo"
+          semHora
+          required
+          value={periodo}
+          onChange={setPeriodo}
+          sx={{ width: '100%' }}
+        />
+        {evento && (
+          <div>
+            <Typography sx={{ ...styles.titulo, mb: 1 }}>
+              Como vai nascer
+            </Typography>
+            <Box sx={{ display: 'flex', filter: sombraDoIngresso }}>
+              <Box sx={styles.corpo}>
+                <CapaNaLista
+                  // a prévia nasce inativa, mas com as cores que ela vai ter
+                  event={{ ...evento, status: 'ACTIVE' }}
+                  logo={48}
+                  sx={{ width: { xs: 86, sm: 120 } }}
+                />
+                <Box sx={{ minWidth: 0, p: 1.5 }}>
+                  <Typography
+                    sx={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      lineHeight: 1.2,
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {nome.trim() || 'Evento sem nome'}
+                  </Typography>
+                  <Typography sx={{ mt: 0.5, ...styles.texto }}>
+                    {periodo.de && periodo.ate
+                      ? dataDaPrevia(periodo.de, periodo.ate)
+                      : 'Escolha as datas'}
+                  </Typography>
+                </Box>
+              </Box>
+              <Box sx={styles.canhoto}>
+                <SeloDoStatus status="INACTIVE" />
+              </Box>
+            </Box>
+          </div>
+        )}
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { sm: 'repeat(2, minmax(0, 1fr))' },
+          }}
         >
-          {isLoading ? 'Clonando…' : 'Clonar'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <div>
+            <Typography sx={styles.titulo}>
+              <Check color="success" /> Vem junto
+            </Typography>
+            <Typography sx={styles.texto}>
+              Textos, local, grupos e valores, loja, certificado. Quartos,
+              equipes e transportes vêm vazios.
+            </Typography>
+          </div>
+          <div>
+            <Typography sx={styles.titulo}>
+              <Close /> Não vem
+            </Typography>
+            <Typography sx={styles.texto}>
+              Inscrições, lista de espera, pagamentos e a equipe do evento
+              (admins e tesoureiros).
+            </Typography>
+          </div>
+        </Box>
+        <Typography sx={styles.texto}>
+          As datas de abertura dos lotes acompanham o novo início. Revise tudo e
+          ative quando estiver pronto.
+        </Typography>
+      </Stack>
+    </ResponsiveModal>
   );
 }
 
 export { ModalClonarEvento };
-export type { EventoParaClonar };

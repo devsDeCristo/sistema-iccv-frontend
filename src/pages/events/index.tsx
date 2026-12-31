@@ -1,41 +1,42 @@
+import { useState } from 'react';
 import { Box, Stack } from '@mui/material';
 import { PageStyle } from '../../components/pageStyle';
+import { BoasVindas } from '../../features/events/components/boasVindas';
 import { Cards } from '../../features/events/components/cards';
-import { WelcomeHero } from '../../features/events/components/welcomeHero';
-import { NewsFeed } from '../../features/news/components/newsFeed';
 import { MinhaAgenda } from '../../features/events/components/minhaAgenda';
+import { NewsFeed } from '../../features/news/components/newsFeed';
 
+/**
+ * A página inicial de quem participa: a abertura, os ingressos e os eventos,
+ * com a agenda e o mural de notícias ao lado. Em tela estreita os dois descem
+ * para baixo dos eventos, que são o que a pessoa vem procurar.
+ */
 function Events() {
+  // trocar de igreja faz o vento da abertura soprar
+  const [trocas, setTrocas] = useState(0);
+
   return (
     <PageStyle>
-      <WelcomeHero />
-
-      {/* eventos e mural lado a lado no desktop; no celular o mural desce para
-          baixo dos eventos, que é o que a pessoa vem procurar. Flexbox, e não
-          Grid: a coluna da direita tem largura fixa (a do calendário), e é a
-          da esquerda que precisa esticar para preencher o que sobrar — o
-          fracionamento de 12 colunas do Grid não representa essa relação. */}
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          gap: 3,
-          mt: 1,
-        }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0, mt: 2 }}>
-          <Cards />
-        </Box>
-        {/* largura do calendário (340) + o padding do card (16 de cada
-            lado): a coluna acompanha o calendário, e não o contrário. Sem
-            margem: encosta na borda direita da página. */}
-        <Box sx={{ width: { xs: '100%', md: "30%" }, maxWidth: { md: 350 }, flexShrink: 0, mt: 2 }}>
-          <Stack gap={3}>
+      <Stack gap={3}>
+        <BoasVindas rajada={trocas} />
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              lg: 'minmax(0, 1fr) 340px',
+            },
+            gap: 3,
+            alignItems: 'start',
+          }}
+        >
+          <Cards onTrocarIgreja={() => setTrocas((n) => n + 1)} />
+          <Stack gap={3} sx={{ minWidth: 0 }}>
             <MinhaAgenda />
             <NewsFeed />
           </Stack>
         </Box>
-      </Box>
+      </Stack>
     </PageStyle>
   );
 }

@@ -7,22 +7,17 @@ interface CustomChipProps extends ChipProps {
 }
 
 /**
- * Chip de status do sistema: fundo na cor esmaecida, texto e borda na cor cheia.
- *
- * A borda a 28% é a mesma proporção da borda dos cards de status — é o que faz
- * o chip parecer da mesma família. Sem ela o chip virava só uma manchinha de
- * cor, e cada tela tinha acabado com um ajuste local diferente.
- *
- * O corpo menor vale só no `size="small"`: em chip de tamanho normal, 11px
- * ficaria perdido dentro da altura.
+ * Chip de status do sistema: fundo na cor esmaecida, texto na cor cheia.
  */
 const StyledChip = styled(Chip)<{ customColor: string }>(
   ({ customColor, size }) => ({
     color: customColor,
-    backgroundColor: alpha(customColor, 0.1),
-    border: `1px solid ${alpha(customColor, 0.28)}`,
+    backgroundColor: alpha(customColor, 0.13),
     fontWeight: 600,
-    ...(size === 'small' && { fontSize: '11px' }),
+    ...(size === 'small' && {
+      fontSize: 13,
+      '& .MuiChip-label': { paddingInline: 9 },
+    }),
   })
 );
 

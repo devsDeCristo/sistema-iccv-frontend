@@ -1,18 +1,18 @@
 import { MAXIMO_DE_FOTOS } from './products';
 import {
+  ArticleOutlined,
   Assignment,
   Backpack,
-  Category,
   CategoryOutlined,
   Class,
   Check,
-  Event,
-  Gavel,
-  Photo,
+  ConfirmationNumberOutlined,
+  EventOutlined,
+  GavelOutlined,
+  GroupsOutlined,
+  LocalMallOutlined,
+  PhotoOutlined,
   Tune,
-  Settings,
-  ShoppingBag,
-  Groups,
   SvgIconComponent,
 } from '@mui/icons-material';
 import { z } from 'zod';
@@ -321,12 +321,6 @@ export const REGISTER_EVENT_SCHEMA = GENERAL_INFO_SCHEMA.merge(
   .merge(TERMS_SCHEMA)
   .merge(REGISTRATION_SETTINGS_SCHEMA);
 
-export const OPTIONS_STATUS = [
-  { value: 'ACTIVE', name: 'Ativo' },
-  { value: 'INACTIVE', name: 'Inativo' },
-  { value: 'TEST', name: 'Teste' },
-];
-
 /** Rótulo de cada status, usado na lista e nos cards */
 export const EVENT_STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Ativo',
@@ -352,97 +346,24 @@ export const ICONE_DO_TIPO: Record<EventType, SvgIconComponent> = {
   RETIRO: Backpack,
   OUTRO: CategoryOutlined,
 };
+/** Os passos de criar e de editar o evento. A `cor` separa as partes em "O que mudou" */
 export const STEPS = [
-  {
-    id: 1,
-    label: 'Categoria do evento',
-    icon: Category,
-  },
-  {
-    id: 2,
-    label: 'Informações gerais',
-    icon: Assignment,
-  },
-  {
-    id: 3,
-    label: 'Data e Local',
-    icon: Event,
-  },
-  {
-    id: 4,
-    label: 'Módulos',
-    icon: Tune,
-  },
-  {
-    id: 5,
-    label: 'Logo e capa',
-    icon: Photo,
-  },
-  {
-    id: 6,
-    label: 'Termos',
-    icon: Gavel,
-  },
+  { id: 1, label: 'Categoria', icon: CategoryOutlined, cor: '#22A89D' },
+  { id: 2, label: 'Dados', icon: ArticleOutlined, cor: '#22A89D' },
+  { id: 3, label: 'Data e local', icon: EventOutlined, cor: '#F2704F' },
+  { id: 4, label: 'Módulos', icon: Tune, cor: '#8A5CC4' },
+  { id: 5, label: 'Imagens', icon: PhotoOutlined, cor: '#E0608F' },
+  { id: 6, label: 'Termos', icon: GavelOutlined, cor: '#B98F5C' },
   {
     id: 7,
-    label: 'Configurações de inscrição',
-    icon: Settings,
+    label: 'Inscrições',
+    icon: ConfirmationNumberOutlined,
+    cor: '#E39D2E',
   },
-  {
-    id: 8,
-    label: 'Produtos',
-    icon: ShoppingBag,
-  },
-  // quem cuida do evento sem ser admin da igreja: admins e tesoureiros(as)
-  {
-    id: 9,
-    label: 'Organização',
-    icon: Groups,
-  },
-];
-
-export const PANELS = [
-  {
-    id: 1,
-    label: 'Informações gerais',
-    icon: Assignment,
-  },
-  {
-    id: 2,
-    label: 'Data e Local',
-    icon: Event,
-  },
-  {
-    id: 3,
-    label: 'Módulos',
-    icon: Tune,
-  },
-  {
-    id: 4,
-    label: 'Logo e capa',
-    icon: Photo,
-  },
-  {
-    id: 5,
-    label: 'Termos',
-    icon: Gavel,
-  },
-  {
-    id: 6,
-    label: 'Configurações de inscrição',
-    icon: Settings,
-  },
-  {
-    id: 7,
-    label: 'Produtos',
-    icon: ShoppingBag,
-  },
-  // só para quem administra a igreja: o admin de evento não mexe na equipe
-  {
-    id: 8,
-    label: 'Organização',
-    icon: Groups,
-  },
+  { id: 8, label: 'Produtos', icon: LocalMallOutlined, cor: '#5B8FDC' },
+  // quem cuida do evento sem ser admin da igreja; na edição, só para quem
+  // administra a igreja: o admin de evento não mexe na equipe
+  { id: 9, label: 'Organização', icon: GroupsOutlined, cor: '#6C4BB0' },
 ];
 export const STEPS_SUB = [
   {

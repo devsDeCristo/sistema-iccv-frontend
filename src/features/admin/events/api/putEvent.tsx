@@ -78,7 +78,8 @@ export const usePutUpdateEvent = ({
     mutationFn: putUpdateEvent,
     onSuccess: (...args) => {
       queryClient.invalidateQueries(GET_EVENTS);
-      onSuccess?.(...args);
+      // quem espera por algo depois de salvar segura o `isLoading`
+      return onSuccess?.(...args);
     },
     ...options,
   });

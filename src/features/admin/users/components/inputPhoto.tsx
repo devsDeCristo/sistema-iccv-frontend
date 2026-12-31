@@ -1,44 +1,18 @@
-import { Avatar, Box, Button, Stack } from '@mui/material';
-import { CameraAlt, UploadFile } from '@mui/icons-material';
-const stylesInput = {
-  button: {
-    position: 'relative',
-    width: '150px',
-    height: '150px',
-    '&.hover': {
-      boxShadow: 'none',
-    },
-    '&:hover': {
-      zIndex: 1,
-      filter: 'brightness(50%)',
-      ' & .MuiImageMarked-root': {
-        opacity: 0.9,
-      },
-    },
-  },
-  box: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    opactiy: 0,
-    color: 'white',
-  },
-  cameraAlt: {
-    opacity: 0,
-    '&.hover': {
-      boxShadow: 'none',
-    },
-  },
-  avatar: {
-    width: '150px',
-    height: '150px',
-  },
-};
+import { ChangeEvent } from 'react';
+import {
+  alpha,
+  Avatar,
+  Box,
+  Button,
+  Skeleton,
+  Typography,
+} from '@mui/material';
+import {
+  FileUploadOutlined,
+  PersonOutline,
+  PhotoCameraOutlined,
+} from '@mui/icons-material';
+
 interface InputPhotoProps {
   profilePhoto: string | undefined;
   /** Preview da foto escolhida e ainda não enviada ao servidor */
@@ -47,88 +21,175 @@ interface InputPhotoProps {
   onOpenWebcam: () => void;
   /** Só exibe a foto, sem permitir troca */
   readOnly?: boolean;
+  /** Embaixo da foto (ao lado, nas telas menores) */
+  nome?: string;
+  carregando?: boolean;
 }
+
+const iniciais = (nome: string) => {
+  const partes = nome.trim().split(/\s+/);
+  return `${partes[0][0]}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase();
+};
+
+/** A foto do cadastro e, na edição, os dois jeitos de trocar */
 function InputPhoto({
   profilePhoto,
   previewPhoto,
   onSelectPhoto,
   onOpenWebcam,
   readOnly = false,
+  nome,
+  carregando = false,
 }: InputPhotoProps) {
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      onSelectPhoto(file);
-    }
-    // permite escolher o mesmo arquivo novamente
-    e.target.value = '';
-  };
-
-  if (readOnly) {
-    return (
-      <Stack direction="row" alignItems="center" marginY={2}>
-        <Avatar
-          variant="rounded"
-          src={previewPhoto || profilePhoto || undefined}
-          sx={stylesInput.avatar}
-        />
-      </Stack>
-    );
-  }
+  const arquivo = (
+    <input
+      hidden
+      accept=".png, .jpg, .jpeg"
+      type="file"
+      onChange={(evento: ChangeEvent<HTMLInputElement>) => {
+        const file = evento.target.files?.[0];
+        if (file) onSelectPhoto(file);
+        // permite escolher o mesmo arquivo novamente
+        evento.target.value = '';
+      }}
+    />
+  );
+  const src = previewPhoto || profilePhoto || undefined;
 
   return (
-    <Stack direction="row" alignItems="center" gap={3} marginY={2}>
-      <Button
-        focusRipple
-        key={'random'}
-        component="label"
-        sx={stylesInput.button}
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: 'auto minmax(0, 1fr)',
+          lg: nome === undefined ? undefined : 'minmax(0, 1fr)',
+        },
+        justifyItems: {
+          xs: 'start',
+          lg: nome === undefined ? 'start' : 'center',
+        },
+        alignItems: 'center',
+        columnGap: 2,
+        rowGap: { xs: 1, lg: 1.5 },
+      }}
+    >
+      <Box
+        component={readOnly ? 'div' : 'label'}
+        sx={{
+          position: 'relative',
+          gridRow: { xs: '1 / 3', lg: nome === undefined ? '1 / 3' : 'auto' },
+          width: { xs: 96, lg: 136 },
+          height: { xs: 96, lg: 136 },
+          borderRadius: 3,
+          overflow: 'hidden',
+          cursor: readOnly ? undefined : 'pointer',
+          '&:hover > .trocar': { backgroundColor: 'rgba(10, 6, 18, .56)' },
+          '&:focus-within': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+          },
+        }}
       >
-        <Avatar
-          variant="rounded"
-          src={previewPhoto || profilePhoto || undefined}
-          sx={stylesInput.avatar}
-        />
-        <Box sx={stylesInput.box}>
-          <CameraAlt
-            className="MuiImageMarked-root"
-            fontSize="large"
-            sx={[
-              stylesInput.cameraAlt,
-              {
-                height: '60px',
-                width: 'auto',
-              },
-            ]}
+        {carregando ? (
+          <Skeleton
+            variant="rectangular"
+            sx={{ width: '100%', height: '100%' }}
           />
-        </Box>
-        <input
-          hidden
-          accept=".png, .jpg, .jpeg"
-          type="file"
-          onChange={handleFileInputChange}
-        />
-      </Button>
+        ) : (
+          <Avatar
+            variant="square"
+            src={src}
+            alt={nome ? `Foto de ${nome}` : 'Foto do cadastro'}
+            sx={({ palette }) => ({
+              width: '100%',
+              height: '100%',
+              fontSize: 30,
+              fontWeight: 600,
+              color: 'primary.main',
+              backgroundColor: alpha(palette.secondary.main, 0.16),
+            })}
+          >
+            {/* na edição a câmera já ocupa o lugar */}
+            {!readOnly ? (
+              ' '
+            ) : nome?.trim() ? (
+              iniciais(nome)
+            ) : (
+              <PersonOutline sx={{ fontSize: 48 }} />
+            )}
+          </Avatar>
+        )}
+        {!readOnly && (
+          <Box
+            className="trocar"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              display: 'grid',
+              placeItems: 'center',
+              color: '#fff',
+              backgroundColor: 'rgba(10, 6, 18, .36)',
+              transition: 'background-color .2s',
+            }}
+          >
+            <PhotoCameraOutlined
+              titleAccess="Trocar a foto"
+              sx={{ fontSize: 32 }}
+            />
+            {arquivo}
+          </Box>
+        )}
+      </Box>
 
-      <Stack gap={1} alignItems="stretch">
-        <Button
-          variant="contained"
-          startIcon={<CameraAlt />}
-          onClick={onOpenWebcam}
+      {nome !== undefined && (
+        <Typography
+          sx={{
+            gridRow: readOnly ? { xs: '1 / 3', lg: 'auto' } : undefined,
+            alignSelf: { xs: readOnly ? 'center' : 'end' },
+            width: { lg: '100%' },
+            textAlign: { lg: 'center' },
+            fontSize: 16,
+            fontWeight: 600,
+            lineHeight: 1.3,
+            overflowWrap: 'anywhere',
+          }}
         >
-          Abrir webcam
-        </Button>
-        <Button variant="outlined" component="label" startIcon={<UploadFile />}>
-          Selecionar arquivo
-          <input
-            hidden
-            accept=".png, .jpg, .jpeg"
-            type="file"
-            onChange={handleFileInputChange}
-          />
-        </Button>
-      </Stack>
-    </Stack>
+          {carregando ? <Skeleton width={120} sx={{ mx: 'auto' }} /> : nome}
+        </Typography>
+      )}
+
+      {!readOnly && (
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 1,
+            width: '100%',
+            '& > .MuiButton-root': {
+              flex: { lg: nome === undefined ? 'none' : '1 1 100%' },
+              px: 1.5,
+              fontSize: 13,
+            },
+          }}
+        >
+          <Button
+            variant="outlined"
+            startIcon={<PhotoCameraOutlined />}
+            onClick={onOpenWebcam}
+          >
+            Abrir webcam
+          </Button>
+          <Button
+            variant="outlined"
+            component="label"
+            startIcon={<FileUploadOutlined />}
+          >
+            Selecionar arquivo
+            {arquivo}
+          </Button>
+        </Box>
+      )}
+    </Box>
   );
 }
 

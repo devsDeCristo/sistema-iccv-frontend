@@ -1,7 +1,6 @@
 import * as React from 'react';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
-import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -10,8 +9,8 @@ import Menu from '@mui/material/Menu';
 
 import {
   AdminPanelSettings,
-  DarkMode,
-  LightMode,
+  DarkModeOutlined,
+  LightModeOutlined,
   Login,
   Logout,
   Person,
@@ -20,7 +19,6 @@ import {
 } from '@mui/icons-material';
 
 import {
-  alpha,
   Button,
   ButtonBase,
   Divider,
@@ -29,16 +27,18 @@ import {
   useTheme,
 } from '@mui/material';
 import { useUser } from '../../contexts/userContext';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { rememberRoute, takeRememberedRoute } from '../../auth/session';
 import { ModalDeEntrar } from '../../features/login/components/modalDeEntrar';
-import Logo from '../../assets/logo-ic.svg?react';
 import { useThemeContext } from '../../contexts/themeContext';
 import { useRole } from '../../hooks/useRole';
 import { UserAvatar } from '../userAvatar';
 import { Sininho } from '../sininho';
 import { LARGURA_DA_PAGINA_DO_EVENTO } from '../../features/events/utils';
-import { AZUL_VIVO, VIOLETA_VIVO } from '../../themes';
+import { COR_DA_MARCA, CORES } from '../../themes/cores';
+import { useEventoPublico } from '../../features/events/api/getEventoPublico';
+import { useBarraDoTopo } from '../../contexts/barraDoTopoContext';
+import { Marca } from '../marca';
 import {
   EstrelaDeBelem,
   FestaoDeNatal,
@@ -92,7 +92,12 @@ export default function MenuAppBar({
   };
 
   const theme = useTheme();
-  const escuro = theme.palette.mode === 'dark';
+  const barra = useBarraDoTopo();
+  const naCapa = barra?.naCapa;
+  const transparente = naCapa === 'transparente';
+  // o visitante só está na página do evento: é a capa dele que a janela mostra
+  const eventoAberto = useMatch('/eventos/:id')?.params.id ?? '';
+  const { data: evento } = useEventoPublico(eventoAberto, visitante);
 
   /**
    * A foto some quando o contexto ainda não voltou do loader da rota; o storage
@@ -102,91 +107,111 @@ export default function MenuAppBar({
   const nomeCompleto = user?.fullName || doStorage?.fullName || '';
   const foto = user?.profilePhotoUrl || doStorage?.profilePhotoUrl;
 
+  // a mesma margem da página do evento (`Moldura`)
+  const margemDoEvento = `max(40px, calc((100% - ${LARGURA_DA_PAGINA_DO_EVENTO}px) / 2))`;
+
   const styles = {
-    menuIcon: {
-      mr: 1,
-      display: { xs: 'inline-flex', lg: 'none' },
-      color: '#fff',
-    },
     /**
-     * Cor chapada, sem tingimento nem brilho: o que mudou na barra é o
-     * acabamento em volta — o fio claro embaixo no lugar da sombra dura, a
-     * marca clicável e a pastilha de vidro das ações.
+     * Da cor da página, sem faixa escura: na tela grande ela solta o conteúdo,
+     * que some por baixo num fio esmaecido; no celular tem linha embaixo.
      */
     barra: {
-      height: '70px',
-      display: 'flex',
-      justifyContent: 'center',
-      backgroundColor: escuro
-        ? theme.palette.background.paperSecondary
-        : theme.palette.primary.main,
-      borderBottom: `1px solid ${alpha('#fff', 0.1)}`,
+      flexShrink: 0,
+      zIndex: 2,
+      color: 'text.primary',
+      backgroundColor: 'background.default',
+      backgroundImage: 'none',
+      borderBottom: {
+        xs: `1px solid ${theme.palette.divider}`,
+        lg: visitante ? `1px solid ${theme.palette.divider}` : 0,
+      },
       // ancora o pisca-pisca de Natal, que fica no alto da barra
       position: 'relative',
+      ...(naCapa && {
+        position: 'absolute',
+        inset: '0 0 auto',
+        transition: 'background-color .25s, color .25s',
+      }),
+      ...(transparente && {
+        color: '#fff',
+        backgroundColor: 'transparent',
+        borderBottomColor: 'transparent',
+        // os ícones ficam direto na foto
+        '& svg': { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, .55))' },
+      }),
+      ...(!visitante &&
+        !transparente && {
+          '&::after': {
+            content: '""',
+            display: { xs: 'none', lg: 'block' },
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: '100%',
+            height: 8,
+            pointerEvents: 'none',
+            backgroundImage: `linear-gradient(${theme.palette.background.default}, transparent)`,
+          },
+        }),
+    },
+    linha: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      // no celular o respiro é em cima e embaixo da primeira linha: a segunda
+      // (o seletor de igreja) entra abaixo dela
+      pt: { xs: 1, lg: 0 },
+      minHeight: { xs: 60, lg: 76 },
+      px: {
+        xs: visitante ? 2.5 : 2,
+        md: visitante ? margemDoEvento : 2,
+        lg: visitante ? margemDoEvento : 3.5,
+      },
+      ...(visitante && { pt: 0, minHeight: 64 }),
+    },
+    menuIcon: {
+      ml: -1.25,
+      mr: 0.5,
+      display: { xs: 'inline-flex', lg: 'none' },
+      color: 'inherit',
     },
     /** a marca vira botão: clicar nela é o caminho mais curto para a home */
     marca: {
-      display: 'flex',
+      display: { xs: 'inline-flex', lg: visitante ? 'inline-flex' : 'none' },
       alignItems: 'center',
-      gap: 1,
-      px: 1,
-      py: 0.5,
+      p: 0.5,
+      ml: -0.5,
       borderRadius: 2,
-      color: '#fff',
-      transition: theme.transitions.create('background-color', {
-        duration: 160,
-      }),
-      '&:hover': { backgroundColor: alpha('#fff', 0.1) },
-    },
-    nomeDoSistema: {
-      fontSize: '1.05rem',
-      fontWeight: 700,
-      letterSpacing: '-0.01em',
-      lineHeight: 1.1,
-      color: '#fff',
-      whiteSpace: 'nowrap',
     },
     /**
-     * Sininho, tema e conta moram na mesma pastilha de vidro, como os selos do
-     * cartaz. Fio e fundo bem leves, para a moldura não pesar mais que os
-     * ícones; o avatar encosta na ponta direita (o raio da pastilha é o dele),
-     * e a ponta esquerda tem um pouco mais de folga para o sininho não ficar
-     * espremido na curva.
+     * O lugar do seletor de igreja (`useBarraDoTopo`): na própria linha na
+     * tela grande e numa faixa abaixo dela no celular. Vazio, não ocupa nada.
      */
+    vaga: {
+      display: 'flex',
+      minWidth: 0,
+      order: { xs: 9, lg: 0 },
+      flex: { xs: '1 0 100%', lg: '0 1 auto' },
+      ml: { lg: -0.75 },
+      pt: { xs: 0.5, lg: 0 },
+      pb: { xs: 1.25, lg: 0 },
+      '&:empty': { display: 'none' },
+    },
     acoes: {
       display: 'flex',
       alignItems: 'center',
-      gap: 0.25,
-      p: '3px',
-      pl: '6px',
-      borderRadius: 999,
-      backgroundColor: alpha('#fff', 0.08),
-      border: `1px solid ${alpha('#fff', 0.14)}`,
+      gap: { xs: 0, lg: 0.5 },
+      ml: 'auto',
     },
     /**
      * O ícone inclina no hover e, ao trocar de tema, o novo entra girando. A
      * entrada não tem quadro final: termina onde o ícone deve estar (inclinado,
      * se o mouse ainda está em cima), sem pulo.
      */
-    // o azul-violeta do sistema, o mesmo do "Inscreva-se" da página do evento
-    botaoEntrar: {
-      height: 38,
-      px: 2,
-      borderRadius: 999,
-      textTransform: 'none',
-      fontWeight: 600,
-      color: '#fff',
-      backgroundImage: `linear-gradient(120deg, ${AZUL_VIVO}, ${VIOLETA_VIVO})`,
-      boxShadow: `0 6px 18px -6px ${alpha(AZUL_VIVO, 0.8)}`,
-      transition: 'box-shadow .2s ease, filter .2s ease',
-      '&:hover': {
-        filter: 'brightness(1.1)',
-        boxShadow: `0 8px 22px -6px ${alpha(VIOLETA_VIVO, 0.9)}`,
-      },
-    },
     botaoDeTema: {
-      color: '#fff',
-      '&:hover': { backgroundColor: alpha('#fff', 0.16) },
+      width: 44,
+      height: 44,
+      color: 'inherit',
       '@keyframes girarTema': {
         from: { transform: 'rotate(-120deg) scale(.5)', opacity: 0 },
       },
@@ -197,203 +222,187 @@ export default function MenuAppBar({
         '&:hover svg': { transform: 'none' },
       },
     },
-    /** o avatar cresce um pouco no hover, como quem chama para o menu */
+    /** o avatar vive dentro de um anel com as cores da marca, que gira devagar */
     botaoDaConta: {
-      p: '2px',
-      // a margem devolve os 3px de respiro que o avatar não tem, para o vão
-      // até o tema igualar o do sininho ao tema
-      ml: '3px',
-      '& .MuiAvatar-root': { transition: 'transform .2s ease' },
-      '&:hover .MuiAvatar-root': { transform: 'scale(1.08)' },
+      p: 0,
+      ml: 1,
+      mr: 0.5,
+      '&::before': {
+        content: '""',
+        position: 'absolute',
+        inset: -4,
+        borderRadius: '50%',
+        p: '2.5px',
+        backgroundImage: `conic-gradient(${CORES.claro.destaque}, ${COR_DA_MARCA.laranja}, ${COR_DA_MARCA.dourado}, ${COR_DA_MARCA.lilas}, ${CORES.claro.destaque})`,
+        // só o anel: o miolo é recortado, para o fundo da barra aparecer
+        WebkitMask:
+          'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+        mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+        animation: 'girarAnel 9s linear infinite',
+      },
+      '@keyframes girarAnel': { to: { transform: 'rotate(360deg)' } },
       '@media (prefers-reduced-motion: reduce)': {
-        '&:hover .MuiAvatar-root': { transform: 'none' },
+        '&::before': { animation: 'none' },
       },
     },
   };
   return (
-    <Box sx={{ flexGrow: 1 }}>
-      <AppBar sx={styles.barra} position="static" elevation={0}>
-        <FestaoDeNatal />
-        <FioDePisca />
-        <LacosDeNatal />
-        <Toolbar
-          // o visitante só está na página do evento: logo e tema se alinham
-          // com o conteúdo dela, e não com as bordas da tela
-          disableGutters={visitante}
-          sx={{
-            gap: 1,
-            ...(visitante && {
-              width: 'calc(100% - 64px)',
-              maxWidth: LARGURA_DA_PAGINA_DO_EVENTO,
-              mx: 'auto',
-            }),
-          }}
-        >
-          {!visitante && (
-            <IconButton
-              size="large"
-              edge="start"
-              aria-label="menu"
-              sx={styles.menuIcon}
-              onClick={() => setOpenDrawer(!openDrawer)}
-            >
-              <MenuIcon />
-            </IconButton>
-          )}
-
-          <ButtonBase
-            // o respiro do hover não empurra a logo para fora da linha
-            sx={{ ...styles.marca, ...(visitante && { ml: -1 }) }}
-            disabled={visitante}
-            onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
+    <AppBar sx={styles.barra} position="static" elevation={0}>
+      <FestaoDeNatal />
+      <FioDePisca />
+      <LacosDeNatal />
+      {/* o visitante só está na página do evento: a marca e o tema se alinham
+          com o conteúdo dela, e não com as bordas da tela */}
+      <Box sx={styles.linha}>
+        {!visitante && (
+          <IconButton
+            aria-label="Abrir o menu"
+            aria-expanded={openDrawer}
+            sx={styles.menuIcon}
+            onClick={() => setOpenDrawer(!openDrawer)}
           >
-            <Logo style={{ height: '38px', width: 'auto', fill: 'white' }} />
-            <Typography component="div" sx={styles.nomeDoSistema}>
-              ICCV{' '}
-              <Box
-                component="span"
-                sx={{ fontWeight: 400, color: alpha('#fff', 0.78) }}
-              >
-                Eventos
-              </Box>
-              <EstrelaDeBelem />
-            </Typography>
-          </ButtonBase>
+            <MenuIcon />
+          </IconButton>
+        )}
 
-          <Box sx={{ flexGrow: 1 }} />
+        <ButtonBase
+          sx={styles.marca}
+          disabled={visitante}
+          onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
+        >
+          <Marca
+            altura={26}
+            sx={transparente ? { color: '#fff' } : undefined}
+          />
+          <EstrelaDeBelem />
+        </ButtonBase>
 
-          <Stack
-            direction="row"
-            // só o tema: a pastilha fecha em volta dele por igual. O `pl` a
-            // mais da base é a folga do sininho, que aqui não está
+        {!visitante && <Box ref={barra?.setVaga} sx={styles.vaga} />}
+
+        <Box sx={styles.acoes}>
+          {!visitante && <Sininho />}
+          <IconButton
+            aria-label={colorMode ? 'Usar tema claro' : 'Usar tema escuro'}
+            onClick={() => {
+              trocouTema.current = true;
+              toggleColorMode();
+            }}
             sx={{
-              ...styles.acoes,
-              ...(visitante && { p: '4px', pl: '4px' }),
+              ...styles.botaoDeTema,
+              // só na troca: no carregamento da página o ícone já está lá
+              ...(trocouTema.current && {
+                '& svg': {
+                  transition: 'transform .3s ease',
+                  animation: 'girarTema .4s ease-out',
+                },
+              }),
             }}
           >
-            {!visitante && <Sininho />}
-            <IconButton
-              size="small"
-              aria-label={colorMode ? 'Usar tema claro' : 'Usar tema escuro'}
-              onClick={() => {
-                trocouTema.current = true;
-                toggleColorMode();
-              }}
-              sx={{
-                ...styles.botaoDeTema,
-                // só na troca: no carregamento da página o ícone já está lá
-                ...(trocouTema.current && {
-                  '& svg': {
-                    transition: 'transform .3s ease',
-                    animation: 'girarTema .4s ease-out',
-                  },
-                }),
-              }}
-            >
-              {colorMode ? (
-                <LightMode sx={{ fontSize: 22 }} />
-              ) : (
-                <DarkMode sx={{ fontSize: 22 }} />
-              )}
-            </IconButton>
-            {!visitante && (
-              <>
-                <IconButton
-                  size="small"
-                  aria-label="Conta"
-                  aria-controls="menu-appbar"
-                  aria-haspopup="true"
-                  onClick={handleMenu}
-                  sx={styles.botaoDaConta}
+            {colorMode ? (
+              <LightModeOutlined sx={{ fontSize: 22 }} />
+            ) : (
+              <DarkModeOutlined sx={{ fontSize: 22 }} />
+            )}
+          </IconButton>
+          {!visitante && (
+            <>
+              <IconButton
+                aria-label="Conta"
+                aria-controls="menu-appbar"
+                aria-haspopup="true"
+                onClick={handleMenu}
+                sx={styles.botaoDaConta}
+              >
+                <UserAvatar
+                  name={nomeCompleto}
+                  photoUrl={foto}
+                  disablePreview
+                  sx={{
+                    width: { xs: 34, lg: 40 },
+                    height: { xs: 34, lg: 40 },
+                    fontSize: 14,
+                  }}
+                />
+              </IconButton>
+
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={handleClose}
+                anchorOrigin={{
+                  vertical: 'bottom',
+                  horizontal: 'right',
+                }}
+                transformOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                PaperProps={{ sx: { mt: 1, width: 296, maxWidth: '100%' } }}
+              >
+                <Stack
+                  direction="row"
+                  justifyContent={'center'}
+                  alignItems="center"
+                  gap={2}
+                  sx={{ padding: 2 }}
                 >
                   <UserAvatar
                     name={nomeCompleto}
                     photoUrl={foto}
                     disablePreview
-                    sx={{ width: 32, height: 32, fontSize: '0.8rem' }}
                   />
-                </IconButton>
-
-                <Menu
-                  anchorEl={anchorEl}
-                  open={Boolean(anchorEl)}
-                  onClose={handleClose}
-                  anchorOrigin={{
-                    vertical: 'bottom',
-                    horizontal: 'right',
-                  }}
-                  transformOrigin={{
-                    vertical: 'top',
-                    horizontal: 'right',
-                  }}
-                  PaperProps={{
-                    sx: { mt: 1, minWidth: 240, borderRadius: 3 },
+                  <Stack>
+                    <Typography sx={{ fontWeight: 'bold', fontSize: '1rem' }}>
+                      {user?.fullName?.split(' ')[0]}{' '}
+                      {user?.fullName?.split(' ')[1]}
+                    </Typography>
+                    <Typography
+                      sx={{ color: 'text.secondary', fontSize: '0.8rem' }}
+                    >
+                      {user?.email}
+                    </Typography>
+                  </Stack>
+                </Stack>
+                <Divider sx={{ mb: 0.5 }} />
+                <MenuItem
+                  onClick={() => {
+                    navigate('/perfil');
+                    handleClose();
                   }}
                 >
-                  <Stack
-                    direction="row"
-                    justifyContent={'center'}
-                    alignItems="center"
-                    gap={2}
-                    sx={{ padding: 2 }}
-                  >
-                    <UserAvatar
-                      name={nomeCompleto}
-                      photoUrl={foto}
-                      disablePreview
-                    />
-                    <Stack>
-                      <Typography sx={{ fontWeight: 'bold', fontSize: '1rem' }}>
-                        {user?.fullName?.split(' ')[0]}{' '}
-                        {user?.fullName?.split(' ')[1]}
-                      </Typography>
-                      <Typography
-                        sx={{ color: 'text.secondary', fontSize: '0.8rem' }}
-                      >
-                        {user?.email}
-                      </Typography>
-                    </Stack>
-                  </Stack>
-                  <Divider sx={{ mb: 0.5 }} />
+                  <ListItemIcon>
+                    <AccountCircleOutlined fontSize="small" />
+                  </ListItemIcon>
+                  Meu perfil
+                </MenuItem>
+                {canAccessAdminArea && area !== 'usuario' && (
                   <MenuItem
                     onClick={() => {
-                      navigate('/perfil');
+                      navigate('/home');
                       handleClose();
                     }}
                   >
                     <ListItemIcon>
-                      <AccountCircleOutlined fontSize="small" />
+                      <Person fontSize="small" />
                     </ListItemIcon>
-                    Meu perfil
+                    Área do Usuário
                   </MenuItem>
-                  {canAccessAdminArea && area !== 'usuario' && (
-                    <MenuItem
-                      onClick={() => {
-                        navigate('/home');
-                        handleClose();
-                      }}
-                    >
-                      <ListItemIcon>
-                        <Person fontSize="small" />
-                      </ListItemIcon>
-                      Área do Usuário
-                    </MenuItem>
-                  )}
-                  {canAccessAdminArea && area !== 'admin' && (
-                    <MenuItem
-                      onClick={() => {
-                        navigate('/admin/inicio');
-                        handleClose();
-                      }}
-                    >
-                      <ListItemIcon>
-                        <AdminPanelSettings fontSize="small" />
-                      </ListItemIcon>
-                      Área do Administrador
-                    </MenuItem>
-                  )}
+                )}
+                {canAccessAdminArea && area !== 'admin' && (
+                  <MenuItem
+                    onClick={() => {
+                      navigate('/admin/inicio');
+                      handleClose();
+                    }}
+                  >
+                    <ListItemIcon>
+                      <AdminPanelSettings fontSize="small" />
+                    </ListItemIcon>
+                    Área do Administrador
+                  </MenuItem>
+                )}
 
-                  {/*
+                {/*
                 Configurações da igreja: a cobrança e o número de disparo são
                 de quem administra a igreja, então o admin também entra — antes
                 só o super admin via esta entrada, e o admin não tinha por onde
@@ -407,47 +416,51 @@ export default function MenuAppBar({
                 A tesouraria também entra: só em Integrações, que é para onde
                 o redirecionamento o leva.
               */}
-                  {canAccessAdminArea && area !== 'configuracoes' && (
-                    <MenuItem
-                      onClick={() => {
-                        navigate('/configuracoes');
-                        handleClose();
-                      }}
-                    >
-                      <ListItemIcon>
-                        <Tune fontSize="small" />
-                      </ListItemIcon>
-                      Configurações
-                    </MenuItem>
-                  )}
-
+                {canAccessAdminArea && area !== 'configuracoes' && (
                   <MenuItem
                     onClick={() => {
-                      logout();
+                      navigate('/configuracoes');
                       handleClose();
                     }}
                   >
                     <ListItemIcon>
-                      <Logout fontSize="small" />
+                      <Tune fontSize="small" />
                     </ListItemIcon>
-                    Sair
+                    Configurações
                   </MenuItem>
-                </Menu>
-              </>
-            )}
-          </Stack>
+                )}
 
+                <MenuItem
+                  onClick={() => {
+                    logout();
+                    handleClose();
+                  }}
+                >
+                  <ListItemIcon>
+                    <Logout fontSize="small" />
+                  </ListItemIcon>
+                  Sair
+                </MenuItem>
+              </Menu>
+            </>
+          )}
           {/* entra ali mesmo, num modal; depois de entrar, o login devolve a
               pessoa a esta mesma página, já com a sessão */}
           {visitante && (
             <>
               <Button
+                variant="outlined"
                 startIcon={<Login />}
                 onClick={() => {
                   rememberRoute(pathname);
                   setEntrando(true);
                 }}
-                sx={styles.botaoEntrar}
+                sx={{
+                  ml: 1,
+                  px: 2,
+                  minHeight: { xs: 44, lg: 40 },
+                  borderRadius: 99,
+                }}
               >
                 Entrar
               </Button>
@@ -458,13 +471,14 @@ export default function MenuAppBar({
                   takeRememberedRoute();
                   setEntrando(false);
                 }}
+                event={evento}
                 titulo="Entre na sua conta"
                 subtitulo="Entre com sua conta ou crie seu cadastro. Em seguida você volta para este evento."
               />
             </>
           )}
-        </Toolbar>
-      </AppBar>
-    </Box>
+        </Box>
+      </Box>
+    </AppBar>
   );
 }

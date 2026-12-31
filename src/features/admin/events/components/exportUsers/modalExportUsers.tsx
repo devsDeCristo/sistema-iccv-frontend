@@ -282,7 +282,7 @@ function ModalExportUsers({
 
     try {
       if (format === 'pdf') {
-        // a logo só é baixada aqui — ver `loadEventImages`
+        // logo e capa só são baixadas aqui — ver `loadEventImages`
         const eventoComImagens = (await loadEventImages?.()) ?? event;
 
         // o líder sai do elenco completo da equipe, não dos usuários filtrados
@@ -297,24 +297,25 @@ function ModalExportUsers({
           (option) => option.value === grouping
         )?.label;
         const subtitle = [
-          `${resolvedUsers.length} registro(s)`,
-          grouping !== 'none' ? `Agrupado: ${groupingLabel}` : null,
+          `${resolvedUsers.length} ${
+            resolvedUsers.length === 1 ? 'pessoa' : 'pessoas'
+          }`,
+          grouping !== 'none' ? groupingLabel?.toLowerCase() : null,
           registrationGroup !== ALL_GROUPS
-            ? `Grupo: ${registrationGroup}`
+            ? `grupo: ${registrationGroup}`
             : null,
         ]
           .filter(Boolean)
-          .join('  •  ');
+          .join(', ');
 
         const blob = await pdf(
           <PdfUsersExport
-            eventName={eventName}
+            event={eventoComImagens}
             subtitle={subtitle}
             groups={groups}
             columns={columns}
             markLeaders={grouping === 'team'}
             orientation={orientation}
-            logo={eventoComImagens?.data?.logoBase64}
           />
         ).toBlob();
 
@@ -342,7 +343,6 @@ function ModalExportUsers({
       open={open}
       onClose={closeAndSave}
       disableClose={isExporting}
-      mobileMode="bottomSheet"
       title={`Exportar ${format ? FORMAT_LABEL[format] : ''}`}
       actions={
         <>

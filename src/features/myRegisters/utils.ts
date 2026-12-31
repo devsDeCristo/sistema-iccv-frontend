@@ -1,4 +1,4 @@
-import { paymentsWithRoles } from './types';
+import { DadosDoEvento, paymentsWithRoles, RegisteredRole } from './types';
 
 /**
  * Status que não esperam mais nada de quem se inscreveu: pago, em análise (já
@@ -44,4 +44,52 @@ export function valorEmAberto(evento?: paymentsWithRoles | null): number {
       .filter((compra) => emAberto(compra.status))
       .map((compra) => compra.amount),
   ].reduce((soma, valor) => soma + (Number(valor) || 0), 0);
+}
+
+/** Onde o evento acontece: o nome do lugar ou, sem ele, a cidade */
+export const localDoEvento = (dados: DadosDoEvento = {}) =>
+  dados.localName || [dados.city, dados.state].filter(Boolean).join(' · ');
+
+/**
+ * Os itens do modal de pagamento, a partir do evento como está agora: o modal
+ * os recalcula a cada recarga, e o voucher aplicado ali (que muda o valor, ou
+ * quita o ingresso) aparece na hora.
+ */
+export function itensDoPagamento(inscricao: paymentsWithRoles) {
+  const ingresso =
+    (tipo: 'REGISTERED' | 'WAITLIST') => (papel: RegisteredRole) => ({
+      key: `inscricao:${papel.roleId}`,
+      method: papel.paymentMethod || '',
+      roleId: papel.roleId,
+      tipo,
+      status: papel.paymentStatus || 'WAITING',
+      name: papel.description,
+      groupName: papel.group,
+      products: papel.products ?? [],
+      // o cobrado de fato (com produtos e desconto); sem pagamento, o preço
+      amount: papel.amount ?? papel.price,
+      // o preço do ingresso sozinho, para a linha dele no detalhe
+      price: papel.price,
+    });
+
+  return [
+    ...inscricao.registeredRoles.map(ingresso('REGISTERED')),
+    ...inscricao.waitlistRoles.map(ingresso('WAITLIST')),
+    // compras de produto feitas depois da inscrição: cada uma é um pagamento
+    // próprio, e vai para o checkout pelo id dele
+    ...(inscricao.productPurchases ?? []).map((compra) => ({
+      key: `compra:${compra.id}`,
+      paymentId: compra.id,
+      method: compra.method || '',
+      tipo: 'REGISTERED' as const,
+      status: compra.status || 'WAITING',
+      name: compra.difference
+        ? `Diferença da troca — ${compra.difference.description}`
+        : 'Compra de produtos',
+      groupName: compra.difference?.group ?? '',
+      diferenca: !!compra.difference,
+      products: compra.productItems,
+      amount: compra.amount,
+    })),
+  ];
 }

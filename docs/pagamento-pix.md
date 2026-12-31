@@ -88,15 +88,10 @@ cá — é o servidor que monta o endereço.
   dinheiro na conta de outra pessoa, e Pix não volta. O usuário é o da sessão;
   referência de outra pessoa responde 404 e a tela mostra "Pagamento não
   encontrado".
-- **Duas colunas aguardando o pagamento:** a partir do tablet (`md`), o cartão
-  vai a 880px, com o QR (240px) à esquerda e, à direita, evento e valor,
-  instruções, código, "Copiar código Pix", prazo e "Já paguei" — numa coluna de
-  460px a tela passava da altura e pedia rolagem. No celular é uma coluna, com
-  o QR em cima. Os demais estados (pago, em análise, expirado,
-  substituído, encerrado) são curtos e seguem no cartão de 460px.
-- **Cabeçalho fixo em todos os estados:** marca do gateway, "Processado pelo
+- **O desenho:** a faixa do evento no alto (a mesma da inscrição) e um cartão com o QR, ou a figura do resultado, à esquerda e o resto à direita; no celular, uma coluna com o QR em cima. As cores e a capa vêm do evento, buscado à parte: sem ele, a tela segue com o nome que veio no Pix.
+- **Quem processa, em todos os estados:** a marca do gateway, "Processado pelo
   PayPal" e o aviso de que o recebedor pode aparecer com esse nome no app do
-  banco. Abaixo, o evento e o valor.
+  banco. Abaixo, o valor.
 - **Pix estático** (`manual: true` na resposta; o código fixo que a igreja
   colou na configuração do PayPal): sem a marca, o cabeçalho diz "Pix para a
   organização do evento"; o QR já vem com o valor e o identificador da
@@ -120,7 +115,9 @@ cá — é o servidor que monta o endereço.
   administração do evento.
 - **Aguardando:** QR Code (sempre sobre fundo branco — no tema escuro o leitor
   do banco não engata num QR desenhado sobre cinza), o copia e cola com botão
-  de copiar, a contagem regressiva da validade e o botão **Já paguei**.
+  de copiar, a contagem regressiva da validade e o botão **Já paguei**. O anel em volta do
+  QR esvazia na última meia hora: o servidor manda só quando vence, e não a
+  validade inteira.
 - **A tela só lê.** Ela consulta o servidor a cada 5 segundos enquanto está
   aguardando, e vira "Pagamento confirmado" sozinha quando o aviso do gateway
   chega. A consulta para quando não há mais o que esperar (pago, expirado,
@@ -136,7 +133,7 @@ cá — é o servidor que monta o endereço.
 
   | Situação | Quando | O que a tela mostra |
   | --- | --- | --- |
-  | Pago | `status: PAID` | "Pagamento confirmado" e voltar ao evento |
+  | Pago | `status: PAID` | "Pagamento confirmado", com o ingresso carimbado, e voltar ao evento |
   | Em análise | `status: IN_ANALYSIS` (ex.: valor pago menor que o cobrado) | aviso de que a organização está conferindo |
   | Expirado | passou de `expiresAt` | sem QR; ir para Minhas Inscrições gerar outro, ou "Já paguei" |
   | Substituído | `active: false` — um pagamento novo tomou o lugar deste | sem QR (o código antigo ainda seria aceito pelo banco); usar o mais recente |
@@ -146,14 +143,9 @@ cá — é o servidor que monta o endereço.
   Inscrições e escolher Pix. O servidor devolve o mesmo código enquanto ele
   tiver mais de 5 minutos de validade.
 
-## Conferido em 10/11/2026
-
-No navegador, com as respostas da API simuladas: a pergunta por cima do modal;
-Pix e cartão enviando a forma certa e abrindo a aba certa; fechar a pergunta
-sem erro; os seis estados da tela; a virada para "pago" pela consulta
-automática e pelo "Já paguei"; e a largura de celular sem rolagem lateral. O
-Pix de verdade, contra o PayPal, ainda não foi exercitado — ver "A confirmar no
-sandbox" em `ic-backend docs/paypal.md`.
+O estado sai de `situacaoDoPix` e o texto de cada um, de `avisoDoPix`
+(`src/features/events/situacaoDoPix.ts`); as peças da tela ficam em
+`src/features/events/components/pix/`.
 
 ## Comprovante anexado (inscrição só com pagamento, 10/12/2026)
 
