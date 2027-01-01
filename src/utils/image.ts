@@ -83,3 +83,79 @@ export async function reduzirFotoParaDataUrl(
     URL.revokeObjectURL(url);
   }
 }
+
+function carregarImagem(fonte: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const imagem = new Image();
+    // só vale para URL de fora: sem isto o canvas fica contaminado e a
+    // exportação do recorte é recusada
+    if (!/^(data|blob):/.test(fonte)) imagem.crossOrigin = 'anonymous';
+    imagem.onload = () => resolve(imagem);
+    imagem.onerror = () => reject(new Error('Não foi possível ler a imagem'));
+    imagem.src = fonte;
+  });
+}
+
+/**
+ * O pedaço da imagem que a janela de recorte escolheu, com o lado maior em até
+ * `ladoMaximo` pixels. A área vem em pixels da imagem original.
+ */
+export async function recortarImagem(
+  fonte: string,
+  area: { x: number; y: number; width: number; height: number },
+  ladoMaximo: number,
+  tipo: 'image/png' | 'image/jpeg'
+): Promise<Blob> {
+  const original = await carregarImagem(fonte);
+  const escala = Math.min(1, ladoMaximo / Math.max(area.width, area.height));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(area.width * escala));
+  canvas.height = Math.max(1, Math.round(area.height * escala));
+
+  const contexto = canvas.getContext('2d');
+  if (!contexto) throw new Error('Não foi possível processar a imagem');
+
+  // JPEG não tem transparência: sem o fundo, ela viraria preto
+  if (tipo === 'image/jpeg') {
+    contexto.fillStyle = '#FFFFFF';
+    contexto.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  /**
+   * O recorte pode passar da borda da imagem — é assim que se ganha um
+   * respiro transparente em volta de uma marca colada no canto. Só que
+   * `drawImage` com origem fora da imagem é terreno movediço entre
+   * navegadores, então o pedaço que existe de verdade é recortado aqui e
+   * desenhado na posição certa do quadro; o resto fica transparente.
+   */
+  const origemX = Math.max(0, area.x);
+  const origemY = Math.max(0, area.y);
+  const largura =
+    Math.min(original.naturalWidth, area.x + area.width) - origemX;
+  const altura =
+    Math.min(original.naturalHeight, area.y + area.height) - origemY;
+
+  if (largura <= 0 || altura <= 0) {
+    throw new Error('O recorte ficou fora da imagem');
+  }
+
+  contexto.drawImage(
+    original,
+    origemX,
+    origemY,
+    largura,
+    altura,
+    (origemX - area.x) * escala,
+    (origemY - area.y) * escala,
+    largura * escala,
+    altura * escala
+  );
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, tipo, 0.9)
+  );
+  if (!blob) throw new Error('Não foi possível gerar a imagem');
+
+  return blob;
+}

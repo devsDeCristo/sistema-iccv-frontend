@@ -8,6 +8,7 @@ import { RoutesLogin } from '../pages/login/routes';
 import { TemaDoModulo } from '../components/temaDoModulo';
 
 import { RoutesHomeAdmin } from '../pages/admin/home/routes';
+import { sairLoader } from '../auth/functions/sairLoader';
 import { RoutesUsersAdmin } from '../pages/admin/users/routes';
 import { RoutesUsers } from '../pages/users/routes';
 import { RoutesEventsAdmin } from '../pages/admin/events/routes';
@@ -47,6 +48,7 @@ const routers = (): ReturnType<typeof createBrowserRouter> => {
       <Route errorElement={<ErroNaTela />}>
         <Route path="*" element={<Navigate replace to="/login" />} />
         {RoutesLogin()}
+        <Route path="/sair" loader={sairLoader} />
         <Route path="/usuario/cadastrar" element={<RegisterUser />} />
         {/* pública: o link sai do login e do cadastro, antes de haver conta */}
         <Route path="/termos" element={<Terms />} />

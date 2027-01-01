@@ -2,6 +2,8 @@ import { Header } from '../../../../components/header';
 import { useForm, FormProvider } from 'react-hook-form';
 import { Buscando } from '../../../../components/loading';
 import { EstadoVazio } from '../../../../components/estadoVazio';
+import { toast } from 'react-toastify';
+import { ConfirmModal } from '../../../../components/ConfirmModal';
 import { PageStyle } from '../../../../components/pageStyle';
 import { Form } from '../../../../features/admin/users/components/form';
 import { Button } from '@mui/material';
@@ -16,14 +18,21 @@ import {
 import { RegisterUsersFormType, User } from '../../../../types/user';
 import { useLocation, useParams } from 'react-router-dom';
 import { useGetUsers } from '../../../../features/admin/users/api/getUsers';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { usePutUser } from '../../../../features/admin/users/api/putUser';
 import { InputPhoto } from '../../../../features/admin/users/components/inputPhoto';
 import { usePostProfilePhotoUser } from '../../../../features/admin/users/api/postProfilePhotoUser';
+import { AvisoDeSaida } from '../../../../features/admin/users/components/avisoDeSaida';
 import { BarraDeSalvar } from '../../../../features/admin/users/components/barraDeSalvar';
 import { MolduraDoCadastro } from '../../../../features/admin/users/components/molduraDoCadastro';
 import { Voltar } from '../../../../features/admin/users/components/voltar';
 import { WebcamModal } from '../../../../features/admin/users/components/webcamModal';
+import { sobDemanda } from '../../../../utils/sobDemanda';
+
+const RecorteDaFoto = sobDemanda(
+  () => import('../../../../features/profile/components/recorteDaFoto'),
+  'RecorteDaFoto'
+);
 
 function EditUser() {
   const { id = '' } = useParams();
@@ -31,6 +40,11 @@ function EditUser() {
   const [isOpenWebcamModal, setIsOpenWebcamModal] = useState(false);
   // a tela abre em leitura; "Editar" libera os inputs
   const [isEditing, setIsEditing] = useState(false);
+  /** A foto escolhida, ainda na janela de ajuste */
+  const [ajustando, setAjustando] = useState<File | null>(null);
+  /** Os dados já conferidos, à espera do "sim" */
+  const [aSalvar, setASalvar] = useState<RegisterUsersFormType | null>(null);
+  const [cancelando, setCancelando] = useState(false);
   // foto fica pendente até o submit — quem envia é o botão "Salvar"
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | undefined>(
@@ -65,9 +79,14 @@ function EditUser() {
     usePostProfilePhotoUser();
 
   function onSelectPhoto(file: File) {
+    setIsOpenWebcamModal(false);
+    setAjustando(file);
+  }
+
+  function onUsePhoto(file: File) {
+    setAjustando(null);
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
-    setIsOpenWebcamModal(false);
   }
 
   // react-router guarda o índice da entrada atual no history state
@@ -98,12 +117,27 @@ function EditUser() {
       setPhotoFile(null);
       setIsEditing(false);
       await refetch();
+      return true;
     } catch {
       // erros já são exibidos por handleResponseThrowError
+      return false;
     }
   }
 
+  /** O "Salvar e sair" já é a confirmação: daqui vai direto */
+  const salvarAoSair = () =>
+    new Promise<boolean>((resolve) => {
+      methods.handleSubmit(
+        (dados) => resolve(onSubmitForm(dados)),
+        () => {
+          toast.error('Confira os campos destacados.');
+          resolve(false);
+        }
+      )();
+    });
+
   const salvando = isSavingUser || isSavingPhoto;
+  const temAlteracao = methods.formState.isDirty || !!photoFile;
   const daLista =
     useLocation().state?.daLista || (isSuperAdmin && !hasHistoryToGoBack);
 
@@ -145,6 +179,51 @@ function EditUser() {
         onClose={() => setIsOpenWebcamModal(false)}
         onSelectPhoto={onSelectPhoto}
       />
+      {ajustando && (
+        <Suspense fallback={null}>
+          <RecorteDaFoto
+            arquivo={ajustando}
+            onFechar={() => setAjustando(null)}
+            onConfirmar={onUsePhoto}
+          />
+        </Suspense>
+      )}
+
+      <AvisoDeSaida temAlteracao={temAlteracao} onSalvar={salvarAoSair} />
+      {aSalvar && (
+        <ConfirmModal
+          open
+          title="Salvar alterações?"
+          message={
+            <>
+              O cadastro de <strong>{userData?.fullName}</strong> será
+              atualizado com o que você mudou.
+            </>
+          }
+          confirmLabel="Salvar"
+          cancelLabel="Voltar"
+          onClose={() => setASalvar(null)}
+          onConfirm={() => {
+            setASalvar(null);
+            onSubmitForm(aSalvar);
+          }}
+        />
+      )}
+      {cancelando && (
+        <ConfirmModal
+          open
+          perigo
+          title="Cancelar alterações?"
+          message="O que você mudou e ainda não salvou será perdido."
+          confirmLabel="Descartar"
+          cancelLabel="Continuar editando"
+          onClose={() => setCancelando(false)}
+          onConfirm={() => {
+            setCancelando(false);
+            onCancelEdit();
+          }}
+        />
+      )}
 
       {isError ? (
         <EstadoVazio
@@ -158,7 +237,10 @@ function EditUser() {
         />
       ) : (
         <FormProvider {...methods}>
-          <form noValidate onSubmit={methods.handleSubmit(onSubmitForm)}>
+          <form
+            noValidate
+            onSubmit={methods.handleSubmit((dados) => setASalvar(dados))}
+          >
             <MolduraDoCadastro
               foto={
                 <InputPhoto
@@ -180,13 +262,28 @@ function EditUser() {
                 emailTravado={!isAdmin}
               />
               {isEditing && (
-                <BarraDeSalvar>
-                  <Button onClick={onCancelEdit} disabled={salvando}>
+                <BarraDeSalvar
+                  recado={
+                    temAlteracao ? 'Alterações ainda não salvas' : undefined
+                  }
+                >
+                  <Button
+                    onClick={() =>
+                      temAlteracao ? setCancelando(true) : onCancelEdit()
+                    }
+                    disabled={salvando}
+                  >
                     Cancelar
                   </Button>
-                  <Button variant="contained" type="submit" disabled={salvando}>
-                    {salvando ? 'Salvando...' : 'Salvar'}
-                  </Button>
+                  {temAlteracao && (
+                    <Button
+                      variant="contained"
+                      type="submit"
+                      disabled={salvando}
+                    >
+                      {salvando ? 'Salvando...' : 'Salvar'}
+                    </Button>
+                  )}
                 </BarraDeSalvar>
               )}
             </MolduraDoCadastro>

@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import dayjs from 'dayjs';
-import { toast } from 'react-toastify';
 import {
   Box,
   Button,
@@ -12,7 +11,11 @@ import {
   MenuItem,
   Stack,
 } from '@mui/material';
-import { PhotoCameraOutlined, UploadFileOutlined } from '@mui/icons-material';
+import {
+  PhotoCameraOutlined,
+  UndoOutlined,
+  UploadFileOutlined,
+} from '@mui/icons-material';
 import { getStoredUser, setStoredUser } from '../../auth/session';
 import { GOOGLE_CLIENT_ID } from '../../components/botaoDoGoogle';
 import { EstadoVazio } from '../../components/estadoVazio';
@@ -26,7 +29,6 @@ import { WebcamModal } from '../../features/admin/users/components/webcamModal';
 import { CADASTRO_PREENCHIDO_SCHEMA } from '../../features/admin/users/constants';
 import { userToFormValues } from '../../features/admin/users/utils';
 import {
-  mensagemDoErro,
   useContasVinculadas,
   useGetMe,
   usePostMyPhoto,
@@ -38,6 +40,12 @@ import { MeusDados } from '../../features/profile/components/meusDados';
 import { SenhaDeAcesso } from '../../features/profile/components/senhaDeAcesso';
 import { RegisterUsersFormType } from '../../types/user';
 import { areaQueRola, jeitoDeRolar } from '../../utils/rolagem';
+import { sobDemanda } from '../../utils/sobDemanda';
+
+const RecorteDaFoto = sobDemanda(
+  () => import('../../features/profile/components/recorteDaFoto'),
+  'RecorteDaFoto'
+);
 
 type Aba = 'dados' | 'seguranca';
 
@@ -51,10 +59,15 @@ function Profile() {
   const { setUser } = useUser();
   const { data: eu, isError, refetch } = useGetMe();
   const { data: contas } = useContasVinculadas();
-  const { mutate: enviarFoto, isLoading: enviandoFoto } = usePostMyPhoto();
+  const { mutateAsync: enviarFoto, isLoading: enviandoFoto } = usePostMyPhoto();
   const [aba, setAba] = useState<Aba>('dados');
   const [menuDaFoto, setMenuDaFoto] = useState<HTMLElement | null>(null);
   const [webcamAberta, setWebcamAberta] = useState(false);
+  /** A foto escolhida, ainda na janela de ajuste */
+  const [ajustando, setAjustando] = useState<File | null>(null);
+  /** A foto já ajustada, à espera do "Salvar alterações" */
+  const [fotoPendente, setFotoPendente] = useState<File | null>(null);
+  // continua depois de salvar: a foto do servidor ainda vai ser baixada
   const [previa, setPrevia] = useState<string>();
   const arquivo = useRef<HTMLInputElement>(null);
   const conteudo = useRef<HTMLDivElement>(null);
@@ -96,19 +109,32 @@ function Profile() {
 
   const escolherFoto = (foto: File) => {
     setWebcamAberta(false);
-    // a foto está na frente do documento
+    setAjustando(foto);
+  };
+
+  const usarFoto = (foto: File) => {
+    setAjustando(null);
+    // a foto está na frente do documento, e o botão de salvar é desta aba
     setAba('dados');
+    setFotoPendente(foto);
     setPrevia(URL.createObjectURL(foto));
-    enviarFoto(foto, {
-      onSuccess: () => {
-        toast.success('Foto atualizada.');
-        sincronizar();
-      },
-      onError: (erro) => {
-        setPrevia(undefined);
-        toast.error(mensagemDoErro(erro, 'Não foi possível enviar a foto.'));
-      },
-    });
+  };
+
+  const descartarFoto = () => {
+    setFotoPendente(null);
+    setPrevia(undefined);
+  };
+
+  const cancelar = () => {
+    metodos.reset();
+    descartarFoto();
+  };
+
+  const salvarFoto = async () => {
+    if (!fotoPendente) return;
+    await enviarFoto(fotoPendente);
+    // outra foto escolhida durante o envio continua pendente
+    setFotoPendente((atual) => (atual === fotoPendente ? null : atual));
   };
 
   const trocarAba = (nova: Aba) => {
@@ -233,19 +259,20 @@ function Profile() {
                       {
                         value: 'dados',
                         label: 'Meus dados',
-                        icon: metodos.formState.isDirty ? (
-                          <Box
-                            role="img"
-                            aria-label="Alterações ainda não salvas"
-                            title="Alterações ainda não salvas"
-                            sx={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
-                              backgroundColor: 'warning.main',
-                            }}
-                          />
-                        ) : undefined,
+                        icon:
+                          metodos.formState.isDirty || fotoPendente ? (
+                            <Box
+                              role="img"
+                              aria-label="Alterações ainda não salvas"
+                              title="Alterações ainda não salvas"
+                              sx={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                backgroundColor: 'warning.main',
+                              }}
+                            />
+                          ) : undefined,
                       },
                       { value: 'seguranca', label: 'Segurança' },
                     ]}
@@ -272,7 +299,14 @@ function Profile() {
               hidden={aba !== 'dados'}
               sx={{ minWidth: 0 }}
             >
-              <MeusDados eu={eu} onSalvar={sincronizar} />
+              <MeusDados
+                eu={eu}
+                fotoPendente={!!fotoPendente}
+                enviandoFoto={enviandoFoto}
+                onSalvarFoto={salvarFoto}
+                onCancelar={cancelar}
+                onSalvar={sincronizar}
+              />
             </Box>
             <Box
               role="tabpanel"
@@ -308,6 +342,14 @@ function Profile() {
           </ListItemIcon>
           <ListItemText>Escolher arquivo</ListItemText>
         </MenuItem>
+        {fotoPendente && (
+          <MenuItem onClick={daFoto(descartarFoto)}>
+            <ListItemIcon>
+              <UndoOutlined />
+            </ListItemIcon>
+            <ListItemText>Descartar a nova foto</ListItemText>
+          </MenuItem>
+        )}
       </Menu>
       <input
         ref={arquivo}
@@ -326,6 +368,15 @@ function Profile() {
         onClose={() => setWebcamAberta(false)}
         onSelectPhoto={escolherFoto}
       />
+      {ajustando && (
+        <Suspense fallback={null}>
+          <RecorteDaFoto
+            arquivo={ajustando}
+            onFechar={() => setAjustando(null)}
+            onConfirmar={usarFoto}
+          />
+        </Suspense>
+      )}
     </PageStyle>
   );
 }

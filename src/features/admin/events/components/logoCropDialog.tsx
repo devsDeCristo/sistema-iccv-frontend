@@ -14,7 +14,7 @@ import Cropper, { Area } from 'react-easy-crop';
 import { toast } from 'react-toastify';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { CARVAO } from '../../../../themes/cores';
-import { imageUrlToDataUrl } from '../../../../utils/image';
+import { imageUrlToDataUrl, recortarImagem } from '../../../../utils/image';
 
 /**
  * Lado maior do recorte que sai daqui. A logo aparece na página com 72px de
@@ -44,18 +44,6 @@ const FORMATOS: {
     icone: <CropSquare fontSize="small" />,
   },
 ];
-
-function carregarImagem(fonte: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const imagem = new Image();
-    // só vale para o caso de a conversão em data URL ter falhado: sem isto o
-    // canvas fica contaminado e a exportação do recorte é recusada
-    if (!fonte.startsWith('data:')) imagem.crossOrigin = 'anonymous';
-    imagem.onload = () => resolve(imagem);
-    imagem.onerror = () => reject(new Error('Não foi possível ler a imagem'));
-    imagem.src = fonte;
-  });
-}
 
 type LogoCropDialogProps = {
   aberto: boolean;
@@ -152,53 +140,7 @@ function LogoCropDialog({
 
     setProcessando(true);
     try {
-      const original = await carregarImagem(fonte);
-      const escala = Math.min(
-        1,
-        LADO_MAXIMO / Math.max(area.width, area.height)
-      );
-
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(area.width * escala));
-      canvas.height = Math.max(1, Math.round(area.height * escala));
-
-      const contexto = canvas.getContext('2d');
-      if (!contexto) throw new Error('Não foi possível processar a imagem');
-
-      /**
-       * O recorte pode passar da borda da imagem — é assim que se ganha um
-       * respiro transparente em volta de uma marca colada no canto. Só que
-       * `drawImage` com origem fora da imagem é terreno movediço entre
-       * navegadores, então o pedaço que existe de verdade é recortado aqui e
-       * desenhado na posição certa do quadro; o resto fica transparente.
-       */
-      const origemX = Math.max(0, area.x);
-      const origemY = Math.max(0, area.y);
-      const largura =
-        Math.min(original.naturalWidth, area.x + area.width) - origemX;
-      const altura =
-        Math.min(original.naturalHeight, area.y + area.height) - origemY;
-
-      if (largura <= 0 || altura <= 0) {
-        throw new Error('O recorte ficou fora da imagem');
-      }
-
-      contexto.drawImage(
-        original,
-        origemX,
-        origemY,
-        largura,
-        altura,
-        (origemX - area.x) * escala,
-        (origemY - area.y) * escala,
-        largura * escala,
-        altura * escala
-      );
-
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/png')
-      );
-      if (!blob) throw new Error('Não foi possível gerar a imagem');
+      const blob = await recortarImagem(fonte, area, LADO_MAXIMO, 'image/png');
 
       onConfirmar(new File([blob], 'logo.png', { type: 'image/png' }));
     } catch (erro) {
