@@ -7,6 +7,7 @@ import { User } from '../../types/user';
 import { Suspense, useEffect, useState } from 'react';
 import { Loading } from '../../components/loading';
 import { TermsGate } from '../../features/terms/termsGate';
+import { AvisosGate } from '../../features/avisos/avisosGate';
 import { apiClient } from '../../config/lib/axios/api-client';
 import { conectarPresenca, presenca } from '../../config/lib/presenca';
 import { hasSession } from '../../auth/session';
@@ -116,6 +117,7 @@ export const Layout = ({
     <BarraDoTopoProvider>
       {/* o aceite dos termos vale para as três áreas logadas */}
       <TermsGate />
+      <AvisosGate />
       <NeveDeNatal />
       <Stack direction="row" sx={styles.tela}>
         <SideBar

@@ -18,21 +18,14 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
-import { useMutation, useQuery } from 'react-query';
+import { useMutation } from 'react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { apiClient } from '../../config/lib/axios/api-client';
 import { queryClient } from '../../config/lib/react-query/query-client';
 import { useUser } from '../../contexts/userContext';
-import { GET_TERMS_STATUS } from './api';
+import { GET_TERMS_STATUS, StatusDosTermos, useStatusDosTermos } from './api';
 import { ArteDoAceite } from './arteDoAceite';
-
-interface StatusDosTermos {
-  versao: string;
-  aceito: boolean;
-  consentimentoDadosSensiveis: boolean;
-  precisaDecidirDadosSensiveis: boolean;
-}
 
 const cartao =
   (marcado: boolean): SxProps<Theme> =>
@@ -62,15 +55,7 @@ function TermsGate() {
   const [aceitou, setAceitou] = useState(false);
   const [decisao, setDecisao] = useState<'autorizo' | 'apagar' | ''>('');
 
-  const { data: status } = useQuery(
-    [GET_TERMS_STATUS],
-    () =>
-      apiClient
-        .get<StatusDosTermos>('/terms/status')
-        .then((resposta) => resposta.data),
-    // o texto não muda no meio da sessão
-    { staleTime: Infinity, retry: false }
-  );
+  const { data: status } = useStatusDosTermos();
 
   const { mutate: aceitar, isLoading } = useMutation({
     mutationFn: () =>

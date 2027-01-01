@@ -29,6 +29,25 @@ export interface PublicarTermos {
   requiresAcceptance: boolean;
 }
 
+export interface StatusDosTermos {
+  versao: string;
+  aceito: boolean;
+  consentimentoDadosSensiveis: boolean;
+  precisaDecidirDadosSensiveis: boolean;
+}
+
+/** A situação de quem está logado: o `TermsGate` cobra, os avisos esperam */
+export const useStatusDosTermos = () =>
+  useQuery(
+    [GET_TERMS_STATUS],
+    () =>
+      apiClient
+        .get<StatusDosTermos>('/terms/status')
+        .then((resposta) => resposta.data),
+    // o texto não muda no meio da sessão
+    { staleTime: Infinity, retry: false }
+  );
+
 /** Pública: abre sem login */
 export const useGetTerms = () =>
   useQuery([GET_TERMS], () =>

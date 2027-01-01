@@ -19,7 +19,7 @@ Arquivos: `src/routes/index.tsx`, `src/pages/layout/index.tsx`, `src/components/
 
 ## Layout (`src/pages/layout/index.tsx`)
 
-- A régua lateral vai do alto ao pé da tela, com a marca no topo; ao lado dela, uma coluna com a barra do topo (`MenuAppBar`) e o conteúdo (`Outlet`). Por cima, `TermsGate` (aceite de termos, ver `docs/termos-de-uso.md`).
+- A régua lateral vai do alto ao pé da tela, com a marca no topo; ao lado dela, uma coluna com a barra do topo (`MenuAppBar`) e o conteúdo (`Outlet`). Por cima, `TermsGate` (aceite de termos, ver `docs/termos-de-uso.md`) e, depois dele, `AvisosGate` (avisos do sistema, ver `docs/avisos.md`).
 - A coluna ocupa a tela (`100dvh`) e quem rola é o conteúdo (`#layout-scroll`), com o menu e a barra parados. A altura dele é o que a barra deixa: no celular ela cresce com o seletor de igreja.
 - O usuário devolvido pelo `authLoader`/`authLoaderAdmin` alimenta o `UserProvider` (contexto usado pela barra do topo e pela régua).
 
