@@ -24,7 +24,7 @@ const CELULAR = '@media (max-width: 599.95px)';
 
 const PEDACOS_DO_ALGARISMO = Array.from({ length: 20 }, (_, i) => i % 10);
 
-/** O ano, com os algarismos girando até parar conforme a linha chega nele */
+/** O ano, com os algarismos dando uma volta quando a linha chega nele */
 function AnoQueGira({ ano }: { ano: string }) {
   return (
     <>
@@ -177,9 +177,15 @@ const estilos = (theme: Theme) => {
         fontVariantNumeric: 'tabular-nums',
         '& > span': {
           display: 'block',
-          transform: 'translateY(calc((var(--n) + var(--p) * 10) * -1em))',
+          // gira no tempo, e não na rolagem: parar no meio mostrava outro ano
+          transform: 'translateY(calc(var(--n) * -1em))',
+          transition: 'transform .9s cubic-bezier(.2, .8, .2, 1)',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
           '& > span': { display: 'block', height: '1em' },
         },
+      },
+      '&.chegou .algarismos > span > span': {
+        transform: 'translateY(calc((var(--n) + 10) * -1em))',
       },
     },
     hoje: {
