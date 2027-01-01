@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { EventoNoTopo, periodoDoEvento } from '../eventoNoTopo';
-import { CapaDoEvento } from './capaDoEvento';
+import { CapaDoEvento, FILTRO_DA_CAPA } from './capaDoEvento';
 import { carimbo } from './carimbo';
 import { furos, linhaDoPicote, sombraDoIngresso } from './ingresso';
 
@@ -71,7 +71,9 @@ function IngressoCarimbado({
                 zIndex: -1,
                 objectPosition: '50% 72%',
                 opacity: 0.75,
-                filter: tipo === 'warning' ? 'grayscale(1)' : 'none',
+                ...(tipo === 'warning' && {
+                  filter: `grayscale(1) ${FILTRO_DA_CAPA}`,
+                }),
               }}
             />
           )}

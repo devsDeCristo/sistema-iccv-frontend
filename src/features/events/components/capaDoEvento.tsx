@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { Box, SxProps, Theme } from '@mui/material';
 import { fundoDoEvento } from '../identidadeDoEvento';
 
+/** A foto da capa sai um pouco mais escura em todo lugar, igual nos dois temas */
+export const FILTRO_DA_CAPA = 'brightness(.8)';
+/** Mais escura no alto e no fim da página do evento, com texto direto na foto */
+export const FILTRO_DA_CAPA_COM_TEXTO = 'brightness(.55)';
+
 interface CapaDoEventoProps {
   url?: string | null;
   cor: string;
@@ -43,7 +48,7 @@ function CapaDoEvento({ url, cor, sx }: CapaDoEventoProps) {
       decoding="async"
       className="capa-do-evento"
       onError={() => setFalhou(url)}
-      sx={[lugar, { objectFit: 'cover' }, ...estilos]}
+      sx={[lugar, { objectFit: 'cover', filter: FILTRO_DA_CAPA }, ...estilos]}
     />
   );
 }

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import { ConfirmationNumber, ShoppingBagOutlined } from '@mui/icons-material';
 import { FiltroEmBotoes } from '../../../../../components/filtroEmBotoes';
 import { CARVAO } from '../../../../../themes/cores';
-import { CapaDoEvento } from '../../../../events/components/capaDoEvento';
+import {
+  CapaDoEvento,
+  FILTRO_DA_CAPA_COM_TEXTO,
+} from '../../../../events/components/capaDoEvento';
 import { LETRA_DE_CARTAZ } from '../../../../events/components/paginaDoEvento/estilos';
-import { coresDaPagina } from '../../../../events/coresDaPagina';
+import { coresNaCapa } from '../../../../events/coresDaPagina';
 import { EventLogoFormType, EventType } from '../../types';
 import { usePreviaArquivo } from '../uploadHelpers';
 import { Bloco } from './pecas';
@@ -26,11 +29,6 @@ function PreviaDaPagina({
   nome?: string;
   tipo?: EventType;
 }) {
-  const { palette } = useTheme();
-  const escuro = palette.mode === 'dark';
-  const fundo = escuro ? CARVAO : palette.background.default;
-  const sombra = (parte: number) =>
-    `color-mix(in srgb, ${fundo} ${parte}%, transparent)`;
   const [tela, setTela] = useState<'computador' | 'celular'>('computador');
   const celular = tela === 'celular';
   const comprido = nome.length > NOME_COMPRIDO;
@@ -61,14 +59,11 @@ function PreviaDaPagina({
       <Box
         aria-hidden
         sx={{
-          ...(coresDaPagina(
-            {
-              primary: imagens.primaryColor,
-              secondary: imagens.secondaryColor,
-              tertiary: imagens.tertiaryColor,
-            },
-            escuro
-          ) as Record<string, string>),
+          ...(coresNaCapa({
+            primary: imagens.primaryColor,
+            secondary: imagens.secondaryColor,
+            tertiary: imagens.tertiaryColor,
+          }) as Record<string, string>),
           containerType: 'inline-size',
           width: celular ? 270 : '100%',
           maxWidth: '100%',
@@ -84,9 +79,9 @@ function PreviaDaPagina({
             justifyContent: 'flex-end',
             aspectRatio: celular ? '3 / 4' : { xs: '16 / 9', md: '5 / 2' },
             p: celular ? '6cqw' : '3.5cqw',
-            backgroundColor: fundo,
+            backgroundColor: CARVAO,
             backgroundImage: `radial-gradient(circle at 84% 8%, color-mix(in srgb, var(--terciaria) 62%, transparent), transparent 46%), linear-gradient(120deg, color-mix(in srgb, var(--fundo) 42%, ${CARVAO}), var(--fundo))`,
-            color: 'text.primary',
+            color: '#fff',
           },
         }}
       >
@@ -95,24 +90,9 @@ function PreviaDaPagina({
             <CapaDoEvento
               url={capa}
               cor="var(--fundo)"
-              sx={{
-                zIndex: -2,
-                filter: escuro ? 'brightness(.68) saturate(1.12)' : 'none',
-              }}
+              sx={{ zIndex: -1, filter: FILTRO_DA_CAPA_COM_TEXTO }}
             />
           )}
-          <Box
-            sx={{
-              position: 'absolute',
-              zIndex: -1,
-              inset: 0,
-              backgroundImage: `linear-gradient(transparent 56%, ${sombra(60)} 84%, ${fundo}), ${
-                celular
-                  ? `linear-gradient(${sombra(60)}, ${sombra(60)})`
-                  : `linear-gradient(90deg, ${sombra(82)}, ${sombra(46)} 44%, transparent 68%)`
-              }`,
-            }}
-          />
           {logo && (
             <Box
               component="img"
@@ -124,7 +104,7 @@ function PreviaDaPagina({
                 objectFit: 'contain',
                 objectPosition: '0 0',
                 mb: '2cqw',
-                filter: `${escuro ? '' : 'drop-shadow(0 0 1px rgba(0, 0, 0, .7)) '}drop-shadow(0 4px 14px rgba(0, 0, 0, .5))`,
+                filter: 'drop-shadow(0 4px 14px rgba(0, 0, 0, .5))',
               }}
             />
           )}
@@ -137,8 +117,7 @@ function PreviaDaPagina({
                 px: 1.25,
                 borderRadius: 99,
                 border: '1px solid rgba(255, 255, 255, .5)',
-                backgroundColor: `rgba(10, 6, 16, ${escuro ? 0.5 : 0.72})`,
-                color: '#fff',
+                backgroundColor: 'rgba(10, 6, 16, .5)',
                 fontSize: 12,
                 fontWeight: 600,
               }}

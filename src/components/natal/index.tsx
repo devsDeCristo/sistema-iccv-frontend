@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { Box, Tooltip } from '@mui/material';
 import { keyframes } from '@emotion/react';
+import { sorteador } from '../../utils/sorteador';
 
 /**
  * Decoração de Natal, só com símbolos cristãos (sem Papai Noel): pisca-pisca
@@ -102,16 +103,6 @@ const cometa = keyframes`
   7% { transform: translate(115vw, 6vh) rotate(-8deg); opacity: 0; }
   100% { transform: translate(115vw, 6vh) rotate(-8deg); opacity: 0; }
 `;
-
-/** Sorteio com semente fixa: pisca e festão saem iguais em toda tela e todo render. */
-function sorteador(semente: number) {
-  return () => {
-    semente = (semente + 0x6d2b79f5) | 0;
-    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Vãos sorteados; o fio usa só os que cabem na largura do monitor. */
 const VAOS_DO_PISCA = 80;

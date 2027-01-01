@@ -1,18 +1,87 @@
 import { Theme } from '@mui/material';
+import { APARELHO_FRACO } from '../../../../utils/movimento';
+import { sorteador } from '../../../../utils/sorteador';
 
 /** A letra dos títulos da página do evento: alta e estreita, de cartaz */
 export const LETRA_DE_CARTAZ = '"Big Shoulders Display", Impact, sans-serif';
 
-/** Onde o papel foi rasgado: as faixas da capa e da chamada do fim */
+/** Onde o papel foi rasgado: a faixa da capa */
 const RASGO = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' width='720' height='26'><path d='M0 2h34l4 22H-3zM52 0h22l-3 26H50zM92 3h58l-6 20H95zM170 0h16l5 25h-24zM210 2h44l3 23h-50zM276 0h30l-6 26h-20zM326 3h66l-4 22h-60zM412 0h20l4 24h-28zM456 2h40l-5 24h-38zM514 0h26l3 26h-32zM560 3h50l-7 21h-40zM630 0h18l3 25h-24zM668 2h40l-4 22h-38z'/></svg>"
 )}")`;
 
+/**
+ * O grão de papel do fundo da página, bem leve: pontinhos da cor do texto do
+ * tema. É um azulejo só, que se repete sem emenda.
+ */
+export const graoDePapel = (escuro: boolean) => {
+  const cor = escuro ? '1' : '.09';
+  return `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${cor} 0 0 0 0 ${cor} 0 0 0 0 ${cor} .16 0 0 0 -.06'/></filter><rect width='240' height='240' filter='url(#g)'/></svg>`
+  )}")`;
+};
+
 /** Recorta o elemento no formato do rasgo, em pé ou de cabeça para baixo */
-export const rasgado = (largura: number, altura: number, topo = 0) => {
+const rasgado = (largura: number, altura: number, topo = 0) => {
   const mascara = `${RASGO} 0 ${topo}px / ${largura}px ${altura}px repeat-x`;
   return { WebkitMask: mascara, mask: mascara };
 };
+
+/** A altura do rasgo de papel, em cima da foto do fim da página */
+export const ALTURA_DO_RASGO = 40;
+
+/**
+ * Um rasgo de papel à mão: a borda irregular da foto e, por cima dela, a fibra
+ * clara que o papel mostra onde rasga, ora fina, ora grossa. São duas máscaras
+ * que se encaixam, num azulejo largo que se repete sem emenda.
+ */
+export const RASGO_DE_PAPEL = (() => {
+  const largura = 1440;
+  const sortear = sorteador(11);
+  /** Um vaivém suave de -1 a 1, com tantas ondas na largura toda */
+  const onda = (quantas: number) => {
+    const alturas = Array.from({ length: quantas }, () => sortear() * 2 - 1);
+    return (x: number) => {
+      const lugar = (x / largura) * quantas;
+      const i = Math.floor(lugar);
+      const t = (1 - Math.cos(Math.PI * (lugar - i))) / 2;
+      return alturas[i % quantas] * (1 - t) + alturas[(i + 1) % quantas] * t;
+    };
+  };
+  // do balanço largo do rasgo ao serrilhado das fibras
+  const [balanco, dente, lasca, fio] = [7, 31, 120, 440].map(onda);
+  const [grossura, franja] = [26, 300].map(onda);
+
+  const foto: string[] = [];
+  const fibra: string[] = [];
+  for (let x = 0; x <= largura; x += 3) {
+    const y =
+      23 + balanco(x) * 8 + dente(x) * 4.5 + lasca(x) * 2.2 + fio(x) * 1.1;
+    const papel = Math.max(0.8, 4 + grossura(x) * 4 + franja(x) * 1.6);
+    foto.push(`${x} ${y.toFixed(1)}`);
+    fibra.push(`${x} ${(y - papel).toFixed(1)}`);
+  }
+  const mascara = (d: string) =>
+    `url("data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='${largura}' height='${ALTURA_DO_RASGO}'><path d='${d}'/></svg>`
+    )}") 0 0 / ${largura}px ${ALTURA_DO_RASGO}px repeat-x`;
+
+  return {
+    foto: mascara(
+      `M0 ${ALTURA_DO_RASGO}L${foto.join('L')}L${largura} ${ALTURA_DO_RASGO}z`
+    ),
+    // passa um pouco por baixo da foto, para não abrir fresta entre as duas
+    fibra: mascara(
+      `M${fibra.join('L')}L${[...foto]
+        .reverse()
+        .map((ponto) => {
+          const [x, y] = ponto.split(' ').map(Number);
+          return `${x} ${(y + 0.6).toFixed(1)}`;
+        })
+        .join('L')}z`
+    ),
+  };
+})();
 
 /** Quem pediu menos movimento no aparelho não vê animação nenhuma */
 const COM_MOVIMENTO = '@media (prefers-reduced-motion: no-preference)';
@@ -23,6 +92,10 @@ const COM_ROLAGEM = '@supports (animation-timeline: view())';
 export const anima = (animacao: string) => ({
   [COM_MOVIMENTO]: { animation: animacao },
 });
+
+/** A que não para nunca: em aparelho fraco fica quieta, como no `anima` */
+export const semParar = (animacao: string) =>
+  APARELHO_FRACO ? {} : anima(animacao);
 
 /**
  * A faixa rasgada que corre para o lado. Ela desliza inteira, com uma volta de

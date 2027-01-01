@@ -4,7 +4,7 @@ import { ArrowBack } from '@mui/icons-material';
 import { Marca } from '../../../../components/marca';
 import { LARGURA_DA_PAGINA_DO_EVENTO } from '../../utils';
 import { coresDaPagina } from '../../coresDaPagina';
-import { comARolagem, ENTRADAS } from './estilos';
+import { comARolagem, ENTRADAS, graoDePapel } from './estilos';
 
 interface MolduraProps {
   cores: ReturnType<typeof coresDaPagina>;
@@ -31,6 +31,7 @@ function Moldura({ cores, logado, temLogo, children }: MolduraProps) {
         overflow: 'clip',
         minHeight: '100%',
         backgroundColor: 'background.default',
+        backgroundImage: ({ palette }) => graoDePapel(palette.mode === 'dark'),
         color: 'text.primary',
         '& > *': {
           '--margem': {

@@ -184,7 +184,7 @@ function EventsDetails() {
   const situacao = useIngressosDoEvento(event);
   const minha = useMinhaInscricao(event, userId);
   const { isSuperAdmin, perfilNaIgreja } = useRole();
-  useBarraNaCapa(logado && !!event, !escuro);
+  useBarraNaCapa(logado && !!event);
 
   /**
    * Admin da igreja dona deste evento: chega pelo mesmo link que todo mundo, e
@@ -320,10 +320,16 @@ function EventsDetails() {
     return <AvisoDeFechado>{motivo}</AvisoDeFechado>;
   };
 
-  let tituloDoFim = 'Garanta seu lugar';
-  if (acabou) tituloDoFim = 'Até o próximo';
+  // curtas: cada uma cabe numa linha no celular, e o bloco não muda de altura
+  let titulosDoFim = [
+    'Garanta seu lugar',
+    'Vem com a gente',
+    'Faça parte disso',
+    'Só falta você',
+  ];
+  if (acabou) titulosDoFim = ['Até o próximo'];
   else if (!podeSeInscrever) {
-    tituloDoFim = situacao.abertura ? 'Vem aí' : 'Nos vemos lá';
+    titulosDoFim = [situacao.abertura ? 'Vem aí' : 'Nos vemos lá'];
   }
 
   const acoes = (
@@ -418,10 +424,8 @@ function EventsDetails() {
           ...naRegua,
           position: 'relative',
           zIndex: 1,
-          // as fichas ficam em cima do escuro da capa, que vai virando página
-          pt: `${SUBIDA_DAS_FICHAS}px`,
-          pb: { xs: 1.25, md: 6 },
           mt: `-${SUBIDA_DAS_FICHAS}px`,
+          pb: { xs: 1.25, md: 6 },
         }}
       >
         <Fichas
@@ -517,7 +521,7 @@ function EventsDetails() {
       <ChamadaFinal
         ref={chamada}
         event={event}
-        titulo={tituloDoFim}
+        titulos={titulosDoFim}
         texto={
           acabou
             ? 'Veja os eventos com inscrições abertas.'

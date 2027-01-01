@@ -13,7 +13,7 @@ A página (`src/pages/events/details/index.tsx`) só busca os dados e monta; as 
 | Coluna dos ingressos | `ingressos.tsx` |
 | Sobre o evento / Como chegar | `sobre.tsx`, `comoChegar.tsx` |
 | Loja | `vitrine.tsx` |
-| Convite do fim e barra presa embaixo | `chamadaFinal.tsx`, `barraDeInscricao.tsx` |
+| Convite do fim e barra presa embaixo | `chamadaFinal.tsx`, `fundoVivo.tsx`, `barraDeInscricao.tsx` |
 | Carregando, não encontrado e falha | `estados.tsx` |
 | Botão, aviso de fechado e estilos comuns | `botao.tsx`, `avisoDeFechado.tsx`, `estilos.ts` |
 
@@ -32,21 +32,25 @@ A página abre também sem sessão: é o link que se divulga. A rota fica fora d
 
 ## Cores do evento
 
-`coresDaPagina(paleta, escuro)` (`src/features/events/coresDaPagina.ts`) transforma `event.data.colors` em variáveis CSS (`--primaria`, `--secundaria`, `--terciaria`, a cor do texto em cima de cada uma e `--titulo`, a primária ajustada até dar para ler no fundo da página). Os componentes só usam as variáveis. Sem paleta cadastrada, valem as cores do Purim. As partes sempre escuras (convite do fim e barra de baixo) usam `coresNaCapa`.
+`coresDaPagina(paleta, escuro)` (`src/features/events/coresDaPagina.ts`) transforma `event.data.colors` em variáveis CSS (`--primaria`, `--secundaria`, `--terciaria`, a cor do texto em cima de cada uma e `--titulo`, a primária ajustada até dar para ler no fundo da página). Os componentes só usam as variáveis. Sem paleta cadastrada, valem as cores do Purim. A capa, o convite do fim (os dois com texto claro em cima da foto) e a barra de baixo usam `coresNaCapa` nos dois temas.
+
+O fundo da página leva um grão de papel bem leve (`graoDePapel`, em `estilos.ts`), por trás dos cartões, nos dois temas.
 
 ## Capa
 
-- **Fundo:** `event.data.coverUrl` à direita, coberta do lado do texto e no pé pela cor de fundo do tema: o carvão no escuro, a cor da página no claro, com o texto escuro. A prévia do cadastro (`previaDaPagina.tsx`) repete isso. Sem capa, um clarão e círculos nas cores do evento.
+- **Fundo:** `event.data.coverUrl` de ponta a ponta, sem véu, com o texto claro em cima nos dois temas. Só o pé dela some na página, numa névoa curta (`NEVOA`), e as fichas ficam em cima dessa emenda. A prévia do cadastro (`previaDaPagina.tsx`) repete a foto e o texto. A foto leva um filtro fixo que a escurece de leve (`FILTRO_DA_CAPA`, em `capaDoEvento.tsx`), igual nos dois temas e em todo lugar em que a capa aparece; no alto e no fim desta página ele é mais forte (`FILTRO_DA_CAPA_COM_TEXTO`). Sem capa, um clarão e círculos nas cores do evento.
 - **Logo:** `event.data.logoUrl`, opcional. No celular do visitante ela sobe até a altura do Compartilhar, porque não há Voltar do lado dela.
 - **Selos:** o tipo do evento (o tipo Outro não ganha selo) e "Evento de teste" quando `event.status === 'TEST'`.
 - **Nome:** acima de 24 letras sai numa letra menor. A frase curta some quando repete o nome.
 - **Contagem (`Contagem`):** "Começa em", segundo a segundo; "Inscrições abrem em" enquanto nenhum grupo abriu e há data marcada; "Acontecendo agora, dia 2 de 3"; ou "Aconteceu em". O relógio é um componente à parte, para só ele se redesenhar a cada segundo.
 - **Voltar:** leva a `/home`; só para quem está logado.
 - **Atalhos do admin:** "Editar evento" e "Ver no painel", para super admin, dev e admin da igreja dona do evento.
-- **Barra do topo por cima da capa:** com sessão, a barra fica transparente (ícones brancos no escuro e escuros no claro) enquanto a capa está no alto e volta ao fundo de sempre quando a página rola (`useBarraNaCapa`, ver `docs/layout-e-navegacao.md`).
+- **Barra do topo por cima da capa:** com sessão, a barra fica transparente enquanto a capa está no alto e volta ao fundo de sempre quando a página rola (`useBarraNaCapa`, ver `docs/layout-e-navegacao.md`).
 - **Largura:** o conteúdo vai até `LARGURA_DA_PAGINA_DO_EVENTO` (1240px, em `src/features/events/utils.ts`). A barra do visitante e a prévia da capa no formulário do evento usam a mesma constante.
 
 ## Fichas
+
+Ficam em cima da emenda da capa com a página.
 
 - **Loja:** só quando há produto à venda (`temDisponivel` em alguma variante). Mostra até três fotos, a quantidade e o menor preço, e desce até a loja da página. No celular ocupa a linha inteira.
 - **Quando:** o período com o ano e os dias da semana.
@@ -71,6 +75,8 @@ A coluna acompanha a leitura na tela grande (`sticky`).
 ## Inscreva-se
 
 O botão da capa desce até os ingressos quando há mais de uma opção e vai direto à inscrição quando há uma só; os outros vão direto. Fechado, no lugar do botão fica o motivo: "Inscrições abrem dd/mm às hh:mm", "Inscrições encerradas" ou "Inscrições em breve". Depois do evento, vira "Próximos eventos".
+
+O convite do fim não para: a foto passeia e o nome do evento corre em letra gigante no fundo. Com inscrição aberta, um anel se solta do botão e o título se reveza entre quatro frases curtas (`FrasesQueTrocam`, em `chamadaFinal.tsx`). Quem pediu menos movimento vê só "Garanta seu lugar", que é também o que o leitor de tela lê, e o fundo parado; em aparelho fraco (`APARELHO_FRACO`), só o fundo para.
 
 A **barra de baixo** aparece quando nem a capa, nem os ingressos, nem o convite do fim estão na tela. Usa `position: sticky`, e não `fixed`, para ficar centrada no conteúdo com o menu lateral aberto ou recolhido.
 

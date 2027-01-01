@@ -1,9 +1,9 @@
 import { ReactNode } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { CARVAO } from '../../../../themes/cores';
 import { EventDetails } from '../../../admin/events/types';
-import { coresDaPagina } from '../../coresDaPagina';
-import { CapaDoEvento } from '../capaDoEvento';
+import { coresNaCapa } from '../../coresDaPagina';
+import { CapaDoEvento, FILTRO_DA_CAPA_COM_TEXTO } from '../capaDoEvento';
 import {
   anima,
   comARolagem,
@@ -12,22 +12,15 @@ import {
   rasgoQueCorre,
 } from './estilos';
 
-/** Quanto do fundo continua embaixo do texto, por trás das fichas */
-const RABICHO = { xs: 196, md: 206 };
-/** As fichas sobem esse tanto por cima do fundo */
-export const SUBIDA_DAS_FICHAS = 40;
+/** As fichas sobem esse tanto: ficam em cima da emenda da capa com a página */
+export const SUBIDA_DAS_FICHAS = 64;
 
-/** O fundo vira página aos poucos: em curva, a emenda não aparece */
-const some = (altura: number, entra: number) => {
-  const total = altura + entra;
-  const paradas = Array.from({ length: 14 }, (_, i) => {
-    const t = i / 13;
-    const opaco = ((1 + Math.cos(Math.PI * t)) / 2).toFixed(3);
-    return `rgb(0 0 0 / ${opaco}) calc(100% - ${Math.round(total * (1 - t))}px)`;
-  });
-  const mascara = `linear-gradient(#000 calc(100% - ${total}px), ${paradas.join(', ')})`;
-  return { WebkitMaskImage: mascara, maskImage: mascara };
-};
+/** A névoa da emenda: só o pé da capa some na página, em curva */
+const NEVOA = `linear-gradient(${Array.from({ length: 13 }, (_, i) => {
+  const t = i / 12;
+  const opaco = ((1 + Math.cos(Math.PI * t)) / 2).toFixed(3);
+  return `rgb(0 0 0 / ${opaco}) calc(100% - ${Math.round((1 - t) * 130)}px)`;
+}).join(', ')})`;
 
 /** Sem capa: um clarão nas cores do evento e círculos que se abrem dele */
 const FUNDO_SEM_CAPA = [
@@ -51,13 +44,6 @@ interface CapaDaPaginaProps {
 
 /** A abertura da página: a capa do evento de ponta a ponta, com o nome dele */
 function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
-  const { palette } = useTheme();
-  const escuro = palette.mode === 'dark';
-  /** A foto some nesta cor: o carvão no escuro, a própria página no claro */
-  const fundo = escuro ? CARVAO : palette.background.default;
-  /** O fundo com a transparência pedida (0 a 100) */
-  const sombra = (parte: number) =>
-    `color-mix(in srgb, ${fundo} ${parte}%, transparent)`;
   const { data, name, type, status } = event;
   const comprido = name.length > NOME_COMPRIDO;
   const frase = data?.shortDescription?.trim();
@@ -65,7 +51,7 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
 
   const styles = {
     capa: {
-      ...coresDaPagina(data?.colors, escuro),
+      ...coresNaCapa(data?.colors),
       position: 'relative',
       isolation: 'isolate',
       overflow: 'hidden',
@@ -78,54 +64,18 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
       },
       // com sessão, a barra do topo fica por cima da capa
       pt: 'var(--barra)',
-      pb: { xs: `${RABICHO.xs}px`, md: `${RABICHO.md}px` },
-      mb: {
-        xs: `-${RABICHO.xs + SUBIDA_DAS_FICHAS}px`,
-        md: `-${RABICHO.md + SUBIDA_DAS_FICHAS}px`,
-      },
-      backgroundColor: fundo,
-      color: 'text.primary',
-      ...some(RABICHO.xs, 62),
-      '@media (min-width: 900px)': some(RABICHO.md, 92),
+      // o lugar das fichas, embaixo do texto
+      pb: `${SUBIDA_DAS_FICHAS}px`,
+      backgroundColor: CARVAO,
+      color: '#fff',
+      WebkitMaskImage: NEVOA,
+      maskImage: NEVOA,
     },
     foto: {
-      zIndex: -2,
-      bottom: 'auto',
-      height: {
-        xs: `calc(100% - ${RABICHO.xs}px)`,
-        md: `calc(100% - ${RABICHO.md}px)`,
-      },
-      filter: escuro ? 'brightness(.68) saturate(1.12)' : 'none',
+      zIndex: -1,
+      filter: FILTRO_DA_CAPA_COM_TEXTO,
       // anda mais devagar que a página
       ...comARolagem('descerDevagar', '0px 600px', 'scroll()'),
-    },
-    /** Fechado do lado do texto, aberto do lado em que a foto aparece */
-    veu: {
-      position: 'absolute',
-      zIndex: -1,
-      inset: 0,
-      backgroundImage: {
-        xs: `linear-gradient(${sombra(70)}, ${sombra(84)} 24%)`,
-        md: `linear-gradient(90deg, ${sombra(86)}, ${sombra(78)} 28%, ${sombra(46)} 44%, ${sombra(14)} 58%, transparent 68%)`,
-      },
-      // o pé da foto já é a cor do fundo que vem depois dela
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        inset: '0 0 auto',
-        height: {
-          xs: `calc(100% - ${RABICHO.xs}px)`,
-          md: `calc(100% - ${RABICHO.md}px)`,
-        },
-        backgroundImage: `linear-gradient(transparent 48%, ${sombra(16)} 60%, ${sombra(53)} 74%, ${sombra(87)} 88%, ${fundo} 99%)`,
-      },
-      '&::before': {
-        content: '""',
-        position: 'absolute',
-        inset: 'auto 0 0',
-        height: { xs: RABICHO.xs + 1, md: RABICHO.md + 1 },
-        backgroundColor: fundo,
-      },
     },
     rasgo: {
       position: 'absolute',
@@ -165,8 +115,7 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
       objectFit: 'contain',
       objectPosition: '0 0',
       mb: { xs: 2, md: 3 },
-      // no claro, o fio escuro em volta segura a logo branca
-      filter: `${escuro ? '' : 'drop-shadow(0 0 1px rgba(0, 0, 0, .7)) '}drop-shadow(0 4px 14px rgba(0, 0, 0, .5))`,
+      filter: 'drop-shadow(0 4px 14px rgba(0, 0, 0, .5))',
     },
     selos: {
       display: 'flex',
@@ -178,7 +127,7 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
         py: 0.5,
         borderRadius: 99,
         border: '1px solid rgba(255, 255, 255, .5)',
-        backgroundColor: `rgba(10, 6, 16, ${escuro ? 0.5 : 0.72})`,
+        backgroundColor: 'rgba(10, 6, 16, .5)',
         color: '#fff',
         fontSize: 14,
         fontWeight: 600,
@@ -254,13 +203,12 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
           sx={{
             ...styles.foto,
             position: 'absolute',
-            inset: '0 0 auto',
+            inset: 0,
             filter: 'none',
             backgroundImage: FUNDO_SEM_CAPA,
           }}
         />
       )}
-      <Box sx={styles.veu} />
       <Box aria-hidden sx={styles.rasgo} />
       <Box sx={styles.acoes}>{acoes}</Box>
 

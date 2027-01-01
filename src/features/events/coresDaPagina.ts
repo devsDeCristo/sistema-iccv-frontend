@@ -19,8 +19,8 @@ import { CoresDoEvento, ehCorHex, paraHex } from '../admin/events/eventColors';
  *   cima de cada fundo;
  * - `--titulo`: a cor primária escrita na página.
  *
- * As partes escuras nos dois temas (a chamada do fim, a barra de baixo) usam outra
- * versão, a de `coresNaCapa`.
+ * O que fica no escuro nos dois temas (a capa, o convite do fim, a barra de baixo) usa
+ * outra versão, a de `coresNaCapa`.
  */
 
 const BRANCO = '#FFFFFF';
