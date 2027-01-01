@@ -110,6 +110,11 @@ export function setStoredUser(user: Partial<User> | null) {
  */
 export function iniciarSessao(accessToken: string, user: Partial<User>) {
   CHAVES_DO_CADASTRO.forEach((key) => sessionStorage.removeItem(key));
+  // o motivo da queda da sessão anterior não é desta: guardado, o login o
+  // mostraria quando a pessoa saísse por conta própria
+  [EXPIRED_KEY, BLOQUEADA_KEY, ENCERRADA_KEY].forEach((key) =>
+    sessionStorage.removeItem(key)
+  );
   // nada do que a conta anterior abriu nesta aba fica no cache
   queryClient.clear();
   localStorage.setItem('access_token', accessToken);

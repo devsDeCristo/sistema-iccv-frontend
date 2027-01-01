@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useEffect } from 'react';
 // import { setBearerToken } from '../../config/lib/axios/api-client';
@@ -15,6 +15,7 @@ import { TelaDeEntrada } from '../../features/login/components/telaDeEntrada';
 
 function Login() {
   const navigate = useNavigate();
+  const { key } = useLocation();
 
   useEffect(() => {
     // quem chegou aqui por sessão vencida merece saber o motivo: o redirect
@@ -34,7 +35,9 @@ function Login() {
     } else if (expirou) {
       toast.info('Sua sessão expirou. Entre novamente para continuar.');
     }
-  }, []);
+    // com um token vencido, o efeito de baixo sai daqui e o loader devolve para
+    // cá sem remontar a tela: só a `key` da rota muda
+  }, [key]);
 
   useEffect(() => {
     const permission = usePermission();
