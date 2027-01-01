@@ -64,6 +64,7 @@ function Placar({
       py: { md: 0.5 },
       borderRadius: 99,
       backgroundColor: { md: 'rgba(10, 6, 16, .62)' },
+      color: { md: '#fff' },
       fontSize: 14,
       fontWeight: 600,
     },

@@ -184,7 +184,7 @@ function EventsDetails() {
   const situacao = useIngressosDoEvento(event);
   const minha = useMinhaInscricao(event, userId);
   const { isSuperAdmin, perfilNaIgreja } = useRole();
-  useBarraNaCapa(logado && !!event);
+  useBarraNaCapa(logado && !!event, !escuro);
 
   /**
    * Admin da igreja dona deste evento: chega pelo mesmo link que todo mundo, e

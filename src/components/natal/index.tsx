@@ -7,7 +7,7 @@ import { keyframes } from '@emotion/react';
  * na barra do topo, Estrela de Belém sobre a logo, neve e a estrela-guia dos
  * Magos cruzando a tela. Cores tradicionais de Natal, não as do tema.
  *
- * Vale do 1º de dezembro ao Dia de Reis (6/1), pela data do navegador; fora
+ * Vale de 1º a 31 de dezembro, pela data do navegador; fora
  * disso nada é desenhado. Tudo em `memo`: a barra se redesenha a toda hora, e
  * estes enfeites não mudam. A frase da estrela acompanha o tempo litúrgico.
  */
@@ -17,10 +17,8 @@ function fraseDeNatal(hoje = new Date()): string | null {
   if (mes === 11 && dia < 25) return 'Preparai o caminho do Senhor (Mc 1,3)';
   if (mes === 11 && dia < 31)
     return 'Hoje vos nasceu o Salvador, que é o Cristo Senhor (Lc 2,11)';
-  if ((mes === 11 && dia === 31) || (mes === 0 && dia === 1))
+  if (mes === 11)
     return 'Feliz Ano Novo! O Senhor te abençoe e te guarde (Nm 6,24)';
-  if (mes === 0 && dia <= 6)
-    return 'Vimos a sua estrela no Oriente e viemos adorá-lo (Mt 2,2)';
   return null;
 }
 

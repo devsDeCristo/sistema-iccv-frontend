@@ -19,7 +19,7 @@ import { CoresDoEvento, ehCorHex, paraHex } from '../admin/events/eventColors';
  *   cima de cada fundo;
  * - `--titulo`: a cor primária escrita na página.
  *
- * As partes escuras nos dois temas (a capa, a chamada do fim) usam outra
+ * As partes escuras nos dois temas (a chamada do fim, a barra de baixo) usam outra
  * versão, a de `coresNaCapa`.
  */
 
@@ -39,7 +39,12 @@ export function mistura(uma: string, outra: string, parte: number) {
 }
 
 /** Leva a cor em direção a `para` até ter o contraste pedido com o fundo */
-export function ateLer(cor: string, fundo: string, para: string, minimo: number) {
+export function ateLer(
+  cor: string,
+  fundo: string,
+  para: string,
+  minimo: number
+) {
   let atual = cor;
   for (
     let parte = 1;
@@ -129,7 +134,7 @@ const variaveis = (cores: {
   '--titulo': cores.titulo,
 });
 
-/** A paleta em cima do escuro: a capa nos dois temas e a página no escuro */
+/** A paleta em cima do escuro: as faixas escuras dos dois temas e a página no escuro */
 export function coresNaCapa(paleta?: Paleta) {
   const cadastro = asTresCores(paleta);
   const primaria = avivar(cadastro.primaria, CARVAO, 4.6);
@@ -158,7 +163,7 @@ export function coresDaPagina(paleta: Paleta | undefined, escuro: boolean) {
     : ateLer(cadastro.primaria, PAPEL_CLARO, PRETO, 4.8);
   return {
     ...naCapa,
-    /** a mesma, para os papéis brancos que ficam por cima da capa */
+    /** a mesma, para os papéis brancos da contagem */
     '--tituloNoPapel': titulo,
     ...variaveis({
       primaria: semPrimaria

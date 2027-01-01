@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { CARVAO } from '../../../../themes/cores';
 import { EventDetails } from '../../../admin/events/types';
-import { coresNaCapa } from '../../coresDaPagina';
+import { coresDaPagina } from '../../coresDaPagina';
 import { CapaDoEvento } from '../capaDoEvento';
 import {
   anima,
@@ -12,16 +12,12 @@ import {
   rasgoQueCorre,
 } from './estilos';
 
-/** O carvão da capa com a transparência pedida (0 a 100) */
-const sombra = (parte: number) =>
-  `color-mix(in srgb, ${CARVAO} ${parte}%, transparent)`;
-
-/** Quanto do escuro continua embaixo do texto, por trás das fichas */
+/** Quanto do fundo continua embaixo do texto, por trás das fichas */
 const RABICHO = { xs: 196, md: 206 };
-/** As fichas sobem esse tanto por cima do escuro */
+/** As fichas sobem esse tanto por cima do fundo */
 export const SUBIDA_DAS_FICHAS = 40;
 
-/** O escuro vira página aos poucos: em curva, a emenda não aparece */
+/** O fundo vira página aos poucos: em curva, a emenda não aparece */
 const some = (altura: number, entra: number) => {
   const total = altura + entra;
   const paradas = Array.from({ length: 14 }, (_, i) => {
@@ -55,7 +51,13 @@ interface CapaDaPaginaProps {
 
 /** A abertura da página: a capa do evento de ponta a ponta, com o nome dele */
 function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
-  const escuro = useTheme().palette.mode === 'dark';
+  const { palette } = useTheme();
+  const escuro = palette.mode === 'dark';
+  /** A foto some nesta cor: o carvão no escuro, a própria página no claro */
+  const fundo = escuro ? CARVAO : palette.background.default;
+  /** O fundo com a transparência pedida (0 a 100) */
+  const sombra = (parte: number) =>
+    `color-mix(in srgb, ${fundo} ${parte}%, transparent)`;
   const { data, name, type, status } = event;
   const comprido = name.length > NOME_COMPRIDO;
   const frase = data?.shortDescription?.trim();
@@ -63,7 +65,7 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
 
   const styles = {
     capa: {
-      ...coresNaCapa(data?.colors),
+      ...coresDaPagina(data?.colors, escuro),
       position: 'relative',
       isolation: 'isolate',
       overflow: 'hidden',
@@ -81,8 +83,8 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
         xs: `-${RABICHO.xs + SUBIDA_DAS_FICHAS}px`,
         md: `-${RABICHO.md + SUBIDA_DAS_FICHAS}px`,
       },
-      backgroundColor: CARVAO,
-      color: '#fff',
+      backgroundColor: fundo,
+      color: 'text.primary',
       ...some(RABICHO.xs, 62),
       '@media (min-width: 900px)': some(RABICHO.md, 92),
     },
@@ -90,23 +92,23 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
       zIndex: -2,
       bottom: 'auto',
       height: {
-        xs: `calc(100% - ${escuro ? 0 : RABICHO.xs}px)`,
-        md: `calc(100% - ${escuro ? 0 : RABICHO.md}px)`,
+        xs: `calc(100% - ${RABICHO.xs}px)`,
+        md: `calc(100% - ${RABICHO.md}px)`,
       },
-      filter: 'brightness(.68) saturate(1.12)',
+      filter: escuro ? 'brightness(.68) saturate(1.12)' : 'none',
       // anda mais devagar que a página
       ...comARolagem('descerDevagar', '0px 600px', 'scroll()'),
     },
-    /** Escuro do lado do texto, aberto do lado em que a foto aparece */
+    /** Fechado do lado do texto, aberto do lado em que a foto aparece */
     veu: {
       position: 'absolute',
       zIndex: -1,
       inset: 0,
       backgroundImage: {
         xs: `linear-gradient(${sombra(70)}, ${sombra(84)} 24%)`,
-        md: `linear-gradient(90deg, ${sombra(86)}, ${sombra(82)} 40%, ${sombra(57)} 56%, ${sombra(27)} 72%, ${sombra(8)})`,
+        md: `linear-gradient(90deg, ${sombra(86)}, ${sombra(78)} 28%, ${sombra(46)} 44%, ${sombra(14)} 58%, transparent 68%)`,
       },
-      // o pé da foto já é a cor do escuro que vem depois dela
+      // o pé da foto já é a cor do fundo que vem depois dela
       '&::after': {
         content: '""',
         position: 'absolute',
@@ -115,14 +117,14 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
           xs: `calc(100% - ${RABICHO.xs}px)`,
           md: `calc(100% - ${RABICHO.md}px)`,
         },
-        backgroundImage: `linear-gradient(transparent 30%, ${sombra(16)} 46%, ${sombra(53)} 64%, ${sombra(87)} 82%, ${CARVAO} 97%)`,
+        backgroundImage: `linear-gradient(transparent 48%, ${sombra(16)} 60%, ${sombra(53)} 74%, ${sombra(87)} 88%, ${fundo} 99%)`,
       },
       '&::before': {
         content: '""',
         position: 'absolute',
         inset: 'auto 0 0',
         height: { xs: RABICHO.xs + 1, md: RABICHO.md + 1 },
-        backgroundColor: CARVAO,
+        backgroundColor: fundo,
       },
     },
     rasgo: {
@@ -163,7 +165,8 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
       objectFit: 'contain',
       objectPosition: '0 0',
       mb: { xs: 2, md: 3 },
-      filter: 'drop-shadow(0 4px 14px rgba(0, 0, 0, .5))',
+      // no claro, o fio escuro em volta segura a logo branca
+      filter: `${escuro ? '' : 'drop-shadow(0 0 1px rgba(0, 0, 0, .7)) '}drop-shadow(0 4px 14px rgba(0, 0, 0, .5))`,
     },
     selos: {
       display: 'flex',
@@ -175,7 +178,8 @@ function CapaDaPagina({ event, acoes, children, aoLado }: CapaDaPaginaProps) {
         py: 0.5,
         borderRadius: 99,
         border: '1px solid rgba(255, 255, 255, .5)',
-        backgroundColor: 'rgba(10, 6, 16, .5)',
+        backgroundColor: `rgba(10, 6, 16, ${escuro ? 0.5 : 0.72})`,
+        color: '#fff',
         fontSize: 14,
         fontWeight: 600,
         lineHeight: 1.35,

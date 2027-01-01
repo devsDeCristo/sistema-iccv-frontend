@@ -32,18 +32,18 @@ A página abre também sem sessão: é o link que se divulga. A rota fica fora d
 
 ## Cores do evento
 
-`coresDaPagina(paleta, escuro)` (`src/features/events/coresDaPagina.ts`) transforma `event.data.colors` em variáveis CSS (`--primaria`, `--secundaria`, `--terciaria`, a cor do texto em cima de cada uma e `--titulo`, a primária ajustada até dar para ler no fundo da página). Os componentes só usam as variáveis. Sem paleta cadastrada, valem as cores do Purim. As partes sempre escuras (capa, convite do fim e barra de baixo) usam `coresNaCapa`.
+`coresDaPagina(paleta, escuro)` (`src/features/events/coresDaPagina.ts`) transforma `event.data.colors` em variáveis CSS (`--primaria`, `--secundaria`, `--terciaria`, a cor do texto em cima de cada uma e `--titulo`, a primária ajustada até dar para ler no fundo da página). Os componentes só usam as variáveis. Sem paleta cadastrada, valem as cores do Purim. As partes sempre escuras (convite do fim e barra de baixo) usam `coresNaCapa`.
 
 ## Capa
 
-- **Fundo:** `event.data.coverUrl` à direita, escurecida do lado do texto. Sem capa, um clarão e círculos nas cores do evento.
+- **Fundo:** `event.data.coverUrl` à direita, coberta do lado do texto e no pé pela cor de fundo do tema: o carvão no escuro, a cor da página no claro, com o texto escuro. A prévia do cadastro (`previaDaPagina.tsx`) repete isso. Sem capa, um clarão e círculos nas cores do evento.
 - **Logo:** `event.data.logoUrl`, opcional. No celular do visitante ela sobe até a altura do Compartilhar, porque não há Voltar do lado dela.
 - **Selos:** o tipo do evento (o tipo Outro não ganha selo) e "Evento de teste" quando `event.status === 'TEST'`.
 - **Nome:** acima de 24 letras sai numa letra menor. A frase curta some quando repete o nome.
 - **Contagem (`Contagem`):** "Começa em", segundo a segundo; "Inscrições abrem em" enquanto nenhum grupo abriu e há data marcada; "Acontecendo agora, dia 2 de 3"; ou "Aconteceu em". O relógio é um componente à parte, para só ele se redesenhar a cada segundo.
 - **Voltar:** leva a `/home`; só para quem está logado.
 - **Atalhos do admin:** "Editar evento" e "Ver no painel", para super admin, dev e admin da igreja dona do evento.
-- **Barra do topo por cima da capa:** com sessão, a barra fica transparente enquanto a capa está no alto e volta ao fundo de sempre quando a página rola (`useBarraNaCapa`, ver `docs/layout-e-navegacao.md`).
+- **Barra do topo por cima da capa:** com sessão, a barra fica transparente (ícones brancos no escuro e escuros no claro) enquanto a capa está no alto e volta ao fundo de sempre quando a página rola (`useBarraNaCapa`, ver `docs/layout-e-navegacao.md`).
 - **Largura:** o conteúdo vai até `LARGURA_DA_PAGINA_DO_EVENTO` (1240px, em `src/features/events/utils.ts`). A barra do visitante e a prévia da capa no formulário do evento usam a mesma constante.
 
 ## Fichas

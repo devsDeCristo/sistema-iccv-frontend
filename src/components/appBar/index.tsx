@@ -100,7 +100,8 @@ export default function MenuAppBar({
   const theme = useTheme();
   const barra = useBarraDoTopo();
   const naCapa = barra?.naCapa;
-  const transparente = naCapa === 'transparente';
+  const capaEscura = naCapa === 'transparente';
+  const transparente = capaEscura || naCapa === 'clara';
   // o visitante só está na página do evento: é a capa dele que a janela mostra
   const eventoAberto = useMatch('/eventos/:id')?.params.id ?? '';
   const { data: evento } = useEventoPublico(eventoAberto, visitante);
@@ -139,9 +140,18 @@ export default function MenuAppBar({
         transition: 'background-color .25s, color .25s',
       }),
       ...(transparente && {
-        color: '#fff',
         backgroundColor: 'transparent',
         borderBottomColor: 'transparent',
+      }),
+      ...(naCapa === 'clara' && {
+        // ícone escuro direto na foto, que também pode ser escura
+        '& svg': {
+          filter:
+            'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px rgba(255, 255, 255, .9))',
+        },
+      }),
+      ...(capaEscura && {
+        color: '#fff',
         // os ícones ficam direto na foto
         '& svg': { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, .55))' },
       }),
@@ -276,10 +286,7 @@ export default function MenuAppBar({
           disabled={visitante}
           onClick={() => navigate(isAdminRoute ? '/admin/inicio' : '/home')}
         >
-          <Marca
-            altura={26}
-            sx={transparente ? { color: '#fff' } : undefined}
-          />
+          <Marca altura={26} sx={capaEscura ? { color: '#fff' } : undefined} />
           <EstrelaDeBelem />
         </ButtonBase>
 

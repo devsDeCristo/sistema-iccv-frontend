@@ -14,9 +14,10 @@ type Vaga = HTMLElement | null;
 /**
  * A página que começa por uma capa de ponta a ponta (a do evento) sobe por
  * trás da barra: transparente enquanto a capa está no topo e com o fundo de
- * sempre depois que a página rola. Nulo nas outras páginas.
+ * sempre depois que a página rola. `clara` é a transparente em cima de uma capa
+ * clara, com os ícones escuros. Nulo nas outras páginas.
  */
-type BarraNaCapa = 'transparente' | 'cheia' | null;
+type BarraNaCapa = 'transparente' | 'clara' | 'cheia' | null;
 
 const BarraDoTopoContext = createContext<{
   vaga: Vaga;
@@ -52,7 +53,7 @@ export const useBarraDoTopo = () => useContext(BarraDoTopoContext);
 const FOLGA = 8;
 
 /** Põe a barra do topo por cima da página, enquanto ela estiver aberta */
-export function useBarraNaCapa(ligada: boolean) {
+export function useBarraNaCapa(ligada: boolean, clara = false) {
   const setNaCapa = useBarraDoTopo()?.setNaCapa;
 
   useEffect(() => {
@@ -60,12 +61,14 @@ export function useBarraNaCapa(ligada: boolean) {
     if (!ligada || !setNaCapa || !area) return;
 
     const olhar = () =>
-      setNaCapa(area.scrollTop > FOLGA ? 'cheia' : 'transparente');
+      setNaCapa(
+        area.scrollTop > FOLGA ? 'cheia' : clara ? 'clara' : 'transparente'
+      );
     olhar();
     area.addEventListener('scroll', olhar, { passive: true });
     return () => {
       area.removeEventListener('scroll', olhar);
       setNaCapa(null);
     };
-  }, [ligada, setNaCapa]);
+  }, [ligada, clara, setNaCapa]);
 }

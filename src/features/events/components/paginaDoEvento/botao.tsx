@@ -99,6 +99,8 @@ function BotaoDoEvento({
       '&:hover, &.Mui-focusVisible': {
         color: cores.icone,
         transform: 'translateY(-2px)',
+        // a bolinha cobre o fundo: sem o contorno, o botão some na capa escura
+        ...(iconeNoFim && { boxShadow: `0 0 0 2px ${cores.fundo}` }),
       },
       '&.Mui-focusVisible': {
         outline: '3px solid',
