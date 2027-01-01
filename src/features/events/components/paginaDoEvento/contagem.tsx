@@ -34,6 +34,9 @@ function diasDoEvento(inicio: dayjs.Dayjs, fim: dayjs.Dayjs) {
     : `${inicio.format('DD/MM')} a ${fim.format('DD/MM')}`;
 }
 
+/** Atrás do que fica direto na foto da capa */
+const FUNDO_ESCURO = 'rgba(10, 6, 16, .62)';
+
 /** Um rótulo e os quadros com número grande embaixo dele */
 function Placar({
   rotulo,
@@ -46,41 +49,34 @@ function Placar({
   quadros: string[][];
 }) {
   const styles = {
-    placar: {
-      display: { xs: 'flex', md: 'block' },
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: '4px 12px',
-      flexShrink: 0,
-    },
     rotulo: {
       display: 'flex',
       alignItems: 'center',
       gap: 1,
       width: 'max-content',
       ml: { md: 'auto' },
-      mb: { md: 1.25 },
-      px: { md: 1.5 },
-      py: { md: 0.5 },
+      mb: 1.25,
+      px: 1.5,
+      py: 0.5,
       borderRadius: 99,
-      backgroundColor: { md: 'rgba(10, 6, 16, .62)' },
-      color: { md: '#fff' },
+      backgroundColor: FUNDO_ESCURO,
+      color: '#fff',
       fontSize: 14,
       fontWeight: 600,
     },
     quadros: {
       display: 'flex',
       justifyContent: { md: 'flex-end' },
-      gap: { xs: 1.5, md: 1 },
+      gap: 1,
     },
     quadro: (theme: { palette: { mode: string } }) => ({
-      display: { xs: 'flex', md: 'block' },
-      alignItems: 'baseline',
-      gap: 0.5,
-      minWidth: { md: 68 },
-      px: { md: 1 },
-      pt: { md: 1.5 },
-      pb: { md: 1.25 },
+      boxSizing: 'border-box',
+      // no celular encolhem, para os quatro caberem numa linha
+      flex: { xs: '0 1 84px', md: 'none' },
+      minWidth: { md: 84 },
+      px: 1,
+      pt: 1.5,
+      pb: 1.25,
       borderRadius: '12px',
       textAlign: 'center',
       whiteSpace: 'nowrap',
@@ -89,27 +85,31 @@ function Placar({
       '& b': {
         display: 'block',
         fontFamily: LETRA_DE_CARTAZ,
-        fontSize: { xs: 24, md: 30 },
+        fontSize: 30,
         fontWeight: 900,
         lineHeight: 0.9,
         fontVariantNumeric: 'tabular-nums',
-        color: 'var(--titulo)',
+        color:
+          theme.palette.mode === 'dark'
+            ? 'var(--titulo)'
+            : 'var(--tituloNoPapel)',
       },
-      // na tela grande, cada número num papel: branco ou de vidro
-      '@media (min-width: 900px)':
-        theme.palette.mode === 'dark'
-          ? { border: '1px solid rgba(255, 255, 255, .22)' }
-          : {
-              backgroundColor: '#fff',
-              color: '#4A4452',
-              boxShadow: '0 10px 26px -14px rgba(0, 0, 0, .55)',
-              '& b': { fontSize: 30, color: 'var(--tituloNoPapel)' },
-            },
+      // cada número num papel: branco ou de vidro
+      ...(theme.palette.mode === 'dark'
+        ? {
+            border: '1px solid rgba(255, 255, 255, .22)',
+            backgroundColor: FUNDO_ESCURO,
+          }
+        : {
+            backgroundColor: '#fff',
+            color: '#4A4452',
+            boxShadow: '0 10px 26px -14px rgba(0, 0, 0, .55)',
+          }),
     }),
   };
 
   return (
-    <Box sx={styles.placar}>
+    <Box sx={{ flexShrink: 0 }}>
       <Box sx={styles.rotulo}>
         {aoVivo && (
           <PontoAoVivo

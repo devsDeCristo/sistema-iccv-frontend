@@ -77,13 +77,16 @@ function Ficha({
       backgroundColor: cor,
       color: sobre,
       '& svg': { fontSize: { xs: 14, md: 18 } },
-      // no celular as fichas são estreitas: o ícone sai da frente do texto
+      // no celular as fichas são estreitas: o ícone divide a linha do rótulo,
+      // e o valor fica com a largura toda
       position: { xs: 'absolute', md: 'static' },
-      top: 8,
-      right: 8,
+      top: 10,
+      right: 10,
     },
     rotulo: {
-      display: 'block',
+      display: 'flex',
+      alignItems: 'center',
+      minHeight: { xs: 24, md: 0 },
       fontSize: 12,
       fontWeight: 600,
       lineHeight: 1.3,
@@ -107,7 +110,11 @@ function Ficha({
         <Box component="span" sx={styles.rotulo}>
           {rotulo}
         </Box>
-        <Box component="strong" sx={{ ...letraDoValor, fontSize: 18 }}>
+        <Box
+          component="strong"
+          // em duas linhas parecidas: o ano não sobra sozinho embaixo
+          sx={{ ...letraDoValor, fontSize: 18, textWrap: 'balance' }}
+        >
           {valor}
         </Box>
         {apoio && (

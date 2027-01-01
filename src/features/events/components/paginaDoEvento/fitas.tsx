@@ -37,7 +37,8 @@ function Fitas({ frente, tras, trocadas = false }: FitasProps) {
   const styles = {
     fitas: {
       position: 'relative',
-      zIndex: 2,
+      // abaixo da barra do topo, que é 2
+      zIndex: 1,
       height: { xs: 70, md: 102 },
       overflow: 'clip',
       // inclinadas, elas passam da altura do lugar delas

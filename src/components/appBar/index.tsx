@@ -128,7 +128,8 @@ export default function MenuAppBar({
       backgroundColor: 'background.default',
       backgroundImage: 'none',
       borderBottom: {
-        xs: `1px solid ${theme.palette.divider}`,
+        // some aqui, e não no `transparente`: a regra por largura ganharia dele
+        xs: `1px solid ${transparente ? 'transparent' : theme.palette.divider}`,
         lg: visitante ? `1px solid ${theme.palette.divider}` : 0,
       },
       // ancora o pisca-pisca de Natal, que fica no alto da barra
@@ -141,7 +142,6 @@ export default function MenuAppBar({
       ...(transparente && {
         color: '#fff',
         backgroundColor: 'transparent',
-        borderBottomColor: 'transparent',
         // os ícones ficam direto na foto
         '& svg': { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, .55))' },
       }),
