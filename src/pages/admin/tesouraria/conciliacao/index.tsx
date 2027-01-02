@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Button } from '@mui/material';
 import {
   AccountBalanceOutlined,
@@ -8,16 +8,13 @@ import {
   Link as LinkIcon,
   MoneyOff,
   Sync,
+  UploadFileOutlined,
 } from '@mui/icons-material';
-import { format, startOfMonth } from 'date-fns';
 import { toast } from 'react-toastify';
 
 import { PageStyle } from '../../../../components/pageStyle';
 import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
-import {
-  Intervalo,
-  SeletorDeIntervalo,
-} from '../../../../components/seletorDeIntervalo';
+import { SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
 import { formatCurrency } from '../../../../utils';
 import {
   ABAS_DA_ADMINISTRATIVA,
@@ -29,6 +26,8 @@ import { ResumoEmFaixa } from '../../../../features/admin/tesouraria/components/
 import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
 import { EsqueletoDoDiff } from '../../../../features/admin/tesouraria/components/diff/esqueletoDoDiff';
 import { larguraDoPeriodo } from '../../../../features/admin/tesouraria/components/estilos';
+import { ModalExtrato } from '../../../../features/admin/tesouraria/components/modalExtrato';
+import { usePeriodoDaTesouraria } from '../../../../features/admin/tesouraria/filtros';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetPluggy } from '../../../../features/settings/integrations/api';
 import {
@@ -36,6 +35,7 @@ import {
   useConciliarSugeridos,
   useDesfazerConciliacao,
   useGetConciliacao,
+  useGetContas,
   useImportarDoBanco,
   useNaoConstaNoBanco,
 } from '../../../../features/admin/tesouraria/api';
@@ -44,11 +44,10 @@ import {
   ParMarcado,
 } from '../../../../features/admin/tesouraria/components/diffDaConciliacao';
 
-const dia = (data: Date) => format(data, 'yyyy-MM-dd');
 const NENHUM: ParMarcado = { banco: null, manual: null };
 
 /**
- * Conciliação: o extrato do banco (Pluggy) contra o que foi lançado à mão.
+ * Conciliação: o extrato do banco (arquivo ou Pluggy) contra o que foi lançado à mão.
  * O banco é a fonte, e o lançamento manual fica para o que o banco não vê
  * (o dinheiro em espécie). O mesmo dinheiro nos dois lados se concilia: o
  * par conta uma vez nos totais. O sistema sugere os pares (mesmo valor, datas
@@ -59,17 +58,8 @@ function Conciliacao() {
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
 
-  const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
-    de: startOfMonth(new Date()),
-    ate: new Date(),
-  }));
-  const periodo = useMemo(
-    () => ({
-      de: dia(intervalo.de ?? startOfMonth(new Date())),
-      ate: dia(intervalo.ate ?? new Date()),
-    }),
-    [intervalo]
-  );
+  const { periodo, intervalo, setIntervalo } = usePeriodoDaTesouraria();
+  const [importandoArquivo, setImportandoArquivo] = useState(false);
   const [marcado, setMarcado] = useState<ParMarcado>(NENHUM);
   const { banco: bancoMarcado, manual: manualMarcado } = marcado;
 
@@ -78,6 +68,7 @@ function Conciliacao() {
     periodo
   );
   const { data: pluggy } = useGetPluggy(churchId);
+  const { data: contas = [] } = useGetContas(churchId);
   const importar = useImportarDoBanco();
   const conciliar = useConciliar();
   const conciliarSugeridos = useConciliarSugeridos();
@@ -91,6 +82,7 @@ function Conciliacao() {
     naoConsta.isLoading;
   const temBanco = !!pluggy?.integracao?.enabled;
   const resumo = data?.resumo;
+  const nadaDoBanco = !!data && data.linhas.every((l) => !l.banco);
   const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
 
   const parear = (bancoId: string, manualId: string) =>
@@ -148,6 +140,14 @@ function Conciliacao() {
                   {importar.isLoading ? 'Importando…' : 'Importar do banco'}
                 </Button>
               )}
+              <Button
+                variant="outlined"
+                size="large"
+                startIcon={<UploadFileOutlined />}
+                onClick={() => setImportandoArquivo(true)}
+              >
+                Importar extrato
+              </Button>
               <Button
                 variant="contained"
                 size="large"
@@ -236,10 +236,11 @@ function Conciliacao() {
             ]}
           />
 
-          {!temBanco && pluggy && (
+          {nadaDoBanco && !temBanco && (
             <Alert severity="info" sx={{ mb: 2 }}>
-              A igreja não tem banco conectado: o extrato chega pela Pluggy, em
-              Configurações › Integrações.
+              Ainda não há extrato do banco neste período. No Cora, use
+              “Importar extrato”, aqui em cima. Os outros bancos chegam pela
+              Pluggy, em Configurações › Integrações.
             </Alert>
           )}
 
@@ -275,6 +276,19 @@ function Conciliacao() {
                   naoConsta: marcar,
                 })
               }
+            />
+          )}
+
+          {churchId && (
+            <ModalExtrato
+              open={importandoArquivo}
+              churchId={churchId}
+              contas={contas}
+              onClose={() => setImportandoArquivo(false)}
+              onImportado={(novo) => {
+                setIntervalo(novo);
+                setMarcado(NENHUM);
+              }}
             />
           )}
 

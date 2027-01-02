@@ -9,17 +9,13 @@ import {
   UploadFileOutlined,
   VolunteerActivismOutlined,
 } from '@mui/icons-material';
-import { format, startOfMonth } from 'date-fns';
 import { toast } from 'react-toastify';
 
 import { IconeNovo } from '../../../../components/iconeNovo';
 import { PageStyle } from '../../../../components/pageStyle';
 import { CampoDeBusca } from '../../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
-import {
-  Intervalo,
-  SeletorDeIntervalo,
-} from '../../../../components/seletorDeIntervalo';
+import { SeletorDeIntervalo } from '../../../../components/seletorDeIntervalo';
 import { formatCurrency } from '../../../../utils';
 import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/components/abasDaTesouraria';
 import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
@@ -43,6 +39,12 @@ import {
   ABAS_DA_ADMINISTRATIVA,
   FAIXA_DA_ADMINISTRATIVA,
 } from '../../../../features/admin/tesouraria/constants';
+import {
+  FiltrosDaTabela,
+  SEM_FILTRO,
+  useFiltrosDosLancamentos,
+  usePeriodoDaTesouraria,
+} from '../../../../features/admin/tesouraria/filtros';
 import { ListaDeLancamentos } from '../../../../features/admin/tesouraria/components/listaDeLancamentos';
 import { ModalExtrato } from '../../../../features/admin/tesouraria/components/modalExtrato';
 import { ModalLancamento } from '../../../../features/admin/tesouraria/components/modalLancamento';
@@ -61,39 +63,36 @@ const larguraDoFiltro = {
   maxWidth: { lg: 180 },
 };
 
-const dia = (data: Date) => format(data, 'yyyy-MM-dd');
-
 /**
  * O livro-caixa da igreja: entradas e saídas do período, manuais e as que
  * vieram do extrato do banco, pela Pluggy ou por arquivo.
  *
- * Os cards dizem o período inteiro; os filtros recortam só a tabela.
+ * Os cards dizem o período inteiro; os filtros recortam só a tabela. Período e
+ * filtros ficam guardados no navegador (`filtros.ts`).
  */
 function Lancamentos() {
   // a tesouraria também usa: é a tela dela
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
 
-  // abre no mês corrente, até hoje
-  const [intervalo, setIntervalo] = useState<Intervalo>(() => ({
-    de: startOfMonth(new Date()),
-    ate: new Date(),
-  }));
-  const [tipo, setTipo] = useState<TipoDeLancamento | ''>('');
-  const [categoria, setCategoria] = useState<Categoria | ''>('');
-  const [origem, setOrigem] = useState<OrigemDoLancamento | ''>('');
-  const [conciliacao, setConciliacao] = useState<
-    'conciliado' | 'pendente' | ''
-  >('');
-  const [pendencia, setPendencia] = useState<Pendencia | ''>('');
-  const [contaId, setContaId] = useState('');
-  const [busca, setBusca] = useState('');
+  const { periodo, intervalo, setIntervalo } = usePeriodoDaTesouraria();
+  const [filtrosDaTabela, setFiltrosDaTabela] = useFiltrosDosLancamentos();
+  const { tipo, categoria, origem, conciliacao, pendencia, busca } =
+    filtrosDaTabela;
+  const filtrar = (novos: Partial<FiltrosDaTabela>) =>
+    setFiltrosDaTabela((atuais) => ({ ...atuais, ...novos }));
   // a busca vai para o servidor: espera a pessoa parar de digitar
-  const [buscaEnviada, setBuscaEnviada] = useState('');
+  const [buscaEnviada, setBuscaEnviada] = useState(busca.trim());
   useEffect(() => {
     const id = setTimeout(() => setBuscaEnviada(busca.trim()), 350);
     return () => clearTimeout(id);
   }, [busca]);
+
+  const { data: contas = [] } = useGetContas(churchId);
+  // a conta guardada pode ser de outra igreja, ou ter sido apagada
+  const contaId = contas.some((c) => c.id === filtrosDaTabela.contaId)
+    ? filtrosDaTabela.contaId
+    : '';
 
   const [editando, setEditando] = useState<Lancamento | null>(null);
   const [criando, setCriando] = useState(false);
@@ -103,8 +102,7 @@ function Lancamentos() {
 
   const filtros = useMemo(
     () => ({
-      de: dia(intervalo.de ?? startOfMonth(new Date())),
-      ate: dia(intervalo.ate ?? new Date()),
+      ...periodo,
       ...(tipo ? { type: tipo } : {}),
       ...(categoria ? { category: categoria } : {}),
       ...(origem ? { source: origem } : {}),
@@ -114,7 +112,7 @@ function Lancamentos() {
       ...(buscaEnviada ? { busca: buscaEnviada } : {}),
     }),
     [
-      intervalo,
+      periodo,
       tipo,
       categoria,
       origem,
@@ -134,7 +132,6 @@ function Lancamentos() {
     new Date().getFullYear()
   );
   const { data: pluggy } = useGetPluggy(churchId);
-  const { data: contas = [] } = useGetContas(churchId);
   const importar = useImportarDoBanco();
   const confirmar = useConfirmarDizimos();
   const remover = useRemoverLancamento();
@@ -148,15 +145,17 @@ function Lancamentos() {
   const sugeridosNaTela = (data?.lancamentos ?? []).filter((l) => l.aConfirmar);
 
   /** Mostra só os sugeridos, sem outro filtro escondendo algum */
-  const verSugeridos = () => {
-    setTipo('');
-    setCategoria('');
-    setOrigem('');
-    setConciliacao('');
-    setContaId('');
-    setBusca('');
-    setPendencia('dizimo');
-  };
+  const verSugeridos = () =>
+    setFiltrosDaTabela({ ...SEM_FILTRO, pendencia: 'dizimo' });
+  const temFiltro = !!(
+    tipo ||
+    categoria ||
+    origem ||
+    conciliacao ||
+    pendencia ||
+    contaId ||
+    busca
+  );
 
   const confirmarDizimos = (lancamentos: Lancamento[]) =>
     churchId &&
@@ -171,7 +170,7 @@ function Lancamentos() {
           );
           // conferiu o último: a tabela volta a mostrar tudo
           if (pendencia === 'dizimo' && confirmados >= sugeridosNaTela.length) {
-            setPendencia('');
+            filtrar({ pendencia: '' });
           }
         },
       }
@@ -353,7 +352,7 @@ function Lancamentos() {
               <>
                 <CampoDeBusca
                   valor={busca}
-                  onChange={setBusca}
+                  onChange={(valor) => filtrar({ busca: valor })}
                   exemplo="Descrição, pagador ou dizimista"
                   rotulo="Buscar lançamento"
                   sx={{ flex: { xs: '1 0 100%', lg: '1 1 160px' } }}
@@ -361,10 +360,12 @@ function Lancamentos() {
                 <TextField
                   select
                   value={tipo}
-                  onChange={(e) => {
-                    setTipo(e.target.value as TipoDeLancamento | '');
-                    setCategoria('');
-                  }}
+                  onChange={(e) =>
+                    filtrar({
+                      tipo: e.target.value as TipoDeLancamento | '',
+                      categoria: '',
+                    })
+                  }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Tipo' }}
                   sx={larguraDoFiltro}
@@ -377,7 +378,7 @@ function Lancamentos() {
                   select
                   value={categoria}
                   onChange={(e) =>
-                    setCategoria(e.target.value as Categoria | '')
+                    filtrar({ categoria: e.target.value as Categoria | '' })
                   }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Categoria' }}
@@ -396,7 +397,9 @@ function Lancamentos() {
                   select
                   value={origem}
                   onChange={(e) =>
-                    setOrigem(e.target.value as OrigemDoLancamento | '')
+                    filtrar({
+                      origem: e.target.value as OrigemDoLancamento | '',
+                    })
                   }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Origem' }}
@@ -415,9 +418,10 @@ function Lancamentos() {
                   select
                   value={conciliacao}
                   onChange={(e) =>
-                    setConciliacao(
-                      e.target.value as 'conciliado' | 'pendente' | ''
-                    )
+                    filtrar({
+                      conciliacao: e.target
+                        .value as FiltrosDaTabela['conciliacao'],
+                    })
                   }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Conciliação' }}
@@ -431,7 +435,7 @@ function Lancamentos() {
                   <TextField
                     select
                     value={contaId}
-                    onChange={(e) => setContaId(e.target.value)}
+                    onChange={(e) => filtrar({ contaId: e.target.value })}
                     SelectProps={{ displayEmpty: true }}
                     inputProps={{ 'aria-label': 'Conta' }}
                     sx={larguraDoFiltro}
@@ -448,7 +452,7 @@ function Lancamentos() {
                   select
                   value={pendencia}
                   onChange={(e) =>
-                    setPendencia(e.target.value as Pendencia | '')
+                    filtrar({ pendencia: e.target.value as Pendencia | '' })
                   }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Pendência' }}
@@ -458,6 +462,19 @@ function Lancamentos() {
                   <MenuItem value="dizimo">Dízimos a confirmar</MenuItem>
                   <MenuItem value="hora">Sem hora do banco</MenuItem>
                 </TextField>
+                {/* os filtros ficam guardados: sem isto, um esquecido de ontem
+                    esconderia lançamentos hoje */}
+                {temFiltro && (
+                  <Button
+                    color="inherit"
+                    aria-label="Limpar filtros"
+                    onClick={() => setFiltrosDaTabela(SEM_FILTRO)}
+                    // a barra esconde o texto dos botões dela na tela grande
+                    sx={{ '&&&&&': { fontSize: 13, minWidth: 0, px: 1 } }}
+                  >
+                    Limpar
+                  </Button>
+                )}
               </>
             }
           />
@@ -482,7 +499,7 @@ function Lancamentos() {
               churchId={churchId}
               contas={contas}
               onClose={() => setImportandoArquivo(false)}
-              onImportado={(periodo) => setIntervalo(periodo)}
+              onImportado={setIntervalo}
             />
           )}
 

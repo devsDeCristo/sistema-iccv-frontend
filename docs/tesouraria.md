@@ -6,6 +6,8 @@ Módulo de tesouraria da igreja, no menu do painel como o grupo **Tesouraria**, 
 - **Eventos** (`/admin/tesouraria/eventos`): uma tesouraria por evento, ver abaixo.
 - **Congregações** (`/admin/tesouraria/congregacoes`): uma tesouraria por congregação, só com entradas e saídas (Conciliação e Lançamentos) — todo o fluxo em [tesouraria-congregacoes.md](tesouraria-congregacoes.md).
 
+**Os filtros ficam guardados no navegador** (`filtros.ts`, com `useFiltroSalvo`: por pessoa): trocar de aba ou recarregar não perde nada. O **período** é um só para Conciliação e Lançamentos; enquanto ninguém escolhe, é o mês corrente até hoje, e acompanha o calendário. Dízimos guarda o ano, a situação e a busca; Lançamentos, todos os filtros da tabela e a busca, com "Limpar" quando há algum.
+
 As abas são `AbasDaTesouraria` (`components/abasDaTesouraria.tsx`), as mesmas na administrativa, no evento e na congregação.
 
 **Peças do desenho (Purim)**, em `components/`: a faixa do módulo com a volta e as ações (`faixaDaTesouraria.tsx`), a faixa de números (`resumoEmFaixa.tsx`, chamada de "cards" abaixo), a tabela de lançamentos (`tabelaDeLancamentos.tsx`; abaixo de 1280px cada lançamento vira um cartão, com o campo "Ordenar" no lugar do cabeçalho), o diff (`diff/`) e o erro com "Tentar de novo" (`erroAoBuscar.tsx`).
@@ -37,7 +39,7 @@ Quem cuida da tesouraria de um evento sem ser admin nem tesouraria da igreja. O 
 
 ## Administrativa › Conciliação (`/admin/tesouraria/administrativa/conciliacao`)
 
-O extrato do banco (Pluggy) contra os lançamentos manuais, no jeito de um diff do git (`diffDaConciliacao.tsx`).
+O extrato do banco (arquivo do Cora ou Pluggy) contra os lançamentos manuais, no jeito de um diff do git (`diffDaConciliacao.tsx`).
 
 **O banco é a fonte; o manual é para o que o banco não vê** (o dinheiro em espécie). Os dois contam nos totais; o mesmo dinheiro nos dois lados se concilia e conta uma vez. O manual que nunca vai aparecer no extrato fica **"não consta no banco"** — é assim que os manuais sem par passam a ser tratados.
 
@@ -45,7 +47,7 @@ O extrato do banco (Pluggy) contra os lançamentos manuais, no jeito de um diff 
 - **Linhas:** sugerido (azul, ícone de elo, botão de conciliar entre os dois lados), só de um lado (laranja, com o lado que falta hachurado e uma caixinha), **não consta no banco** (neutro, só do lado manual) e conciliado (verde, botão de desfazer entre os dois lados). Sugeridos primeiro, depois só no banco, só manual, não consta e conciliados.
 - **Não consta no banco:** o manual sem par tem, na ponta da linha, o botão de marcar (ícone de dinheiro cortado); marcado, ele sai da fila e das sugestões (continua nos totais), e o mesmo botão vira o **voltar para a conciliação**. Conciliar um marcado desfaz a marca — o banco mostrou que constava.
 - **Conciliar à mão:** marcar a caixinha de um do banco e de um manual; a barra de seleção (`BarraDeSelecao`) oferece "Conciliar o par". Marcado um lado, só o mesmo tipo (entrada/saída) pode ser marcado do outro.
-- **Barra:** período (`SeletorDeIntervalo` só com datas, mês corrente até hoje), ao lado das abas; "Importar do banco" (com a Pluggy ligada; sem ela, um aviso) e "Conciliar sugestões (n)", na faixa do módulo.
+- **Barra:** período (`SeletorDeIntervalo` só com datas, mês corrente até hoje), ao lado das abas; "Importar do banco" (com a Pluggy ligada), "Importar extrato" (o arquivo do Cora, a mesma janela de Lançamentos; sem nada do banco no período, um aviso diz por onde ele chega) e "Conciliar sugestões (n)", na faixa do módulo.
 - **Cards:** conciliados, sugeridos, só no banco e só manual (com o saldo de cada um), e não consta no banco.
 - **Celular:** não cabem duas tabelas: vira o diff unificado, o banco em cima do manual em cada par, com um vão entre os pares.
 - Conciliar ou desfazer recarrega Lançamentos e Dizimistas: o manual conciliado sai dos totais (vale o do banco).

@@ -26,11 +26,19 @@ import { ModalDizimista } from '../../../../features/admin/tesouraria/components
 import { ModalPlanilhaDeDizimos } from '../../../../features/admin/tesouraria/components/modalPlanilhaDeDizimos';
 import { Dizimista } from '../../../../features/admin/tesouraria/types';
 import { Role } from '../../../../constants/roles';
+import { useFiltroSalvo } from '../../../../hooks/useFiltroSalvo';
 import { useRole } from '../../../../hooks/useRole';
 
 const ANO_ATUAL = new Date().getFullYear();
 /** O ano corrente e os quatro anteriores */
 const ANOS = Array.from({ length: 5 }, (_, i) => ANO_ATUAL - i);
+
+type NoAno = 'todos' | 'com' | 'sem';
+const ehAno = (valor: unknown): valor is number =>
+  ANOS.includes(valor as number);
+const ehNoAno = (valor: unknown): valor is NoAno =>
+  ['todos', 'com', 'sem'].includes(valor as string);
+const ehTexto = (valor: unknown): valor is string => typeof valor === 'string';
 
 /**
  * Os dizimistas são **os membros da igreja** — todo membro é um dizimista em
@@ -44,9 +52,22 @@ function Dizimistas() {
   const escopo = useIgrejaSelecionada(true);
   const churchId = escopo.churchId;
 
-  const [ano, setAno] = useState(ANO_ATUAL);
-  const [noAno, setNoAno] = useState<'todos' | 'com' | 'sem'>('todos');
-  const [busca, setBusca] = useState('');
+  // guardados no navegador: trocar de aba não perde o que a pessoa filtrou
+  const [ano, setAno] = useFiltroSalvo(
+    'tesouraria:dizimos:ano',
+    ANO_ATUAL,
+    ehAno
+  );
+  const [noAno, setNoAno] = useFiltroSalvo<NoAno>(
+    'tesouraria:dizimos:situacao',
+    'todos',
+    ehNoAno
+  );
+  const [busca, setBusca] = useFiltroSalvo(
+    'tesouraria:dizimos:busca',
+    '',
+    ehTexto
+  );
   const [editando, setEditando] = useState<Dizimista | null>(null);
   const [importando, setImportando] = useState(false);
 
@@ -179,7 +200,7 @@ function Dizimistas() {
                 <TextField
                   select
                   value={noAno}
-                  onChange={(e) => setNoAno(e.target.value as typeof noAno)}
+                  onChange={(e) => setNoAno(e.target.value as NoAno)}
                   inputProps={{ 'aria-label': `Dízimo em ${ano}` }}
                   sx={{ flex: { xs: 1, sm: 'none' } }}
                 >

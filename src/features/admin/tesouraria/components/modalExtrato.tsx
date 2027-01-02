@@ -156,7 +156,10 @@ function ModalExtrato({ open, churchId, contas, onClose, onImportado }: Props) {
                 entraram,
                 'lançamento importado',
                 'lançamentos importados'
-              ) + (dizimos ? ` · ${dizimos} para confirmar como dízimo` : '')
+              ) +
+                (dizimos
+                  ? ` · ${dizimos} para confirmar como dízimo, em Lançamentos`
+                  : '')
             );
           } else {
             toast.info('Nada novo: estes lançamentos já estavam no sistema');
