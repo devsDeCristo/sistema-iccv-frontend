@@ -7,9 +7,17 @@ import {
 } from '../../../utils/service';
 import { GET_PLUGGY } from '../../settings/integrations/api';
 import { GET_MEMBROS } from '../membros/api';
-import { GET_CONCILIACAO, GET_DIZIMISTAS, GET_LANCAMENTOS } from './constants';
 import {
+  GET_CONCILIACAO,
+  GET_CONTAS,
+  GET_DIZIMISTAS,
+  GET_LANCAMENTOS,
+} from './constants';
+import {
+  ArquivoDeExtrato,
   Conciliacao,
+  Conta,
+  DadosDaConta,
   FiltrosDeLancamento,
   LancamentoPayload,
   ListaDeDizimistas,
@@ -17,6 +25,7 @@ import {
   ListaDeLancamentos,
   ResultadoDaPlanilha,
   ResultadoDaImportacao,
+  ResultadoDoExtrato,
 } from './types';
 
 const rota = (churchId: string) => `/churches/${churchId}/tesouraria`;
@@ -32,6 +41,7 @@ const invalidar = () =>
     queryClient.invalidateQueries(GET_LANCAMENTOS),
     queryClient.invalidateQueries(GET_MEMBROS),
     queryClient.invalidateQueries(GET_CONCILIACAO),
+    queryClient.invalidateQueries(GET_CONTAS),
   ]);
 
 // ---- dizimistas ------------------------------------------------------------
@@ -134,6 +144,112 @@ export const useImportarDoBanco = () =>
         .catch(handleResponseThrowError()),
     onSuccess: () =>
       Promise.all([invalidar(), queryClient.invalidateQueries(GET_PLUGGY)]),
+  });
+
+/** O toast sai da tela, que sabe quantos foram */
+export const useConfirmarDizimos = () =>
+  useMutation({
+    mutationFn: ({ churchId, ids }: { churchId: string; ids: string[] }) =>
+      apiClient
+        .post<{ confirmados: number }>(
+          `${rota(churchId)}/lancamentos/confirmar-dizimos`,
+          { ids }
+        )
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+// ---- contas ----------------------------------------------------------------
+
+export const useGetContas = (churchId: string | null) =>
+  useQuery(
+    [GET_CONTAS, churchId ?? ''],
+    () =>
+      apiClient
+        .get<Conta[]>(`${rota(churchId as string)}/contas`)
+        .then((response) => response.data),
+    { enabled: !!churchId }
+  );
+
+export const useSalvarConta = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      id,
+      dados,
+    }: {
+      churchId: string;
+      /** sem id, cria */
+      id?: string;
+      dados: Partial<DadosDaConta & { active: boolean }>;
+    }) =>
+      (id
+        ? apiClient.patch(`${rota(churchId)}/contas/${id}`, dados)
+        : apiClient.post(`${rota(churchId)}/contas`, dados)
+      )
+        .then((response) =>
+          handleResponseSuccess(
+            response.data,
+            id ? 'Conta atualizada' : 'Conta cadastrada'
+          )()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+export const useRemoverConta = () =>
+  useMutation({
+    mutationFn: ({ churchId, id }: { churchId: string; id: string }) =>
+      apiClient
+        .delete(`${rota(churchId)}/contas/${id}`)
+        .then((response) =>
+          handleResponseSuccess(response.data, 'Conta apagada')()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+// ---- extrato por arquivo ---------------------------------------------------
+
+/** O que entraria; não grava nada */
+export const usePreviaDoExtrato = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      arquivos,
+    }: {
+      churchId: string;
+      arquivos: ArquivoDeExtrato[];
+    }) =>
+      apiClient
+        .post<{ arquivos: ResultadoDoExtrato[] }>(
+          `${rota(churchId)}/lancamentos/extrato/previa`,
+          { arquivos }
+        )
+        .then((response) => response.data.arquivos)
+        .catch(handleResponseThrowError()),
+  });
+
+/** O toast sai da janela, que sabe o que entrou */
+export const useImportarExtrato = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      ...corpo
+    }: {
+      churchId: string;
+      arquivos: ArquivoDeExtrato[];
+      repetidosAceitos: string[];
+    }) =>
+      apiClient
+        .post<{ arquivos: ResultadoDoExtrato[] }>(
+          `${rota(churchId)}/lancamentos/extrato`,
+          corpo
+        )
+        .then((response) => response.data.arquivos)
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
   });
 
 // ---- planilha de dízimos ---------------------------------------------------

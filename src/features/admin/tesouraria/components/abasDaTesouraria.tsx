@@ -1,6 +1,7 @@
 import { ReactElement, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AccountBalanceOutlined,
   SyncAlt,
   ReceiptLongOutlined,
   VolunteerActivismOutlined,
@@ -18,6 +19,7 @@ const ICONES: Record<string, ReactElement> = {
   conciliacao: <SyncAlt fontSize="inherit" />,
   dizimos: <VolunteerActivismOutlined fontSize="inherit" />,
   lancamentos: <ReceiptLongOutlined fontSize="inherit" />,
+  contas: <AccountBalanceOutlined fontSize="inherit" />,
 };
 
 interface Props {
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /**
- * As abas de uma tesouraria (Conciliação, Dízimos, Lançamentos). Trocar de
+ * As abas de uma tesouraria (Conciliação, Dízimos, Lançamentos, Contas). Trocar de
  * aba é trocar de endereço: cada aba é uma rota, e a régua lateral continua
  * acesa na tesouraria.
  */

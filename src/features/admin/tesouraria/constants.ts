@@ -2,6 +2,8 @@ import {
   Categoria,
   FormaDePagamento,
   OrigemDoLancamento,
+  TesourariaDaConta,
+  TipoDeConta,
   TipoDeLancamento,
 } from './types';
 
@@ -55,6 +57,26 @@ export const ROTULO_DA_FORMA: Record<FormaDePagamento, string> = {
 export const ROTULO_DA_ORIGEM: Record<OrigemDoLancamento, string> = {
   MANUAL: 'Manual',
   PLUGGY: 'Banco (Pluggy)',
+  BANK_FILE: 'Banco (arquivo)',
+};
+
+/** Veio do extrato: dia, valor, tipo e forma não mudam, e não se apaga */
+export const veioDoBanco = (origem?: OrigemDoLancamento) =>
+  origem === 'PLUGGY' || origem === 'BANK_FILE';
+
+/** "2026-10-03" → "03/10/2026", sem passar por fuso */
+export const dataCurta = (dia: string) => dia.split('-').reverse().join('/');
+
+export const ROTULO_DO_TIPO_DE_CONTA: Record<TipoDeConta, string> = {
+  CHECKING: 'Conta no banco',
+  CASH: 'Dinheiro em espécie',
+  SHARES: 'Capital social da cooperativa',
+};
+
+export const ROTULO_DA_TESOURARIA: Record<TesourariaDaConta, string> = {
+  ADMINISTRATIVE: 'Administrativa',
+  EVENTS: 'Eventos',
+  CONGREGATIONS: 'Congregações',
 };
 
 export const MESES_CURTOS = [
@@ -82,7 +104,7 @@ export const MESES_CURTOS = [
 export const COR_ENTRADA = '#3cb043';
 export const COR_SAIDA = '#c81e28';
 
-/** O topo da administrativa é o mesmo nas três abas */
+/** O topo da administrativa é o mesmo nas quatro abas */
 export const FAIXA_DA_ADMINISTRATIVA = {
   titulo: 'Tesouraria administrativa',
   descricao: 'Dízimos, ofertas e as contas do dia a dia da igreja',
@@ -108,8 +130,14 @@ export const ABAS_DA_ADMINISTRATIVA = [
     rotulo: 'Lançamentos',
     link: '/admin/tesouraria/administrativa/lancamentos',
   },
+  {
+    valor: 'contas',
+    rotulo: 'Contas',
+    link: '/admin/tesouraria/administrativa/contas',
+  },
 ];
 
 export const GET_DIZIMISTAS = 'GET_DIZIMISTAS';
 export const GET_LANCAMENTOS = 'GET_LANCAMENTOS';
 export const GET_CONCILIACAO = 'GET_CONCILIACAO';
+export const GET_CONTAS = 'GET_CONTAS';

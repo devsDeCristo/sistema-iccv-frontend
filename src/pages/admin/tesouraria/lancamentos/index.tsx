@@ -3,8 +3,10 @@ import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import {
   AccountBalanceWalletOutlined,
   Sync,
+  TaskAltOutlined,
   TrendingDown,
   TrendingUp,
+  UploadFileOutlined,
   VolunteerActivismOutlined,
 } from '@mui/icons-material';
 import { format, startOfMonth } from 'date-fns';
@@ -27,6 +29,8 @@ import { larguraDoPeriodo } from '../../../../features/admin/tesouraria/componen
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetPluggy } from '../../../../features/settings/integrations/api';
 import {
+  useConfirmarDizimos,
+  useGetContas,
   useGetDizimistas,
   useGetLancamentos,
   useImportarDoBanco,
@@ -40,11 +44,13 @@ import {
   FAIXA_DA_ADMINISTRATIVA,
 } from '../../../../features/admin/tesouraria/constants';
 import { ListaDeLancamentos } from '../../../../features/admin/tesouraria/components/listaDeLancamentos';
+import { ModalExtrato } from '../../../../features/admin/tesouraria/components/modalExtrato';
 import { ModalLancamento } from '../../../../features/admin/tesouraria/components/modalLancamento';
 import {
   Categoria,
   Lancamento,
   OrigemDoLancamento,
+  Pendencia,
   TipoDeLancamento,
 } from '../../../../features/admin/tesouraria/types';
 
@@ -59,7 +65,7 @@ const dia = (data: Date) => format(data, 'yyyy-MM-dd');
 
 /**
  * O livro-caixa da igreja: entradas e saídas do período, manuais e as que
- * vieram do extrato do banco pela Pluggy.
+ * vieram do extrato do banco, pela Pluggy ou por arquivo.
  *
  * Os cards dizem o período inteiro; os filtros recortam só a tabela.
  */
@@ -79,6 +85,8 @@ function Lancamentos() {
   const [conciliacao, setConciliacao] = useState<
     'conciliado' | 'pendente' | ''
   >('');
+  const [pendencia, setPendencia] = useState<Pendencia | ''>('');
+  const [contaId, setContaId] = useState('');
   const [busca, setBusca] = useState('');
   // a busca vai para o servidor: espera a pessoa parar de digitar
   const [buscaEnviada, setBuscaEnviada] = useState('');
@@ -90,6 +98,8 @@ function Lancamentos() {
   const [editando, setEditando] = useState<Lancamento | null>(null);
   const [criando, setCriando] = useState(false);
   const [apagando, setApagando] = useState<Lancamento | null>(null);
+  const [importandoArquivo, setImportandoArquivo] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   const filtros = useMemo(
     () => ({
@@ -99,9 +109,20 @@ function Lancamentos() {
       ...(categoria ? { category: categoria } : {}),
       ...(origem ? { source: origem } : {}),
       ...(conciliacao ? { conciliacao } : {}),
+      ...(pendencia ? { pendencia } : {}),
+      ...(contaId ? { contaId } : {}),
       ...(buscaEnviada ? { busca: buscaEnviada } : {}),
     }),
-    [intervalo, tipo, categoria, origem, conciliacao, buscaEnviada]
+    [
+      intervalo,
+      tipo,
+      categoria,
+      origem,
+      conciliacao,
+      pendencia,
+      contaId,
+      buscaEnviada,
+    ]
   );
 
   const { data, isFetching, isError, refetch } = useGetLancamentos(
@@ -113,12 +134,48 @@ function Lancamentos() {
     new Date().getFullYear()
   );
   const { data: pluggy } = useGetPluggy(churchId);
+  const { data: contas = [] } = useGetContas(churchId);
   const importar = useImportarDoBanco();
+  const confirmar = useConfirmarDizimos();
   const remover = useRemoverLancamento();
 
   const temBanco = !!pluggy?.integracao?.enabled;
   const resumo = data?.resumo;
   const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
+
+  const aConfirmar = resumo?.dizimosAConfirmar;
+  // o que a tabela mostra agora: ninguém confirma o que não viu
+  const sugeridosNaTela = (data?.lancamentos ?? []).filter((l) => l.aConfirmar);
+
+  /** Mostra só os sugeridos, sem outro filtro escondendo algum */
+  const verSugeridos = () => {
+    setTipo('');
+    setCategoria('');
+    setOrigem('');
+    setConciliacao('');
+    setContaId('');
+    setBusca('');
+    setPendencia('dizimo');
+  };
+
+  const confirmarDizimos = (lancamentos: Lancamento[]) =>
+    churchId &&
+    confirmar.mutate(
+      { churchId, ids: lancamentos.map((l) => l.id) },
+      {
+        onSuccess: ({ confirmados }) => {
+          toast.success(
+            confirmados === 1
+              ? 'Dízimo confirmado'
+              : `${confirmados} dízimos confirmados`
+          );
+          // conferiu o último: a tabela volta a mostrar tudo
+          if (pendencia === 'dizimo' && confirmados >= sugeridosNaTela.length) {
+            setPendencia('');
+          }
+        },
+      }
+    );
 
   const categoriasDoFiltro = tipo
     ? CATEGORIAS_POR_TIPO[tipo]
@@ -163,6 +220,14 @@ function Lancamentos() {
                   {importar.isLoading ? 'Importando…' : 'Importar do banco'}
                 </Button>
               )}
+              <Button
+                variant="outlined"
+                size="large"
+                startIcon={<UploadFileOutlined />}
+                onClick={() => setImportandoArquivo(true)}
+              >
+                Importar extrato
+              </Button>
               <Button
                 variant="contained"
                 size="large"
@@ -228,12 +293,47 @@ function Lancamentos() {
               {
                 rotulo: 'Dízimos',
                 valor: formatCurrency(resumo?.dizimos),
-                apoio: 'No período',
+                apoio: aConfirmar?.quantidade
+                  ? `Mais ${formatCurrency(aConfirmar.valor)} a confirmar`
+                  : 'No período',
                 icone: <VolunteerActivismOutlined />,
                 tom: 'atencao',
               },
             ]}
           />
+
+          {!!aConfirmar?.quantidade && (
+            <Alert
+              severity="warning"
+              sx={{ mb: 2, alignItems: 'center' }}
+              action={
+                pendencia === 'dizimo' ? (
+                  <Button
+                    color="inherit"
+                    startIcon={<TaskAltOutlined />}
+                    disabled={
+                      confirmar.isLoading ||
+                      isFetching ||
+                      !sugeridosNaTela.length
+                    }
+                    onClick={() => setConfirmando(true)}
+                  >
+                    Confirmar {sugeridosNaTela.length}
+                  </Button>
+                ) : (
+                  <Button color="inherit" onClick={verSugeridos}>
+                    Conferir
+                  </Button>
+                )
+              }
+            >
+              {aConfirmar.quantidade === 1
+                ? 'Um lançamento parece dízimo'
+                : `${aConfirmar.quantidade} lançamentos parecem dízimo`}{' '}
+              ({formatCurrency(aConfirmar.valor)}). Só entram no total de
+              dízimos depois que você confirmar.
+            </Alert>
+          )}
 
           {data?.cortado && (
             <Alert severity="warning" sx={{ mb: 2 }}>
@@ -243,10 +343,12 @@ function Lancamentos() {
           )}
 
           <ListaDeLancamentos
+            churchId={churchId ?? ''}
             lancamentos={data?.lancamentos ?? []}
             carregando={isFetching}
             onEditar={setEditando}
             onApagar={setApagando}
+            onConfirmar={(l) => confirmarDizimos([l])}
             barra={
               <>
                 <CampoDeBusca
@@ -325,6 +427,37 @@ function Lancamentos() {
                   <MenuItem value="conciliado">Conciliados</MenuItem>
                   <MenuItem value="pendente">Pendentes</MenuItem>
                 </TextField>
+                {contas.length > 1 && (
+                  <TextField
+                    select
+                    value={contaId}
+                    onChange={(e) => setContaId(e.target.value)}
+                    SelectProps={{ displayEmpty: true }}
+                    inputProps={{ 'aria-label': 'Conta' }}
+                    sx={larguraDoFiltro}
+                  >
+                    <MenuItem value="">Conta: todas</MenuItem>
+                    {contas.map((c) => (
+                      <MenuItem key={c.id} value={c.id}>
+                        {c.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+                <TextField
+                  select
+                  value={pendencia}
+                  onChange={(e) =>
+                    setPendencia(e.target.value as Pendencia | '')
+                  }
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ 'aria-label': 'Pendência' }}
+                  sx={larguraDoFiltro}
+                >
+                  <MenuItem value="">Pendência: todas</MenuItem>
+                  <MenuItem value="dizimo">Dízimos a confirmar</MenuItem>
+                  <MenuItem value="hora">Sem hora do banco</MenuItem>
+                </TextField>
               </>
             }
           />
@@ -335,12 +468,39 @@ function Lancamentos() {
               churchId={churchId}
               lancamento={editando}
               dizimistas={dizimistas?.dizimistas ?? []}
+              contas={contas}
               onClose={() => {
                 setCriando(false);
                 setEditando(null);
               }}
             />
           )}
+
+          {churchId && (
+            <ModalExtrato
+              open={importandoArquivo}
+              churchId={churchId}
+              contas={contas}
+              onClose={() => setImportandoArquivo(false)}
+              onImportado={(periodo) => setIntervalo(periodo)}
+            />
+          )}
+
+          <ConfirmModal
+            open={confirmando}
+            onClose={() => setConfirmando(false)}
+            title="Confirmar os dízimos?"
+            message={`${sugeridosNaTela.length} ${
+              sugeridosNaTela.length === 1 ? 'lançamento' : 'lançamentos'
+            } da tabela, somando ${formatCurrency(
+              sugeridosNaTela.reduce((total, l) => total + l.amount, 0)
+            )}, passam a contar como dízimo. Se algum não for, troque a categoria dele antes.`}
+            confirmLabel="Confirmar"
+            onConfirm={() => {
+              confirmarDizimos(sugeridosNaTela);
+              setConfirmando(false);
+            }}
+          />
 
           <ConfirmModal
             open={!!apagando}

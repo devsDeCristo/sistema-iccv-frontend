@@ -18,9 +18,11 @@ import {
   CATEGORIAS_POR_TIPO,
   ROTULO_DA_CATEGORIA,
   ROTULO_DA_FORMA,
+  veioDoBanco,
 } from '../constants';
 import {
   Categoria,
+  Conta,
   Dizimista,
   FormaDePagamento,
   Lancamento,
@@ -40,19 +42,23 @@ interface Props {
   lancamento: Lancamento | null;
   /** quem pode ser ligado ao lançamento */
   dizimistas: Dizimista[];
+  /** onde o dinheiro pode estar */
+  contas: Conta[];
   onClose: () => void;
 }
 
 /**
  * Novo lançamento, ou a edição de um. No importado do banco, tipo, valor,
  * data e forma ficam travados (são o que o extrato diz); categoria, descrição
- * e dizimista mudam — é para isso que a tesouraria abre o importado.
+ * e dizimista mudam — é para isso que a tesouraria abre o importado. A hora só
+ * se digita quando o banco não mandou.
  */
 function ModalLancamento({
   open,
   churchId,
   lancamento,
   dizimistas,
+  contas,
   onClose,
 }: Props) {
   const salvar = useSalvarLancamento();
@@ -62,6 +68,8 @@ function ModalLancamento({
   // o valor em centavos: a pessoa digita só números, como em app de banco
   const [centavos, setCentavos] = useState(0);
   const [data, setData] = useState<Date | null>(new Date());
+  const [hora, setHora] = useState('');
+  const [contaId, setContaId] = useState('');
   const [descricao, setDescricao] = useState('');
   const [forma, setForma] = useState<FormaDePagamento | ''>('');
   const [dizimistaId, setDizimistaId] = useState<string | null>(null);
@@ -72,12 +80,14 @@ function ModalLancamento({
     setCategoria(lancamento?.category ?? 'TITHE');
     setCentavos(lancamento ? Math.round(lancamento.amount * 100) : 0);
     setData(lancamento ? paraData(lancamento.date) : new Date());
+    setHora(lancamento?.time ?? '');
+    setContaId(lancamento?.bankAccountId ?? '');
     setDescricao(lancamento?.description ?? '');
     setForma(lancamento?.method ?? '');
     setDizimistaId(lancamento?.user?.id ?? null);
   }, [open, lancamento]);
 
-  const importado = lancamento?.source === 'PLUGGY';
+  const importado = veioDoBanco(lancamento?.source);
   const entrada = tipo === 'INCOME';
 
   const trocarTipo = (novo: TipoDeLancamento) => {
@@ -99,14 +109,21 @@ function ModalLancamento({
   const dataValida = !!data && !Number.isNaN(data.getTime());
   const pronto = centavos > 0 && dataValida && descricao.trim().length > 0;
 
+  // a conta desligada continua aparecendo no lançamento que já era dela
+  const contasDaLista = contas.filter((c) => c.active || c.id === contaId);
+
   const enviar = () => {
+    const comuns = lancamento?.horaDoBanco ? {} : { time: hora || null };
     const dados = importado
       ? {
+          ...comuns,
           category: categoria,
           description: descricao.trim(),
           userId: entrada ? dizimistaId : null,
         }
       : {
+          ...comuns,
+          bankAccountId: contaId || null,
           type: tipo,
           category: categoria,
           amount: centavos / 100,
@@ -154,9 +171,17 @@ function ModalLancamento({
         {importado && (
           <Alert severity="info">
             Importado do banco ({lancamento?.bankAccount ?? 'Pluggy'}
-            {lancamento?.payerName ? `, de ${lancamento.payerName}` : ''}).
-            Valor, data, tipo e forma vêm do extrato e não mudam; categoria,
+            {lancamento?.payerName
+              ? `, ${entrada ? 'de' : 'para'} ${lancamento.payerName}`
+              : ''}
+            ). Valor, data, tipo e forma vêm do extrato e não mudam; categoria,
             descrição e dizimista sim.
+            {lancamento?.pixMessage && (
+              <>
+                <br />
+                Mensagem do Pix: “{lancamento.pixMessage}”
+              </>
+            )}
           </Alert>
         )}
 
@@ -187,6 +212,23 @@ function ModalLancamento({
             onChange={(valor) => setData(valor as Date | null)}
             disabled={importado}
             slotProps={{ textField: { size: 'small', required: true } }}
+          />
+          <TextField
+            label="Hora"
+            type="time"
+            size="small"
+            fullWidth
+            disabled={!!lancamento?.horaDoBanco}
+            value={hora}
+            onChange={(evento) => setHora(evento.target.value)}
+            InputLabelProps={{ shrink: true }}
+            helperText={
+              lancamento?.horaDoBanco
+                ? 'Veio do banco'
+                : importado
+                  ? 'O banco não mandou'
+                  : undefined
+            }
           />
         </Stack>
 
@@ -227,6 +269,27 @@ function ModalLancamento({
             ))}
           </TextField>
         </Stack>
+
+        {!importado && contasDaLista.length > 0 && (
+          <TextField
+            select
+            label="Conta"
+            size="small"
+            fullWidth
+            value={contaId}
+            SelectProps={{ displayEmpty: true }}
+            InputLabelProps={{ shrink: true }}
+            onChange={(evento) => setContaId(evento.target.value)}
+            helperText="Onde o dinheiro entrou ou de onde saiu. Com a conta, conta no saldo dela."
+          >
+            <MenuItem value="">Não informada</MenuItem>
+            {contasDaLista.map((c) => (
+              <MenuItem key={c.id} value={c.id}>
+                {c.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
 
         <TextField
           label="Descrição"

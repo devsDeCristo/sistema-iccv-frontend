@@ -1,7 +1,7 @@
 /** Os tipos do módulo de tesouraria — o formato do `src/tesouraria` do backend */
 
 export type TipoDeLancamento = 'INCOME' | 'EXPENSE';
-export type OrigemDoLancamento = 'MANUAL' | 'PLUGGY';
+export type OrigemDoLancamento = 'MANUAL' | 'PLUGGY' | 'BANK_FILE';
 export type FormaDePagamento =
   'PIX' | 'CASH' | 'CARD' | 'TRANSFER' | 'BOLETO' | 'OTHER';
 export type Categoria =
@@ -65,11 +65,22 @@ export interface Lancamento {
   amount: number;
   /** "2026-10-03" */
   date: string;
+  /** "17:57" em Brasília; null quando o banco não mandou e ninguém digitou */
+  time: string | null;
+  /** a hora que veio do banco não se edita */
+  horaDoBanco: boolean;
   description: string;
   method: FormaDePagamento | null;
   source: OrigemDoLancamento;
+  /** o nome da conta */
   bankAccount: string | null;
+  bankAccountId: string | null;
+  /** quem pagou ou, na saída, quem recebeu */
   payerName: string | null;
+  /** o que a pessoa escreveu no Pix */
+  pixMessage: string | null;
+  /** dízimo sugerido pelo sistema: só conta depois de confirmado */
+  aConfirmar: boolean;
   user: { id: string; fullName: string } | null;
   /** já conciliado com o seu par (banco ↔ manual) */
   conciliado: boolean;
@@ -83,7 +94,14 @@ export interface Lancamento {
 export interface ListaDeLancamentos {
   de: string;
   ate: string;
-  resumo: { entradas: number; saidas: number; saldo: number; dizimos: number };
+  resumo: {
+    entradas: number;
+    saidas: number;
+    saldo: number;
+    /** só os confirmados */
+    dizimos: number;
+    dizimosAConfirmar: { quantidade: number; valor: number };
+  };
   lancamentos: Lancamento[];
   cortado: boolean;
 }
@@ -96,7 +114,12 @@ export interface FiltrosDeLancamento {
   source?: OrigemDoLancamento;
   busca?: string;
   conciliacao?: 'conciliado' | 'pendente';
+  contaId?: string;
+  pendencia?: Pendencia;
 }
+
+/** Sem hora no extrato, ou dízimo sugerido esperando confirmação */
+export type Pendencia = 'hora' | 'dizimo';
 
 export interface LancamentoPayload {
   type: TipoDeLancamento;
@@ -106,6 +129,8 @@ export interface LancamentoPayload {
   description: string;
   method: FormaDePagamento | null;
   userId: string | null;
+  time: string | null;
+  bankAccountId: string | null;
 }
 
 export interface ResultadoDaImportacao {
@@ -141,6 +166,93 @@ export interface Conciliacao {
     valorSoManual: number;
   };
   linhas: LinhaDaConciliacao[];
+}
+
+// ---- contas ----------------------------------------------------------------
+
+export type TipoDeConta = 'CHECKING' | 'CASH' | 'SHARES';
+export type TesourariaDaConta = 'ADMINISTRATIVE' | 'EVENTS' | 'CONGREGATIONS';
+
+export interface DadosDaConta {
+  name: string;
+  kind: TipoDeConta;
+  bankCode: string | null;
+  branch: string | null;
+  number: string | null;
+  treasury: TesourariaDaConta;
+  /** no fim do dia `openingDate` */
+  openingBalance: number;
+  openingDate: string;
+}
+
+/** O saldo que o banco informou contra o do sistema, no mesmo dia */
+export interface ConferenciaDeSaldo {
+  dia: string;
+  noBanco: number;
+  noSistema: number;
+  diferenca: number;
+}
+
+export interface Conta extends DadosDaConta {
+  id: string;
+  active: boolean;
+  saldo: number;
+  importadoAte: string | null;
+  conferencia: ConferenciaDeSaldo | null;
+  podeApagar: boolean;
+  /** com extrato, o banco e o número não mudam */
+  temExtrato: boolean;
+}
+
+// ---- extrato por arquivo ----------------------------------------------------
+
+export interface ArquivoDeExtrato {
+  nome: string;
+  conteudo: string;
+  /** o CSV não diz de qual conta é */
+  contaId?: string;
+}
+
+export interface ResultadoDoExtrato {
+  nome: string;
+  formato: 'OFX' | 'CSV' | null;
+  /** por que este arquivo não entra */
+  erro: string | null;
+  conta: { id: string; name: string } | null;
+  /** o OFX é de uma conta que ainda não está cadastrada */
+  contaSugerida:
+    | (Pick<DadosDaConta, 'name' | 'bankCode' | 'branch' | 'number'> & {
+        openingBalance: number | null;
+        openingDate: string;
+      })
+    | null;
+  de: string | null;
+  ate: string | null;
+  lidos: number;
+  novos: number;
+  existentes: number;
+  /** já existiam e ganharam a mensagem do Pix ou o código do banco */
+  completados: number;
+  entradas: number;
+  saidas: number;
+  dizimosSugeridos: number;
+  semHora: number;
+  possiveisRepetidos: {
+    codigo: string;
+    dia: string;
+    operacao: string;
+    nome: string | null;
+    valor: number;
+  }[];
+  lancamentos: {
+    dia: string;
+    descricao: string;
+    tipo: TipoDeLancamento;
+    categoria: Categoria;
+    valor: number;
+    aConfirmar: boolean;
+  }[];
+  saldo: ConferenciaDeSaldo | null;
 }
 
 // ---- planilha de dízimos ----------------------------------------------------

@@ -9,18 +9,22 @@ import {
 } from '@mui/material';
 import {
   AccountBalanceOutlined,
+  CheckCircleOutline,
   DeleteOutline,
   EditOutlined,
 } from '@mui/icons-material';
 import { GridColDef } from '@mui/x-data-grid';
 
 import CustomChip from '../../../../components/customChip';
-import { ROTULO_DA_CATEGORIA, ROTULO_DA_FORMA } from '../constants';
+import {
+  ROTULO_DA_CATEGORIA,
+  ROTULO_DA_FORMA,
+  dataCurta,
+  veioDoBanco,
+} from '../constants';
 import { Lancamento } from '../types';
+import { HoraDoLancamento } from './horaDoLancamento';
 import { TabelaDeLancamentos, ValorDoLancamento } from './tabelaDeLancamentos';
-
-/** "2026-10-03" → "03/10/2026", sem passar por fuso */
-const dataCurta = (dia: string) => dia.split('-').reverse().join('/');
 
 /** O manual sem par que alguém confirmou fora do extrato não está pendente */
 const situacao = (l: Lancamento) =>
@@ -30,29 +34,47 @@ const situacao = (l: Lancamento) =>
       ? 'Não consta no banco'
       : 'Pendente';
 
+/**
+ * Embaixo da descrição: a conta e a outra ponta. A do arquivo já tem o nome na
+ * descrição, e aí entra o que a pessoa escreveu no Pix.
+ */
+const apoio = (l: Lancamento) =>
+  [
+    l.bankAccount,
+    l.payerName && !l.description.includes(l.payerName) ? l.payerName : null,
+    l.pixMessage && `“${l.pixMessage}”`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 /** No cartão, os dados de apoio */
 const apagado = { fontSize: 13, color: 'text.secondary' };
 
 interface Props {
+  churchId: string;
   lancamentos: Lancamento[];
   carregando: boolean;
   /** a busca e os filtros, em cima da tabela */
   barra: ReactNode;
   onEditar: (lancamento: Lancamento) => void;
   onApagar: (lancamento: Lancamento) => void;
+  onConfirmar: (lancamento: Lancamento) => void;
 }
 
 /**
  * O livro-caixa do período. Entrada em verde com "+", saída em vermelho com
  * "−": a cor sozinha não basta para quem não distingue as duas. O que veio do
- * banco leva a conta embaixo da descrição; o manual, quem pagou.
+ * banco leva a conta embaixo da descrição; o manual, quem pagou. O dízimo que o
+ * sistema sugeriu fica em laranja, com o botão de confirmar ao lado.
  */
 function ListaDeLancamentos({
+  churchId,
   lancamentos,
   carregando,
   barra,
   onEditar,
   onApagar,
+  onConfirmar,
 }: Props) {
   const theme = useTheme();
   const verde = theme.palette.chips.success;
@@ -64,6 +86,12 @@ function ListaDeLancamentos({
       headerName: 'Data',
       width: 104,
       valueFormatter: ({ value }) => dataCurta(value as string),
+      renderCell: ({ row }) => (
+        <Box>
+          {dataCurta(row.date)}
+          <HoraDoLancamento churchId={churchId} lancamento={row} />
+        </Box>
+      ),
     },
     {
       field: 'description',
@@ -79,21 +107,22 @@ function ListaDeLancamentos({
           >
             {row.description}
           </Typography>
-          {(row.bankAccount || row.payerName) && (
+          {apoio(row) && (
             <Stack
               direction="row"
               alignItems="center"
               gap={0.5}
               sx={{ fontSize: 12, color: 'text.secondary' }}
             >
-              {row.source === 'PLUGGY' && (
+              {veioDoBanco(row.source) && (
                 <AccountBalanceOutlined sx={{ fontSize: 14 }} />
               )}
               <Typography
                 noWrap
+                title={apoio(row)}
                 sx={{ fontSize: 'inherit', lineHeight: 1.4, color: 'inherit' }}
               >
-                {[row.bankAccount, row.payerName].filter(Boolean).join(' · ')}
+                {apoio(row)}
               </Typography>
             </Stack>
           )}
@@ -105,13 +134,32 @@ function ListaDeLancamentos({
       headerName: 'Categoria',
       width: 160,
       valueGetter: ({ row }) => ROTULO_DA_CATEGORIA[row.category],
-      renderCell: ({ row }) => (
-        <CustomChip
-          size="small"
-          label={ROTULO_DA_CATEGORIA[row.category]}
-          customColor={row.type === 'INCOME' ? verde : vermelho}
-        />
-      ),
+      renderCell: ({ row }) =>
+        row.aConfirmar ? (
+          <Stack direction="row" alignItems="center" gap={0.5}>
+            <CustomChip
+              size="small"
+              label="Dízimo?"
+              customColor={theme.palette.chips.alert}
+            />
+            <Tooltip title="Confirmar que é dízimo. Se não for, edite a categoria.">
+              <IconButton
+                size="small"
+                aria-label={`Confirmar que ${row.description} é dízimo`}
+                onClick={() => onConfirmar(row)}
+                sx={{ color: verde }}
+              >
+                <CheckCircleOutline fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        ) : (
+          <CustomChip
+            size="small"
+            label={ROTULO_DA_CATEGORIA[row.category]}
+            customColor={row.type === 'INCOME' ? verde : vermelho}
+          />
+        ),
     },
     {
       field: 'user',
@@ -182,7 +230,7 @@ function ListaDeLancamentos({
           </Tooltip>
           <Tooltip
             title={
-              row.source === 'PLUGGY'
+              veioDoBanco(row.source)
                 ? 'Importado do banco: não se apaga, ajuste a categoria'
                 : 'Apagar'
             }
@@ -192,7 +240,7 @@ function ListaDeLancamentos({
               <IconButton
                 size="small"
                 aria-label={`Apagar ${row.description}`}
-                disabled={row.source === 'PLUGGY'}
+                disabled={veioDoBanco(row.source)}
                 onClick={() => onApagar(row)}
                 sx={{ '&:hover': { color: vermelho } }}
               >
