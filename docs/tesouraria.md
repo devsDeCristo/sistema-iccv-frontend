@@ -2,11 +2,11 @@
 
 Módulo de tesouraria da igreja, no menu do painel como o grupo **Tesouraria**, com três filhos:
 
-- **Administrativa** (`/admin/tesouraria/administrativa`): a administração financeira da própria igreja, numa tela com quatro abas — **Conciliação**, **Dízimos**, **Lançamentos** e **Contas**. Cada aba é uma rota (`.../conciliacao`, `.../dizimos`, `.../lancamentos`, `.../contas`), e o cabeçalho é o mesmo nas quatro ("Tesouraria administrativa"). O grupo e a administrativa abrem na primeira aba.
+- **Administrativa** (`/admin/tesouraria/administrativa`): a administração financeira da própria igreja, numa tela com seis abas — **Lançamentos** (a principal), **Caixa**, **Dízimos**, **Categorias**, **Contas** e **Conciliação**. Cada aba é uma rota (`.../lancamentos`, `.../caixa`…), e o cabeçalho é o mesmo em todas ("Tesouraria administrativa"). O grupo e a administrativa abrem na primeira aba.
 - **Eventos** (`/admin/tesouraria/eventos`): uma tesouraria por evento, ver abaixo.
 - **Congregações** (`/admin/tesouraria/congregacoes`): uma tesouraria por congregação, só com entradas e saídas (Conciliação e Lançamentos) — todo o fluxo em [tesouraria-congregacoes.md](tesouraria-congregacoes.md).
 
-**Os filtros ficam guardados no navegador** (`filtros.ts`, com `useFiltroSalvo`: por pessoa): trocar de aba ou recarregar não perde nada. O **período** é um só para Conciliação e Lançamentos; enquanto ninguém escolhe, é o mês corrente até hoje, e acompanha o calendário. Dízimos guarda o ano, a situação e a busca; Lançamentos, todos os filtros da tabela e a busca, com "Limpar" quando há algum.
+**Os filtros ficam guardados no navegador** (`filtros.ts`, com `useFiltroSalvo`: por pessoa): trocar de aba ou recarregar não perde nada. O **período** é um só para Lançamentos, Caixa e Conciliação; enquanto ninguém escolhe, é o mês corrente até hoje, e acompanha o calendário. Dízimos guarda o ano, a situação e a busca; Lançamentos, todos os filtros da tabela e a busca, com "Limpar" quando há algum.
 
 As abas são `AbasDaTesouraria` (`components/abasDaTesouraria.tsx`), as mesmas na administrativa, no evento e na congregação.
 
@@ -55,15 +55,26 @@ O extrato do banco (arquivo do Cora ou Pluggy) contra os lançamentos manuais, n
 ## Administrativa › Lançamentos (`/admin/tesouraria/administrativa/lancamentos`)
 
 - **Cards:** entradas, saídas, saldo (vermelho se negativo) e dízimos (só os confirmados, com o quanto falta confirmar) — do **período inteiro**. Os filtros recortam só a tabela.
-- **Filtros:** período (`SeletorDeIntervalo` só com datas; abre no mês corrente até hoje), tipo, categoria (as do tipo escolhido), origem (manual ou banco), conciliação (conciliados ou pendentes), conta (com mais de uma), pendência (dízimos a confirmar, sem hora do banco) e busca por descrição, pagador ou dizimista (vai ao servidor depois de uma pausa na digitação).
+- **Ver tudo / Entradas / Saídas:** as abas embaixo dos cards.
+- **Filtros:** busca (nome, descrição ou categoria), categoria, conta (com mais de uma), origem e pendência (sem categoria, dízimos a confirmar, sem hora do banco, manual sem par).
 - **Botões:** "Importar do banco" (só com a Pluggy configurada e ligada na igreja), "Importar extrato" (o arquivo do Cora) e "Novo lançamento", na faixa do módulo; abaixo de 1200px, na linha de baixo dela.
-- **Tabela:** data, descrição (o importado mostra a conta e o pagador embaixo, com o ícone de banco), categoria (chip verde na entrada, vermelho na saída), dizimista, forma, conciliação (chip "Conciliado" verde, "Não consta no banco" azul ou "Pendente" laranja) e valor (`+` verde / `−` vermelho — o sinal não depende só da cor). Editar em todos; apagar só no manual (no importado o botão fica desligado, com a explicação).
-- **Novo / editar** (`modalLancamento.tsx`): entrada ou saída, valor (máscara de centavos: digita só números e o campo mostra `R$ 12,50`), data, categoria, forma, descrição e dizimista (só em entrada; a lista é a dos membros da igreja; no dízimo, a ajuda lembra que ligado ao dizimista ele conta no total do ano dele). No importado, tipo, valor, data e forma ficam travados, com um aviso dizendo de que conta e pagador veio.
+- **Tabela**, com as colunas da planilha da tesouraria: data e hora, categoria, descrição, origem/favorecido, conta, situação e valor (`+` verde / `−` vermelho). A descrição é a que a pessoa escreveu, senão a da categoria, senão o texto do extrato (`descricaoDe`, em `categorias.ts`). Situação: "Do banco", "Em espécie", "Conciliado", "Não consta no banco" ou "Pendente" (só o manual que deveria estar no extrato). Apagar só no manual.
+- **Categorizar:** clicar na categoria abre a busca ali mesmo (`categoriaNaTabela.tsx`); digitou uma que não existe, cadastra na hora. Marcando vários, a barra de baixo dá a mesma categoria a todos. O aviso no topo diz quantos faltam e leva a eles.
+- **Relatório** (`modalRelatorio.tsx`): mensal, trimestral, anual ou de meses escolhidos, com ou sem o resumo do ano. Mostra os números antes. PDF para apresentar (sem nomes, feito no servidor) e planilha para conferir (`relatorioEmPlanilha.ts`, com a lista dos lançamentos).
+- **Novo / editar** (`modalLancamento.tsx`): entrada ou saída, valor (máscara de centavos), data, hora, categoria, forma, conta, descrição, quem conferiu (em dinheiro) e dizimista (em entrada). Com categoria, a descrição é opcional. Dinheiro e caixa andam juntos: escolher um preenche o outro. No importado, tipo, valor, data, forma e conta ficam travados.
 - **Dízimo sugerido:** o que o sistema acha que é dízimo aparece como "Dízimo?" em laranja e não conta no total. O botão ao lado confirma um; o aviso no topo leva à lista só dos sugeridos ("Conferir") e, nela, confirma todos os que estão na tabela. Não é dízimo? Troca-se a categoria.
 - **Hora** (`horaDoLancamento.tsx`): embaixo da data. A do banco é só texto; quando ele não mandou, "+ hora" abre o campo ali mesmo. No manual, edita-se na janela. A data do banco nunca muda.
 - **Importar extrato** (`modalExtrato.tsx`): OFX e CSV do Cora, até 12 de uma vez. Mostra a prévia de cada arquivo antes de gravar — quantos são novos, quantos já estavam, se o saldo bate com o do banco, a lista do que entra — e pede a decisão só nos possíveis repetidos. Conta que não está cadastrada: o botão abre `modalConta.tsx` já preenchido com o que está no OFX. Lê o arquivo no navegador (`extrato.ts`: UTF-8, com volta para Windows-1252). Ao terminar, a tabela vai para o período importado.
 - **Importar (Pluggy):** o toast diz quantos lançamentos entraram, ou que não havia nada novo. A importação pode rodar quantas vezes quiser sem duplicar.
 - Mais de 5.000 lançamentos no período: aviso para encurtar o período.
+
+## Administrativa › Caixa (`/admin/tesouraria/administrativa/caixa`)
+
+Tudo o que entra e sai em dinheiro vivo, com o saldo depois de cada lançamento. Na primeira vez, "Abrir o caixa" pede quanto há em espécie. "Nova entrada" e "Nova saída" já abrem em dinheiro. "Contar dinheiro" (`modalContagem.tsx`) soma cédulas e moedas e diz se sobra ou falta; guardar a contagem não muda o saldo. Caixa negativo avisa: dinheiro vivo não fica negativo.
+
+## Administrativa › Categorias (`/admin/tesouraria/administrativa/categorias`)
+
+Entradas e Saídas, por grupo. De fábrica só Dízimo e Oferta. Nova categoria (`modalCategoria.tsx`): nome, descrição (a que aparece na tabela), grupo, cor e, recolhido, como entra no relatório. "Importar CSV" mostra a prévia antes de gravar e tem um modelo para baixar. A que tem lançamento não se apaga: desliga-se.
 
 ## Administrativa › Contas (`/admin/tesouraria/administrativa/contas`)
 

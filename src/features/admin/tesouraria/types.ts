@@ -20,6 +20,51 @@ export type Categoria =
   | 'BANK_FEES'
   | 'OTHER_EXPENSE';
 
+/** Uma categoria que a igreja cadastrou; Dízimo e Oferta vêm de fábrica */
+export interface CategoriaDaIgreja {
+  id: string;
+  type: TipoDeLancamento;
+  name: string;
+  /** aparece na coluna "Descrição" dos lançamentos desta categoria */
+  description: string | null;
+  group: string | null;
+  /** a linha do relatório em que soma; null é o próprio nome */
+  reportLine: string | null;
+  /** "#9FC5E8" */
+  color: string | null;
+  active: boolean;
+  /** as de fábrica não se apagam nem se desligam */
+  system: 'TITHE' | 'OFFERING' | null;
+  /** conta como receita ou despesa; transferência entre contas não */
+  inTotals: boolean;
+  /** é dinheiro da administração */
+  administrative: boolean;
+  /** entra na base do repasse percentual */
+  inRemittanceBase: boolean;
+  /** quantos lançamentos usam */
+  usos: number;
+}
+
+export type DadosDaCategoria = Pick<
+  CategoriaDaIgreja,
+  | 'type'
+  | 'name'
+  | 'description'
+  | 'group'
+  | 'reportLine'
+  | 'color'
+  | 'inTotals'
+  | 'administrative'
+  | 'inRemittanceBase'
+>;
+
+export interface ResultadoDasCategorias {
+  novas: { type: TipoDeLancamento; name: string; group?: string }[];
+  atualizadas: number;
+  iguais: number;
+  problemas: { linha: number; nome: string; motivo: string }[];
+}
+
 /**
  * Um dizimista é um membro da igreja — todo membro é um dizimista em
  * potencial —, com os números de dízimo do ano.
@@ -61,7 +106,9 @@ export interface ListaDeDizimistas {
 export interface Lancamento {
   id: string;
   type: TipoDeLancamento;
+  /** TITHE e OFFERING; nas outras, quem diz é `categoryId` */
   category: Categoria;
+  categoryId: string | null;
   amount: number;
   /** "2026-10-03" */
   date: string;
@@ -69,7 +116,13 @@ export interface Lancamento {
   time: string | null;
   /** a hora que veio do banco não se edita */
   horaDoBanco: boolean;
+  /** no do banco, o texto do extrato */
   description: string;
+  /** a que a pessoa escreveu no do banco */
+  customDescription: string | null;
+  /** quem contou o dinheiro em espécie */
+  checkedBy: string | null;
+  situacao: SituacaoDoLancamento;
   method: FormaDePagamento | null;
   source: OrigemDoLancamento;
   /** o nome da conta */
@@ -91,6 +144,10 @@ export interface Lancamento {
   createdAt: string;
 }
 
+/** Só o manual que deveria estar no extrato fica pendente */
+export type SituacaoDoLancamento =
+  'DO_BANCO' | 'CONCILIADO' | 'ESPECIE' | 'FORA_DO_BANCO' | 'PENDENTE';
+
 export interface ListaDeLancamentos {
   de: string;
   ate: string;
@@ -101,6 +158,10 @@ export interface ListaDeLancamentos {
     /** só os confirmados */
     dizimos: number;
     dizimosAConfirmar: { quantidade: number; valor: number };
+    /** quantos ainda ninguém classificou */
+    semCategoria: number;
+    /** transferências e dinheiro não administrativo: fora dos de cima */
+    foraDoResultado: { entradas: number; saidas: number };
   };
   lancamentos: Lancamento[];
   cortado: boolean;
@@ -110,7 +171,8 @@ export interface FiltrosDeLancamento {
   de: string;
   ate: string;
   type?: TipoDeLancamento;
-  category?: Categoria;
+  /** o id da categoria, ou "sem" */
+  categoria?: string;
   source?: OrigemDoLancamento;
   busca?: string;
   conciliacao?: 'conciliado' | 'pendente';
@@ -123,14 +185,15 @@ export type Pendencia = 'hora' | 'dizimo';
 
 export interface LancamentoPayload {
   type: TipoDeLancamento;
-  category: Categoria;
+  categoryId: string | null;
   amount: number;
   date: string;
-  description: string;
+  description: string | null;
   method: FormaDePagamento | null;
   userId: string | null;
   time: string | null;
   bankAccountId: string | null;
+  checkedBy: string | null;
 }
 
 export interface ResultadoDaImportacao {
@@ -166,6 +229,89 @@ export interface Conciliacao {
     valorSoManual: number;
   };
   linhas: LinhaDaConciliacao[];
+}
+
+// ---- caixa -------------------------------------------------------------------
+
+export interface Contagem {
+  id: string;
+  date: string;
+  /** quantidade por valor em centavos */
+  pecas: Record<string, number>;
+  total: number;
+  noSistema: number;
+  diferenca: number;
+  checkedBy: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export type LivroDoCaixa =
+  | { conta: null; contas: [] }
+  | {
+      conta: { id: string; name: string };
+      contas: { id: string; name: string; active: boolean }[];
+      de: string;
+      ate: string;
+      saldoAnterior: number;
+      entradas: number;
+      saidas: number;
+      saldoNoFim: number;
+      saldoAtual: number;
+      lancamentos: (Lancamento & { saldoDepois: number })[];
+      contagens: Contagem[];
+    };
+
+// ---- relatório ----------------------------------------------------------------
+
+export interface FiltroDoRelatorio {
+  ano: number;
+  /** meses, 1 a 12 */
+  de: number;
+  ate: number;
+  /** com o resumo do ano até o último mês */
+  resumo: boolean;
+}
+
+interface TotaisDoRelatorio {
+  receitas: number;
+  despesas: number;
+  resultado: number;
+}
+
+export interface LinhaDoRelatorio {
+  grupo: string;
+  nome: string;
+  porMes: number[];
+  total: number;
+  percentual: number;
+}
+
+export interface Relatorio {
+  titulo: string;
+  meses: number[];
+  totais: TotaisDoRelatorio;
+  anterior: (TotaisDoRelatorio & { titulo: string }) | null;
+  receitas: LinhaDoRelatorio[];
+  despesas: LinhaDoRelatorio[];
+  evolucao: (TotaisDoRelatorio & {
+    mes: number;
+    dizimos: number;
+    ofertas: number;
+    outras: number;
+  })[];
+  acumulado: TotaisDoRelatorio | null;
+  foraDoResultado: {
+    transferencias: { entradas: number; saidas: number };
+    naoAdministrativas: { entradas: number; saidas: number };
+  };
+  aClassificar: { entradas: number; saidas: number; quantidade: number };
+  contas: {
+    nome: string;
+    inicial: number;
+    variacao: number;
+    final: number;
+  }[];
 }
 
 // ---- contas ----------------------------------------------------------------

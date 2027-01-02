@@ -39,6 +39,7 @@ export const MODEL_OPTIONS = [
   { value: 'UserToken', label: 'Código de redefinição' },
   { value: 'FinancialEntry', label: 'Lançamento da tesouraria' },
   { value: 'BankAccount', label: 'Conta da tesouraria' },
+  { value: 'TreasuryCategory', label: 'Categoria da tesouraria' },
   { value: 'Family', label: 'Família' },
   { value: 'UserBlock', label: 'Bloqueio de conta' },
 ];

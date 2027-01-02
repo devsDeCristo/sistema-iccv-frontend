@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, MenuItem, TextField } from '@mui/material';
+import { Alert, Box, Button, MenuItem, TextField } from '@mui/material';
 import {
   AccountBalanceWalletOutlined,
+  CategoryOutlined,
+  FileDownloadOutlined,
   Sync,
   TaskAltOutlined,
   TrendingDown,
@@ -11,7 +13,9 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 
+import { BarraDeSelecao } from '../../../../components/barraDeSelecao';
 import { IconeNovo } from '../../../../components/iconeNovo';
+import { NavTabs } from '../../../../components/navTabs';
 import { PageStyle } from '../../../../components/pageStyle';
 import { CampoDeBusca } from '../../../../components/campoDeBusca';
 import { ConfirmModal } from '../../../../components/ConfirmModal';
@@ -21,7 +25,10 @@ import { AbasDaTesouraria } from '../../../../features/admin/tesouraria/componen
 import { FaixaDaTesouraria } from '../../../../features/admin/tesouraria/components/faixaDaTesouraria';
 import { ResumoEmFaixa } from '../../../../features/admin/tesouraria/components/resumoEmFaixa';
 import { ErroAoBuscar } from '../../../../features/admin/tesouraria/components/erroAoBuscar';
-import { larguraDoPeriodo } from '../../../../features/admin/tesouraria/components/estilos';
+import {
+  abasSx,
+  larguraDoPeriodo,
+} from '../../../../features/admin/tesouraria/components/estilos';
 import { useIgrejaSelecionada } from '../../../../features/settings/shared/useIgrejaSelecionada';
 import { useGetPluggy } from '../../../../features/settings/integrations/api';
 import {
@@ -32,9 +39,8 @@ import {
   useImportarDoBanco,
   useRemoverLancamento,
 } from '../../../../features/admin/tesouraria/api';
+import { useCategoriasDaIgreja } from '../../../../features/admin/tesouraria/categorias';
 import {
-  CATEGORIAS_POR_TIPO,
-  ROTULO_DA_CATEGORIA,
   ROTULO_DA_ORIGEM,
   ABAS_DA_ADMINISTRATIVA,
   FAIXA_DA_ADMINISTRATIVA,
@@ -46,29 +52,40 @@ import {
   usePeriodoDaTesouraria,
 } from '../../../../features/admin/tesouraria/filtros';
 import { ListaDeLancamentos } from '../../../../features/admin/tesouraria/components/listaDeLancamentos';
+import { ModalCategorizar } from '../../../../features/admin/tesouraria/components/modalCategorizar';
 import { ModalExtrato } from '../../../../features/admin/tesouraria/components/modalExtrato';
 import { ModalLancamento } from '../../../../features/admin/tesouraria/components/modalLancamento';
+import { ModalRelatorio } from '../../../../features/admin/tesouraria/components/modalRelatorio';
 import {
-  Categoria,
+  FiltrosDeLancamento,
   Lancamento,
   OrigemDoLancamento,
-  Pendencia,
-  TipoDeLancamento,
 } from '../../../../features/admin/tesouraria/types';
 
 /** No celular, dois filtros por linha */
 const larguraDoFiltro = {
   flex: { xs: '1 1 40%', sm: 'none' },
   minWidth: 0,
-  maxWidth: { lg: 180 },
+  maxWidth: { lg: 200 },
+};
+
+/** O que cada pendência pede ao servidor */
+const PENDENCIAS: Record<
+  Exclude<FiltrosDaTabela['pendencia'], ''>,
+  Partial<FiltrosDeLancamento>
+> = {
+  categoria: { categoria: 'sem' },
+  dizimo: { pendencia: 'dizimo' },
+  hora: { pendencia: 'hora' },
+  par: { conciliacao: 'pendente' },
 };
 
 /**
- * O livro-caixa da igreja: entradas e saídas do período, manuais e as que
- * vieram do extrato do banco, pela Pluggy ou por arquivo.
+ * O livro-caixa da igreja, e a tela principal da tesouraria: entradas e saídas
+ * do período. O que vem do banco é quem manda; o resto se lança à mão.
  *
- * Os cards dizem o período inteiro; os filtros recortam só a tabela. Período e
- * filtros ficam guardados no navegador (`filtros.ts`).
+ * Os cards dizem o período inteiro; as abas e os filtros recortam só a tabela.
+ * Período e filtros ficam guardados no navegador (`filtros.ts`).
  */
 function Lancamentos() {
   // a tesouraria também usa: é a tela dela
@@ -77,8 +94,7 @@ function Lancamentos() {
 
   const { periodo, intervalo, setIntervalo } = usePeriodoDaTesouraria();
   const [filtrosDaTabela, setFiltrosDaTabela] = useFiltrosDosLancamentos();
-  const { tipo, categoria, origem, conciliacao, pendencia, busca } =
-    filtrosDaTabela;
+  const { tipo, origem, pendencia, busca } = filtrosDaTabela;
   const filtrar = (novos: Partial<FiltrosDaTabela>) =>
     setFiltrosDaTabela((atuais) => ({ ...atuais, ...novos }));
   // a busca vai para o servidor: espera a pessoa parar de digitar
@@ -89,39 +105,41 @@ function Lancamentos() {
   }, [busca]);
 
   const { data: contas = [] } = useGetContas(churchId);
-  // a conta guardada pode ser de outra igreja, ou ter sido apagada
+  const { categorias } = useCategoriasDaIgreja(churchId);
+  // a conta e a categoria guardadas podem ser de outra igreja, ou ter sumido
   const contaId = contas.some((c) => c.id === filtrosDaTabela.contaId)
     ? filtrosDaTabela.contaId
+    : '';
+  const categoriasDoFiltro = categorias.filter((c) => !tipo || c.type === tipo);
+  const categoria = categoriasDoFiltro.some(
+    (c) => c.id === filtrosDaTabela.categoria
+  )
+    ? filtrosDaTabela.categoria
     : '';
 
   const [editando, setEditando] = useState<Lancamento | null>(null);
   const [criando, setCriando] = useState(false);
   const [apagando, setApagando] = useState<Lancamento | null>(null);
   const [importandoArquivo, setImportandoArquivo] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [categorizando, setCategorizando] = useState(false);
 
-  const filtros = useMemo(
+  const filtros = useMemo<FiltrosDeLancamento>(
     () => ({
       ...periodo,
       ...(tipo ? { type: tipo } : {}),
-      ...(categoria ? { category: categoria } : {}),
+      ...(categoria ? { categoria } : {}),
       ...(origem ? { source: origem } : {}),
-      ...(conciliacao ? { conciliacao } : {}),
-      ...(pendencia ? { pendencia } : {}),
+      ...(pendencia ? PENDENCIAS[pendencia] : {}),
       ...(contaId ? { contaId } : {}),
       ...(buscaEnviada ? { busca: buscaEnviada } : {}),
     }),
-    [
-      periodo,
-      tipo,
-      categoria,
-      origem,
-      conciliacao,
-      pendencia,
-      contaId,
-      buscaEnviada,
-    ]
+    [periodo, tipo, categoria, origem, pendencia, contaId, buscaEnviada]
   );
+  // o marcado que saiu da tela não pode receber categoria sem ninguém ver
+  useEffect(() => setMarcados([]), [filtros, churchId]);
 
   const { data, isFetching, isError, refetch } = useGetLancamentos(
     churchId,
@@ -139,23 +157,18 @@ function Lancamentos() {
   const temBanco = !!pluggy?.integracao?.enabled;
   const resumo = data?.resumo;
   const temIgreja = !escopo.precisaEscolher && !escopo.semIgreja;
-
   const aConfirmar = resumo?.dizimosAConfirmar;
+  const fora = resumo?.foraDoResultado;
+  const lancamentosMarcados = (data?.lancamentos ?? []).filter((l) =>
+    marcados.includes(l.id)
+  );
   // o que a tabela mostra agora: ninguém confirma o que não viu
   const sugeridosNaTela = (data?.lancamentos ?? []).filter((l) => l.aConfirmar);
 
-  /** Mostra só os sugeridos, sem outro filtro escondendo algum */
-  const verSugeridos = () =>
-    setFiltrosDaTabela({ ...SEM_FILTRO, pendencia: 'dizimo' });
-  const temFiltro = !!(
-    tipo ||
-    categoria ||
-    origem ||
-    conciliacao ||
-    pendencia ||
-    contaId ||
-    busca
-  );
+  /** Mostra só a pendência, sem outro filtro escondendo alguma */
+  const verPendencia = (qual: FiltrosDaTabela['pendencia']) =>
+    setFiltrosDaTabela({ ...SEM_FILTRO, pendencia: qual });
+  const temFiltro = !!(categoria || origem || pendencia || contaId || busca);
 
   const confirmarDizimos = (lancamentos: Lancamento[]) =>
     churchId &&
@@ -175,10 +188,6 @@ function Lancamentos() {
         },
       }
     );
-
-  const categoriasDoFiltro = tipo
-    ? CATEGORIAS_POR_TIPO[tipo]
-    : [...CATEGORIAS_POR_TIPO.INCOME, ...CATEGORIAS_POR_TIPO.EXPENSE];
 
   const trazerDoBanco = () =>
     churchId &&
@@ -219,6 +228,14 @@ function Lancamentos() {
                   {importar.isLoading ? 'Importando…' : 'Importar do banco'}
                 </Button>
               )}
+              <Button
+                variant="outlined"
+                size="large"
+                startIcon={<FileDownloadOutlined />}
+                onClick={() => setExportando(true)}
+              >
+                Relatório
+              </Button>
               <Button
                 variant="outlined"
                 size="large"
@@ -271,19 +288,23 @@ function Lancamentos() {
               {
                 rotulo: 'Entradas',
                 valor: formatCurrency(resumo?.entradas),
-                apoio: 'No período',
+                apoio: fora?.entradas
+                  ? `Mais ${formatCurrency(fora.entradas)} fora do resultado`
+                  : 'No período',
                 icone: <TrendingUp />,
                 tom: 'certo',
               },
               {
                 rotulo: 'Saídas',
                 valor: formatCurrency(resumo?.saidas),
-                apoio: 'No período',
+                apoio: fora?.saidas
+                  ? `Mais ${formatCurrency(fora.saidas)} fora do resultado`
+                  : 'No período',
                 icone: <TrendingDown />,
                 tom: 'erro',
               },
               {
-                rotulo: 'Saldo',
+                rotulo: 'Resultado',
                 valor: formatCurrency(resumo?.saldo),
                 apoio: 'Entradas menos saídas',
                 icone: <AccountBalanceWalletOutlined />,
@@ -301,36 +322,59 @@ function Lancamentos() {
             ]}
           />
 
-          {!!aConfirmar?.quantidade && (
+          {!!(resumo?.semCategoria || aConfirmar?.quantidade) && (
             <Alert
               severity="warning"
-              sx={{ mb: 2, alignItems: 'center' }}
+              sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}
               action={
-                pendencia === 'dizimo' ? (
-                  <Button
-                    color="inherit"
-                    startIcon={<TaskAltOutlined />}
-                    disabled={
-                      confirmar.isLoading ||
-                      isFetching ||
-                      !sugeridosNaTela.length
-                    }
-                    onClick={() => setConfirmando(true)}
-                  >
-                    Confirmar {sugeridosNaTela.length}
-                  </Button>
-                ) : (
-                  <Button color="inherit" onClick={verSugeridos}>
-                    Conferir
-                  </Button>
-                )
+                <>
+                  {!!resumo?.semCategoria && pendencia !== 'categoria' && (
+                    <Button
+                      color="inherit"
+                      onClick={() => verPendencia('categoria')}
+                    >
+                      Categorizar
+                    </Button>
+                  )}
+                  {!!aConfirmar?.quantidade &&
+                    (pendencia === 'dizimo' ? (
+                      <Button
+                        color="inherit"
+                        startIcon={<TaskAltOutlined />}
+                        disabled={
+                          confirmar.isLoading ||
+                          isFetching ||
+                          !sugeridosNaTela.length
+                        }
+                        onClick={() => setConfirmando(true)}
+                      >
+                        Confirmar {sugeridosNaTela.length}
+                      </Button>
+                    ) : (
+                      <Button
+                        color="inherit"
+                        onClick={() => verPendencia('dizimo')}
+                      >
+                        Conferir dízimos
+                      </Button>
+                    ))}
+                </>
               }
             >
-              {aConfirmar.quantidade === 1
-                ? 'Um lançamento parece dízimo'
-                : `${aConfirmar.quantidade} lançamentos parecem dízimo`}{' '}
-              ({formatCurrency(aConfirmar.valor)}). Só entram no total de
-              dízimos depois que você confirmar.
+              {[
+                resumo?.semCategoria &&
+                  `${resumo.semCategoria} ${
+                    resumo.semCategoria === 1 ? 'lançamento' : 'lançamentos'
+                  } sem categoria`,
+                aConfirmar?.quantidade &&
+                  `${aConfirmar.quantidade} ${
+                    aConfirmar.quantidade === 1
+                      ? 'parece dízimo e só conta'
+                      : 'parecem dízimo e só contam'
+                  } depois que você confirmar`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Alert>
           )}
 
@@ -341,10 +385,31 @@ function Lancamentos() {
             </Alert>
           )}
 
+          <Box sx={{ mb: { xs: 1.5, sm: 2 } }}>
+            <NavTabs
+              value={tipo || 'TODOS'}
+              onChange={(novo) =>
+                filtrar({
+                  tipo: novo === 'TODOS' ? '' : novo,
+                  // categoria de saída não existe nas entradas
+                  categoria: '',
+                })
+              }
+              options={[
+                { value: 'TODOS' as const, label: 'Ver tudo' },
+                { value: 'INCOME' as const, label: 'Entradas' },
+                { value: 'EXPENSE' as const, label: 'Saídas' },
+              ]}
+              sx={abasSx}
+            />
+          </Box>
+
           <ListaDeLancamentos
             churchId={churchId ?? ''}
             lancamentos={data?.lancamentos ?? []}
             carregando={isFetching}
+            marcados={marcados}
+            onMarcar={setMarcados}
             onEditar={setEditando}
             onApagar={setApagando}
             onConfirmar={(l) => confirmarDizimos([l])}
@@ -353,46 +418,42 @@ function Lancamentos() {
                 <CampoDeBusca
                   valor={busca}
                   onChange={(valor) => filtrar({ busca: valor })}
-                  exemplo="Descrição, pagador ou dizimista"
+                  exemplo="Nome, descrição ou categoria"
                   rotulo="Buscar lançamento"
-                  sx={{ flex: { xs: '1 0 100%', lg: '1 1 160px' } }}
+                  sx={{ flex: { xs: '1 0 100%', lg: '1 1 200px' } }}
                 />
                 <TextField
                   select
-                  value={tipo}
-                  onChange={(e) =>
-                    filtrar({
-                      tipo: e.target.value as TipoDeLancamento | '',
-                      categoria: '',
-                    })
-                  }
-                  SelectProps={{ displayEmpty: true }}
-                  inputProps={{ 'aria-label': 'Tipo' }}
-                  sx={larguraDoFiltro}
-                >
-                  <MenuItem value="">Tipo: todos</MenuItem>
-                  <MenuItem value="INCOME">Entradas</MenuItem>
-                  <MenuItem value="EXPENSE">Saídas</MenuItem>
-                </TextField>
-                <TextField
-                  select
                   value={categoria}
-                  onChange={(e) =>
-                    filtrar({ categoria: e.target.value as Categoria | '' })
-                  }
+                  onChange={(e) => filtrar({ categoria: e.target.value })}
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Categoria' }}
                   sx={larguraDoFiltro}
                 >
                   <MenuItem value="">Categoria: todas</MenuItem>
                   {categoriasDoFiltro.map((c) => (
-                    <MenuItem key={c} value={c}>
-                      {ROTULO_DA_CATEGORIA[c]}
-                      {!tipo && c === 'EVENT_INCOME' && ' (entrada)'}
-                      {!tipo && c === 'EVENT_EXPENSE' && ' (saída)'}
+                    <MenuItem key={c.id} value={c.id}>
+                      {c.name}
                     </MenuItem>
                   ))}
                 </TextField>
+                {contas.length > 1 && (
+                  <TextField
+                    select
+                    value={contaId}
+                    onChange={(e) => filtrar({ contaId: e.target.value })}
+                    SelectProps={{ displayEmpty: true }}
+                    inputProps={{ 'aria-label': 'Conta' }}
+                    sx={larguraDoFiltro}
+                  >
+                    <MenuItem value="">Conta: todas</MenuItem>
+                    {contas.map((c) => (
+                      <MenuItem key={c.id} value={c.id}>
+                        {c.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
                 <TextField
                   select
                   value={origem}
@@ -416,51 +477,21 @@ function Lancamentos() {
                 </TextField>
                 <TextField
                   select
-                  value={conciliacao}
-                  onChange={(e) =>
-                    filtrar({
-                      conciliacao: e.target
-                        .value as FiltrosDaTabela['conciliacao'],
-                    })
-                  }
-                  SelectProps={{ displayEmpty: true }}
-                  inputProps={{ 'aria-label': 'Conciliação' }}
-                  sx={larguraDoFiltro}
-                >
-                  <MenuItem value="">Conciliação: todos</MenuItem>
-                  <MenuItem value="conciliado">Conciliados</MenuItem>
-                  <MenuItem value="pendente">Pendentes</MenuItem>
-                </TextField>
-                {contas.length > 1 && (
-                  <TextField
-                    select
-                    value={contaId}
-                    onChange={(e) => filtrar({ contaId: e.target.value })}
-                    SelectProps={{ displayEmpty: true }}
-                    inputProps={{ 'aria-label': 'Conta' }}
-                    sx={larguraDoFiltro}
-                  >
-                    <MenuItem value="">Conta: todas</MenuItem>
-                    {contas.map((c) => (
-                      <MenuItem key={c.id} value={c.id}>
-                        {c.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                )}
-                <TextField
-                  select
                   value={pendencia}
                   onChange={(e) =>
-                    filtrar({ pendencia: e.target.value as Pendencia | '' })
+                    filtrar({
+                      pendencia: e.target.value as FiltrosDaTabela['pendencia'],
+                    })
                   }
                   SelectProps={{ displayEmpty: true }}
                   inputProps={{ 'aria-label': 'Pendência' }}
                   sx={larguraDoFiltro}
                 >
                   <MenuItem value="">Pendência: todas</MenuItem>
+                  <MenuItem value="categoria">Sem categoria</MenuItem>
                   <MenuItem value="dizimo">Dízimos a confirmar</MenuItem>
                   <MenuItem value="hora">Sem hora do banco</MenuItem>
+                  <MenuItem value="par">Manual sem par no banco</MenuItem>
                 </TextField>
                 {/* os filtros ficam guardados: sem isto, um esquecido de ontem
                     esconderia lançamentos hoje */}
@@ -468,7 +499,7 @@ function Lancamentos() {
                   <Button
                     color="inherit"
                     aria-label="Limpar filtros"
-                    onClick={() => setFiltrosDaTabela(SEM_FILTRO)}
+                    onClick={() => setFiltrosDaTabela({ ...SEM_FILTRO, tipo })}
                     // a barra esconde o texto dos botões dela na tela grande
                     sx={{ '&&&&&': { fontSize: 13, minWidth: 0, px: 1 } }}
                   >
@@ -479,28 +510,59 @@ function Lancamentos() {
             }
           />
 
-          {churchId && (
-            <ModalLancamento
-              open={criando || !!editando}
-              churchId={churchId}
-              lancamento={editando}
-              dizimistas={dizimistas?.dizimistas ?? []}
-              contas={contas}
-              onClose={() => {
-                setCriando(false);
-                setEditando(null);
-              }}
-            />
-          )}
+          {/* espaço da barra flutuante, para ela não cobrir as últimas linhas */}
+          {marcados.length > 0 && <div style={{ height: 80 }} />}
+          <BarraDeSelecao
+            quantos={marcados.length}
+            rotuloDaRegiao="Lançamentos marcados"
+            onLimpar={() => setMarcados([])}
+            acao={{
+              rotulo: 'Dar categoria',
+              rotuloCurto: 'Categoria',
+              icone: <CategoryOutlined />,
+              onClick: () => setCategorizando(true),
+            }}
+          />
 
           {churchId && (
-            <ModalExtrato
-              open={importandoArquivo}
-              churchId={churchId}
-              contas={contas}
-              onClose={() => setImportandoArquivo(false)}
-              onImportado={setIntervalo}
-            />
+            <>
+              <ModalLancamento
+                open={criando || !!editando}
+                churchId={churchId}
+                lancamento={editando}
+                inicial={tipo ? { tipo } : undefined}
+                dizimistas={dizimistas?.dizimistas ?? []}
+                contas={contas}
+                onClose={() => {
+                  setCriando(false);
+                  setEditando(null);
+                }}
+              />
+              <ModalCategorizar
+                open={categorizando}
+                churchId={churchId}
+                lancamentos={lancamentosMarcados}
+                categorias={categorias}
+                onClose={() => setCategorizando(false)}
+                onFeito={() => {
+                  setCategorizando(false);
+                  setMarcados([]);
+                }}
+              />
+              <ModalExtrato
+                open={importandoArquivo}
+                churchId={churchId}
+                contas={contas}
+                onClose={() => setImportandoArquivo(false)}
+                onImportado={setIntervalo}
+              />
+              <ModalRelatorio
+                open={exportando}
+                churchId={churchId}
+                ate={periodo.ate}
+                onClose={() => setExportando(false)}
+              />
+            </>
           )}
 
           <ConfirmModal

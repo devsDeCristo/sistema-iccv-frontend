@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
 
-import { abasSx } from './estilos';
+import { abasSx, muitasAbasSx } from './estilos';
 import { NavTabOption, NavTabs } from '../../../../components/navTabs';
 
 interface LinhaDeAbasProps<T> {
@@ -40,7 +40,7 @@ function LinhaDeAbas<T extends string>({
         value={value}
         onChange={onChange}
         options={options}
-        sx={abasSx}
+        sx={options.length > 4 ? muitasAbasSx : abasSx}
       />
       {texto && (
         <Typography

@@ -8,7 +8,7 @@ import {
   Undo,
 } from '@mui/icons-material';
 
-import { ROTULO_DA_CATEGORIA } from '../constants';
+import { useCategoriasDaIgreja } from '../categorias';
 import { EstadoDaLinha, Lancamento, LinhaDaConciliacao } from '../types';
 import { CaixaDoDiff } from './diff/caixaDoDiff';
 import { BotaoDaLinha, Caixinha, LancamentoNaLinha } from './diff/pecasDaLinha';
@@ -22,6 +22,7 @@ export interface ParMarcado {
 }
 
 interface Props {
+  churchId: string;
   linhas: LinhaDaConciliacao[];
   marcado: ParMarcado;
   onMarcar: (lado: Lado, lancamento: Lancamento) => void;
@@ -56,7 +57,9 @@ function DiffDaConciliacao({
   onDesfazer,
   onNaoConsta,
   ocupado,
+  churchId,
 }: Props) {
+  const { daEntrada, descricaoDe } = useCategoriasDaIgreja(churchId);
   // só marca o lado que ainda não tem par, e do mesmo tipo do outro marcado
   const podeMarcar = (lado: Lado, l: Lancamento) => {
     const outro = lado === 'banco' ? marcado.manual : marcado.banco;
@@ -114,10 +117,11 @@ function DiffDaConciliacao({
         </span>
         <LancamentoNaLinha
           dia={l.date}
-          titulo={l.description}
+          titulo={descricaoDe(l)}
           legenda={[
-            estado === 'nao_consta' && 'Não consta no banco',
-            ROTULO_DA_CATEGORIA[l.category],
+            estado === 'nao_consta' &&
+              (l.method === 'CASH' ? 'Em espécie' : 'Não consta no banco'),
+            daEntrada(l)?.name ?? 'Sem categoria',
             l.user?.fullName ?? l.payerName,
           ]
             .filter(Boolean)

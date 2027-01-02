@@ -5,24 +5,35 @@ import {
   handleResponseSuccess,
   handleResponseThrowError,
 } from '../../../utils/service';
+import { baixarPdfNaFila } from '../../../utils/pdfNaFila';
 import { GET_PLUGGY } from '../../settings/integrations/api';
 import { GET_MEMBROS } from '../membros/api';
 import {
+  GET_CAIXA,
+  GET_CATEGORIAS,
   GET_CONCILIACAO,
   GET_CONTAS,
   GET_DIZIMISTAS,
   GET_LANCAMENTOS,
+  GET_RELATORIO,
 } from './constants';
 import {
   ArquivoDeExtrato,
+  CategoriaDaIgreja,
   Conciliacao,
   Conta,
+  Contagem,
+  DadosDaCategoria,
   DadosDaConta,
+  FiltroDoRelatorio,
   FiltrosDeLancamento,
   LancamentoPayload,
   ListaDeDizimistas,
   LinhaDaPrevia,
   ListaDeLancamentos,
+  LivroDoCaixa,
+  Relatorio,
+  ResultadoDasCategorias,
   ResultadoDaPlanilha,
   ResultadoDaImportacao,
   ResultadoDoExtrato,
@@ -42,6 +53,9 @@ const invalidar = () =>
     queryClient.invalidateQueries(GET_MEMBROS),
     queryClient.invalidateQueries(GET_CONCILIACAO),
     queryClient.invalidateQueries(GET_CONTAS),
+    queryClient.invalidateQueries(GET_CATEGORIAS),
+    queryClient.invalidateQueries(GET_CAIXA),
+    queryClient.invalidateQueries(GET_RELATORIO),
   ]);
 
 // ---- dizimistas ------------------------------------------------------------
@@ -146,6 +160,27 @@ export const useImportarDoBanco = () =>
       Promise.all([invalidar(), queryClient.invalidateQueries(GET_PLUGGY)]),
   });
 
+/** Dá a mesma categoria a um ou vários. O toast sai da tela */
+export const useCategorizar = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      ...corpo
+    }: {
+      churchId: string;
+      ids: string[];
+      categoryId: string | null;
+    }) =>
+      apiClient
+        .post<{ categorizados: number }>(
+          `${rota(churchId)}/lancamentos/categorizar`,
+          corpo
+        )
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
 /** O toast sai da tela, que sabe quantos foram */
 export const useConfirmarDizimos = () =>
   useMutation({
@@ -159,6 +194,163 @@ export const useConfirmarDizimos = () =>
         .catch(handleResponseThrowError()),
     onSuccess: invalidar,
   });
+
+// ---- categorias --------------------------------------------------------------
+
+export const useGetCategorias = (churchId: string | null) =>
+  useQuery(
+    [GET_CATEGORIAS, churchId ?? ''],
+    () =>
+      apiClient
+        .get<CategoriaDaIgreja[]>(`${rota(churchId as string)}/categorias`)
+        .then((response) => response.data),
+    { enabled: !!churchId }
+  );
+
+export const useSalvarCategoria = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      id,
+      dados,
+    }: {
+      churchId: string;
+      /** sem id, cria */
+      id?: string;
+      dados: Partial<DadosDaCategoria & { active: boolean }>;
+    }) =>
+      (id
+        ? apiClient.patch<CategoriaDaIgreja>(
+            `${rota(churchId)}/categorias/${id}`,
+            dados
+          )
+        : apiClient.post<CategoriaDaIgreja>(
+            `${rota(churchId)}/categorias`,
+            dados
+          )
+      )
+        .then((response) =>
+          handleResponseSuccess(
+            response.data,
+            id ? 'Categoria atualizada' : 'Categoria cadastrada'
+          )()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+export const useRemoverCategoria = () =>
+  useMutation({
+    mutationFn: ({ churchId, id }: { churchId: string; id: string }) =>
+      apiClient
+        .delete(`${rota(churchId)}/categorias/${id}`)
+        .then((response) =>
+          handleResponseSuccess(response.data, 'Categoria apagada')()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+/** `gravar` falso é a prévia: diz o que entraria e não muda nada */
+export const useImportarCategorias = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      conteudo,
+      gravar,
+    }: {
+      churchId: string;
+      conteudo: string;
+      gravar: boolean;
+    }) =>
+      apiClient
+        .post<ResultadoDasCategorias>(
+          `${rota(churchId)}/categorias/importar${gravar ? '' : '/previa'}`,
+          { conteudo }
+        )
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    onSuccess: (_, { gravar }) => (gravar ? invalidar() : undefined),
+  });
+
+// ---- caixa -------------------------------------------------------------------
+
+export const useGetCaixa = (
+  churchId: string | null,
+  filtro: { de: string; ate: string; contaId?: string }
+) =>
+  useQuery(
+    [GET_CAIXA, churchId ?? '', filtro],
+    () =>
+      apiClient
+        .get<LivroDoCaixa>(`${rota(churchId as string)}/caixa`, {
+          params: filtro,
+        })
+        .then((response) => response.data),
+    { enabled: !!churchId, keepPreviousData: true }
+  );
+
+/** O toast sai da janela, que sabe se bateu */
+export const useContarCaixa = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      ...corpo
+    }: {
+      churchId: string;
+      contaId: string;
+      date: string;
+      pecas: Record<string, number>;
+      checkedBy?: string;
+      note?: string;
+    }) =>
+      apiClient
+        .post<Contagem>(`${rota(churchId)}/caixa/contagens`, corpo)
+        .then((response) => response.data)
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+// ---- relatório ---------------------------------------------------------------
+
+export const useGetRelatorio = (
+  churchId: string | null,
+  filtro: FiltroDoRelatorio,
+  ligado: boolean
+) =>
+  useQuery(
+    [GET_RELATORIO, churchId ?? '', filtro],
+    () =>
+      apiClient
+        .get<Relatorio>(`${rota(churchId as string)}/relatorio`, {
+          params: filtro,
+        })
+        .then((response) => response.data),
+    { enabled: !!churchId && ligado, keepPreviousData: true }
+  );
+
+/** Salva o PDF no computador; o erro, se houver, já sai num aviso */
+export const baixarRelatorioEmPdf = (
+  churchId: string,
+  filtro: FiltroDoRelatorio
+) =>
+  baixarPdfNaFila(
+    `${rota(churchId)}/relatorio/pdf?${new URLSearchParams(
+      Object.entries(filtro).map(([campo, valor]) => [campo, String(valor)])
+    )}`,
+    'Relatorio financeiro.pdf'
+  );
+
+/** Os lançamentos do período, para a planilha do relatório */
+export const buscarLancamentos = (
+  churchId: string,
+  filtros: FiltrosDeLancamento
+) =>
+  apiClient
+    .get<ListaDeLancamentos>(`${rota(churchId)}/lancamentos`, {
+      params: filtros,
+    })
+    .then((response) => response.data);
 
 // ---- contas ----------------------------------------------------------------
 

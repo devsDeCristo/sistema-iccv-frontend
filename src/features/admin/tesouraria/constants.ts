@@ -1,7 +1,7 @@
 import {
-  Categoria,
   FormaDePagamento,
   OrigemDoLancamento,
+  SituacaoDoLancamento,
   TesourariaDaConta,
   TipoDeConta,
   TipoDeLancamento,
@@ -10,39 +10,6 @@ import {
 export const ROTULO_DO_TIPO: Record<TipoDeLancamento, string> = {
   INCOME: 'Entrada',
   EXPENSE: 'Saída',
-};
-
-/** Na ordem em que aparecem no select de cada tipo */
-export const CATEGORIAS_POR_TIPO: Record<TipoDeLancamento, Categoria[]> = {
-  INCOME: ['TITHE', 'OFFERING', 'DONATION', 'EVENT_INCOME', 'OTHER_INCOME'],
-  EXPENSE: [
-    'UTILITIES',
-    'RENT',
-    'MAINTENANCE',
-    'SALARIES',
-    'SUPPLIES',
-    'MISSIONS',
-    'EVENT_EXPENSE',
-    'BANK_FEES',
-    'OTHER_EXPENSE',
-  ],
-};
-
-export const ROTULO_DA_CATEGORIA: Record<Categoria, string> = {
-  TITHE: 'Dízimo',
-  OFFERING: 'Oferta',
-  DONATION: 'Doação',
-  EVENT_INCOME: 'Evento',
-  OTHER_INCOME: 'Outra entrada',
-  UTILITIES: 'Água, luz e internet',
-  RENT: 'Aluguel',
-  MAINTENANCE: 'Manutenção',
-  SALARIES: 'Salários e ajudas de custo',
-  SUPPLIES: 'Materiais',
-  MISSIONS: 'Missões e ação social',
-  EVENT_EXPENSE: 'Evento',
-  BANK_FEES: 'Tarifas bancárias',
-  OTHER_EXPENSE: 'Outra saída',
 };
 
 export const ROTULO_DA_FORMA: Record<FormaDePagamento, string> = {
@@ -58,6 +25,14 @@ export const ROTULO_DA_ORIGEM: Record<OrigemDoLancamento, string> = {
   MANUAL: 'Manual',
   PLUGGY: 'Banco (Pluggy)',
   BANK_FILE: 'Banco (arquivo)',
+};
+
+export const ROTULO_DA_SITUACAO: Record<SituacaoDoLancamento, string> = {
+  DO_BANCO: 'Do banco',
+  CONCILIADO: 'Conciliado',
+  ESPECIE: 'Em espécie',
+  FORA_DO_BANCO: 'Não consta no banco',
+  PENDENTE: 'Pendente',
 };
 
 /** Veio do extrato: dia, valor, tipo e forma não mudam, e não se apaga */
@@ -104,7 +79,7 @@ export const MESES_CURTOS = [
 export const COR_ENTRADA = '#3cb043';
 export const COR_SAIDA = '#c81e28';
 
-/** O topo da administrativa é o mesmo nas quatro abas */
+/** O topo da administrativa é o mesmo em todas as abas */
 export const FAIXA_DA_ADMINISTRATIVA = {
   titulo: 'Tesouraria administrativa',
   descricao: 'Dízimos, ofertas e as contas do dia a dia da igreja',
@@ -113,12 +88,20 @@ export const FAIXA_DA_ADMINISTRATIVA = {
 /**
  * As abas da tesouraria administrativa. Cada uma tem endereço próprio, e não
  * só estado da tela: dá para favoritar e mandar o link de "Dízimos" direto.
+ *
+ * Lançamentos é a principal. Conciliação é a última: o extrato é quem manda, e
+ * ela só serve para o que foi lançado à mão e depois apareceu no banco.
  */
 export const ABAS_DA_ADMINISTRATIVA = [
   {
-    valor: 'conciliacao',
-    rotulo: 'Conciliação',
-    link: '/admin/tesouraria/administrativa/conciliacao',
+    valor: 'lancamentos',
+    rotulo: 'Lançamentos',
+    link: '/admin/tesouraria/administrativa/lancamentos',
+  },
+  {
+    valor: 'caixa',
+    rotulo: 'Caixa',
+    link: '/admin/tesouraria/administrativa/caixa',
   },
   {
     valor: 'dizimos',
@@ -126,14 +109,19 @@ export const ABAS_DA_ADMINISTRATIVA = [
     link: '/admin/tesouraria/administrativa/dizimos',
   },
   {
-    valor: 'lancamentos',
-    rotulo: 'Lançamentos',
-    link: '/admin/tesouraria/administrativa/lancamentos',
+    valor: 'categorias',
+    rotulo: 'Categorias',
+    link: '/admin/tesouraria/administrativa/categorias',
   },
   {
     valor: 'contas',
     rotulo: 'Contas',
     link: '/admin/tesouraria/administrativa/contas',
+  },
+  {
+    valor: 'conciliacao',
+    rotulo: 'Conciliação',
+    link: '/admin/tesouraria/administrativa/conciliacao',
   },
 ];
 
@@ -141,3 +129,6 @@ export const GET_DIZIMISTAS = 'GET_DIZIMISTAS';
 export const GET_LANCAMENTOS = 'GET_LANCAMENTOS';
 export const GET_CONCILIACAO = 'GET_CONCILIACAO';
 export const GET_CONTAS = 'GET_CONTAS';
+export const GET_CATEGORIAS = 'GET_CATEGORIAS';
+export const GET_CAIXA = 'GET_CAIXA';
+export const GET_RELATORIO = 'GET_RELATORIO';

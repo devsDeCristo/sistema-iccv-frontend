@@ -19,6 +19,21 @@ export const abasSx = {
   },
 };
 
+/** Com mais de quatro, no celular não cabem: cada aba na largura dela, e desliza */
+export const muitasAbasSx = {
+  ...abasSx,
+  maxWidth: '100%',
+  '& .MuiTab-root': {
+    ...abasSx['& .MuiTab-root'],
+    flex: 'none',
+    px: { xs: 1.5, sm: 2 },
+  },
+};
+
+/** O dia que o campo de data deu é um dia de verdade, e não "02/01/0026" */
+export const dataPlausivel = (data: Date | null): data is Date =>
+  !!data && !Number.isNaN(data.getTime()) && data.getFullYear() >= 2000;
+
 /** A busca e os filtros dentro do cartão da tabela, em cima dela */
 export const barraDaTabelaSx = {
   display: 'flex',

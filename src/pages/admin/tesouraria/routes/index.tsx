@@ -8,6 +8,8 @@ import { sobDemanda } from '../../../../utils/sobDemanda';
 const Conciliacao = sobDemanda(() => import('../conciliacao'), 'Conciliacao');
 const Dizimistas = sobDemanda(() => import('../dizimistas'), 'Dizimistas');
 const Lancamentos = sobDemanda(() => import('../lancamentos'), 'Lancamentos');
+const Caixa = sobDemanda(() => import('../caixa'), 'Caixa');
+const Categorias = sobDemanda(() => import('../categorias'), 'Categorias');
 const Contas = sobDemanda(() => import('../contas'), 'Contas');
 const TesourariaDeEventos = sobDemanda(
   () => import('../eventos'),
@@ -29,7 +31,7 @@ const NaoAlocados = sobDemanda(() => import('../naoAlocados'), 'NaoAlocados');
 
 /**
  * A tesouraria da igreja (o módulo de tesouraria): a administrativa, com
- * Conciliação, Dízimos, Lançamentos e Contas em abas, a de cada evento e a de cada
+ * Lançamentos (a principal), Caixa, Dízimos e as outras em abas, a de cada evento e a de cada
  * congregação. Admin e tesouraria da igreja: `ADMIN_AREA_ROLES`. A de
  * eventos aceita também o tesoureiro(a) completo de um evento, que vê só os
  * dele; congregações é só da igreja.
@@ -72,7 +74,7 @@ function RoutesTesourariaAdmin() {
       <Route
         path="/admin/tesouraria/administrativa"
         element={
-          <Navigate replace to="/admin/tesouraria/administrativa/conciliacao" />
+          <Navigate replace to="/admin/tesouraria/administrativa/lancamentos" />
         }
       />
       <Route
@@ -86,6 +88,14 @@ function RoutesTesourariaAdmin() {
       <Route
         path="/admin/tesouraria/administrativa/lancamentos"
         element={comPerfil(<Lancamentos />)}
+      />
+      <Route
+        path="/admin/tesouraria/administrativa/caixa"
+        element={comPerfil(<Caixa />)}
+      />
+      <Route
+        path="/admin/tesouraria/administrativa/categorias"
+        element={comPerfil(<Categorias />)}
       />
       <Route
         path="/admin/tesouraria/administrativa/contas"

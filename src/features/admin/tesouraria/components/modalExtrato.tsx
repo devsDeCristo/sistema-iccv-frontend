@@ -22,7 +22,7 @@ import { toast } from 'react-toastify';
 import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { formatCurrency } from '../../../../utils';
 import { useImportarExtrato, usePreviaDoExtrato } from '../api';
-import { ROTULO_DA_CATEGORIA, dataCurta } from '../constants';
+import { dataCurta } from '../constants';
 import { lerTexto } from '../extrato';
 import {
   ArquivoDeExtrato,
@@ -467,7 +467,9 @@ function ModalExtrato({ open, churchId, contas, onClose, onImportado }: Props) {
                                     {dataCurta(l.dia)} ·{' '}
                                     {l.aConfirmar
                                       ? 'Dízimo? (a confirmar)'
-                                      : ROTULO_DA_CATEGORIA[l.categoria]}
+                                      : l.categoria === 'OFFERING'
+                                        ? 'Oferta'
+                                        : 'Sem categoria'}
                                   </Typography>
                                 </Box>
                                 <ValorDoLancamento

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button } from '@mui/material';
+import { Alert, Button, Typography } from '@mui/material';
 import {
   AccountBalanceOutlined,
   CheckCircleOutline,
@@ -162,11 +162,7 @@ function Conciliacao() {
           )
         }
       />
-      <AbasDaTesouraria
-        abas={ABAS_DA_ADMINISTRATIVA}
-        atual="conciliacao"
-        texto={temIgreja && 'Marque um de cada lado para conciliar à mão.'}
-      >
+      <AbasDaTesouraria abas={ABAS_DA_ADMINISTRATIVA} atual="conciliacao">
         {temIgreja && (
           <SeletorDeIntervalo
             compacto
@@ -215,9 +211,9 @@ function Conciliacao() {
               {
                 rotulo: 'Só no banco',
                 valor: String(resumo?.soBanco ?? 0),
-                apoio: `Saldo ${formatCurrency(resumo?.valorSoBanco)}`,
+                apoio: 'Já contam: nada a fazer',
                 icone: <AccountBalanceOutlined />,
-                tom: 'atencao',
+                tom: 'neutro',
               },
               {
                 rotulo: 'Só manual',
@@ -229,12 +225,17 @@ function Conciliacao() {
               {
                 rotulo: 'Não consta no banco',
                 valor: String(resumo?.naoConsta ?? 0),
-                apoio: 'Manuais em espécie',
+                apoio: 'Em espécie ou confirmados',
                 icone: <MoneyOff />,
                 tom: 'neutro',
               },
             ]}
           />
+
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Só para o que foi lançado à mão e depois apareceu no banco: marque
+            um de cada lado para contarem uma vez só.
+          </Typography>
 
           {nadaDoBanco && !temBanco && (
             <Alert severity="info" sx={{ mb: 2 }}>
@@ -255,6 +256,7 @@ function Conciliacao() {
             </Alert>
           ) : (
             <DiffDaConciliacao
+              churchId={churchId ?? ''}
               linhas={data.linhas}
               marcado={marcado}
               ocupado={ocupado || isFetching}

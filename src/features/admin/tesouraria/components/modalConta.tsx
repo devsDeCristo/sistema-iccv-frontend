@@ -6,6 +6,7 @@ import { ResponsiveModal } from '../../../../components/responsiveModal';
 import { InputDatePicker } from '../../../../components/inputDatePicker';
 import { formatCurrency } from '../../../../utils';
 import { useSalvarConta } from '../api';
+import { dataPlausivel } from './estilos';
 import { ROTULO_DA_TESOURARIA, ROTULO_DO_TIPO_DE_CONTA } from '../constants';
 import {
   Conta,
@@ -26,6 +27,8 @@ interface Props {
   churchId: string;
   /** null: conta nova */
   conta: Conta | null;
+  /** de que tipo começa a conta nova */
+  tipoInicial?: TipoDeConta;
   /** os dados que o OFX trouxe, para só conferir e salvar */
   sugestao?: ResultadoDoExtrato['contaSugerida'];
   onClose: () => void;
@@ -40,6 +43,7 @@ function ModalConta({
   open,
   churchId,
   conta,
+  tipoInicial = 'CHECKING',
   sugestao,
   onClose,
   onSalva,
@@ -59,8 +63,8 @@ function ModalConta({
   useEffect(() => {
     if (!open) return;
     const dados = conta ?? sugestao;
-    setNome(dados?.name ?? '');
-    setTipo(conta?.kind ?? 'CHECKING');
+    setNome(dados?.name ?? (tipoInicial === 'CASH' ? 'Caixa' : ''));
+    setTipo(conta?.kind ?? tipoInicial);
     setTesouraria(conta?.treasury ?? 'ADMINISTRATIVE');
     setBanco(dados?.bankCode ?? '');
     setAgencia(dados?.branch ?? '');
@@ -68,11 +72,11 @@ function ModalConta({
     setCentavos(Math.round(Math.abs(dados?.openingBalance ?? 0) * 100));
     setNegativo((dados?.openingBalance ?? 0) < 0);
     setData(dados ? paraData(dados.openingDate) : null);
-  }, [open, conta, sugestao]);
+  }, [open, conta, sugestao, tipoInicial]);
 
   const noBanco = tipo === 'CHECKING';
   const travada = !!conta?.temExtrato;
-  const dataValida = !!data && !Number.isNaN(data.getTime());
+  const dataValida = dataPlausivel(data);
   const bancoIncompleto = noBanco && !!banco.trim() !== !!numero.trim();
   const pronto = nome.trim().length > 0 && dataValida && !bancoIncompleto;
 
@@ -105,7 +109,13 @@ function ModalConta({
       disableClose={salvar.isLoading}
       maxWidth="sm"
       fullWidth
-      title={conta ? 'Editar conta' : 'Nova conta'}
+      title={
+        conta
+          ? 'Editar conta'
+          : tipo === 'CASH'
+            ? 'Abrir o caixa'
+            : 'Nova conta'
+      }
       actions={
         <>
           <Button
@@ -169,7 +179,11 @@ function ModalConta({
             fullWidth
             value={tesouraria}
             onChange={(e) => setTesouraria(e.target.value as TesourariaDaConta)}
-            helperText="De quem é o que entra pelo extrato desta conta"
+            helperText={
+              noBanco
+                ? 'De quem é o que entra pelo extrato desta conta'
+                : undefined
+            }
           >
             {(Object.keys(ROTULO_DA_TESOURARIA) as TesourariaDaConta[]).map(
               (t) => (

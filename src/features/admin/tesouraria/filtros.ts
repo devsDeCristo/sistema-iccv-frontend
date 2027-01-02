@@ -3,13 +3,8 @@ import { format, startOfMonth } from 'date-fns';
 
 import { Intervalo } from '../../../components/seletorDeIntervalo';
 import { useFiltroSalvo } from '../../../hooks/useFiltroSalvo';
-import { ROTULO_DA_CATEGORIA, ROTULO_DA_ORIGEM } from './constants';
-import {
-  Categoria,
-  OrigemDoLancamento,
-  Pendencia,
-  TipoDeLancamento,
-} from './types';
+import { ROTULO_DA_ORIGEM } from './constants';
+import { OrigemDoLancamento, TipoDeLancamento } from './types';
 
 /**
  * Os filtros da tesouraria administrativa, guardados no navegador: trocar de
@@ -43,7 +38,7 @@ const ehPeriodo = (valor: unknown): valor is Periodo | null => {
 };
 
 /**
- * O período, um só para Conciliação e Lançamentos: quem olha dezembro numa aba
+ * O período, um só para Lançamentos, Caixa e Conciliação: quem olha dezembro numa aba
  * continua em dezembro na outra.
  *
  * Enquanto ninguém escolhe, nada é guardado, e a tela acompanha o calendário:
@@ -78,10 +73,11 @@ export function usePeriodoDaTesouraria() {
 
 export interface FiltrosDaTabela {
   tipo: TipoDeLancamento | '';
-  categoria: Categoria | '';
+  /** o id */
+  categoria: string;
   origem: OrigemDoLancamento | '';
-  conciliacao: 'conciliado' | 'pendente' | '';
-  pendencia: Pendencia | '';
+  /** o que ainda pede alguém: categoria, dízimo, hora ou o par no banco */
+  pendencia: 'categoria' | 'dizimo' | 'hora' | 'par' | '';
   contaId: string;
   busca: string;
 }
@@ -90,7 +86,6 @@ export const SEM_FILTRO: FiltrosDaTabela = {
   tipo: '',
   categoria: '',
   origem: '',
-  conciliacao: '',
   pendencia: '',
   contaId: '',
   busca: '',
@@ -98,10 +93,8 @@ export const SEM_FILTRO: FiltrosDaTabela = {
 
 const ACEITOS: Partial<Record<keyof FiltrosDaTabela, string[]>> = {
   tipo: ['INCOME', 'EXPENSE'],
-  categoria: Object.keys(ROTULO_DA_CATEGORIA),
   origem: Object.keys(ROTULO_DA_ORIGEM),
-  conciliacao: ['conciliado', 'pendente'],
-  pendencia: ['hora', 'dizimo'],
+  pendencia: ['categoria', 'dizimo', 'hora', 'par'],
 };
 
 /** Tudo presente, e nenhuma opção que deixou de existir */
@@ -119,7 +112,8 @@ const saoFiltros = (valor: unknown): valor is FiltrosDaTabela =>
 /** Os filtros e a busca da tabela de Lançamentos */
 export const useFiltrosDosLancamentos = () =>
   useFiltroSalvo<FiltrosDaTabela>(
-    'tesouraria:lancamentos',
+    // o número muda quando o formato muda: o filtro antigo não atrapalha
+    'tesouraria:lancamentos:2',
     SEM_FILTRO,
     saoFiltros
   );

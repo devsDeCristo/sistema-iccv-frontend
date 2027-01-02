@@ -119,6 +119,9 @@ interface Props<T extends GridValidRowModel> {
   carregando?: boolean;
   /** a busca, os filtros ou as abas, em cima da tabela */
   barra?: ReactNode;
+  /** os marcados, para fazer algo com vários de uma vez */
+  marcados?: string[];
+  onMarcar?: (ids: string[]) => void;
 }
 
 /** A tabela de lançamentos da administrativa e a das outras tesourarias */
@@ -129,6 +132,8 @@ function TabelaDeLancamentos<T extends GridValidRowModel>({
   ordemInicial = [],
   carregando = false,
   barra,
+  marcados,
+  onMarcar,
 }: Props<T>) {
   const theme = useTheme();
   // abaixo disto as oito colunas não cabem ao lado do menu
@@ -147,6 +152,11 @@ function TabelaDeLancamentos<T extends GridValidRowModel>({
         columnHeaderHeight={40}
         disableVirtualization={emCartoes}
         disableRowSelectionOnClick
+        checkboxSelection={!!onMarcar}
+        // marcar na página 1 e seguir na 2 não perde os da 1
+        keepNonExistentRowsSelected={false}
+        rowSelectionModel={marcados ?? []}
+        onRowSelectionModelChange={(ids) => onMarcar?.(ids as string[])}
         sortModel={ordem}
         onSortModelChange={setOrdem}
         pageSizeOptions={[25, 50, 100]}
@@ -200,6 +210,9 @@ function TabelaDeLancamentos<T extends GridValidRowModel>({
             '& .MuiDataGrid-cell, & .MuiDataGrid-columnHeader': { px: 0.75 },
             '& .MuiDataGrid-cell:first-of-type, & .MuiDataGrid-columnHeader:first-of-type':
               { pl: 2 },
+            // a caixinha de marcar não cabe com o recuo da primeira coluna
+            '&& .MuiDataGrid-columnHeaderCheckbox, && .MuiDataGrid-cellCheckbox':
+              { pl: 0.75, pr: 0 },
             '& .MuiDataGrid-row--dynamicHeight > .MuiDataGrid-cell': {
               // o DataGrid põe a altura na própria célula
               minHeight: '56px !important',
