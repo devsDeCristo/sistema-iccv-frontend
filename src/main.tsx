@@ -16,6 +16,15 @@ window.addEventListener('vite:preloadError', (evento) => {
   window.location.reload();
 });
 
+// as fontes que o index.html deixa para depois da primeira pintura
+document
+  .querySelectorAll<HTMLLinkElement>('link[media="print"]')
+  .forEach((fonte) => {
+    const aplicar = () => (fonte.media = 'all');
+    if (fonte.sheet) aplicar();
+    else fonte.addEventListener('load', aplicar);
+  });
+
 const container = document.getElementById('root');
 const root = createRoot(container as Element);
 

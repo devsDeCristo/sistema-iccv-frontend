@@ -42,12 +42,11 @@
     />
     <!-- os títulos da página do evento e da loja dele, e as fontes do editor de
          texto rico (src/components/reactQuill/fontes.ts). Entram depois da
-         primeira pintura (`media` trocada no `onload`): só uma parte das telas
-         as usa, e não podem segurar a abertura -->
+         primeira pintura (o main.tsx troca o `media`; a CSP barra `onload`
+         aqui): só uma parte das telas as usa, e não podem segurar a abertura -->
     <link
       rel="stylesheet"
       media="print"
-      onload="this.media = 'all'"
       href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Roboto:wght@400;700&family=Nunito:wght@400;700&family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&family=Raleway:wght@400;700&family=Oswald:wght@400;700&family=Merriweather:wght@400;700&family=Lora:wght@400;700&family=Dancing+Script:wght@400;700&display=swap"
     />
   </head>

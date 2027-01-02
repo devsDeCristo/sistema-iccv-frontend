@@ -39,3 +39,9 @@ O `nginx.conf` manda `X-Content-Type-Options`, `X-Frame-Options`,
 `Referrer-Policy` e `Strict-Transport-Security`, e esconde a versão
 (`server_tokens off`). O `add_header` de um `location` anula os do servidor:
 por isso eles se repetem nos blocos que têm os seus.
+
+O `index.html` leva também a `Content-Security-Policy` (01/01/2027): só roda
+script do próprio site, do botão do Google e do captcha da Cloudflare. O
+`yarn dev` não a aplica. Ao incluir script de fora, libere a origem no
+`nginx.conf` e confira na imagem (`docker compose up --build`): o que for
+barrado aparece no console do navegador.
