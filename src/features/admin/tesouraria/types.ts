@@ -27,6 +27,8 @@ export interface CategoriaDaIgreja {
   name: string;
   /** aparece na coluna "Descrição" dos lançamentos desta categoria */
   description: string | null;
+  groupId: string | null;
+  /** o nome do grupo */
   group: string | null;
   /** a linha do relatório em que soma; null é o próprio nome */
   reportLine: string | null;
@@ -37,10 +39,10 @@ export interface CategoriaDaIgreja {
   system: 'TITHE' | 'OFFERING' | null;
   /** conta como receita ou despesa; transferência entre contas não */
   inTotals: boolean;
-  /** é dinheiro da administração */
-  administrative: boolean;
   /** entra na base do repasse percentual */
   inRemittanceBase: boolean;
+  /** só nas de entrada: a despesa que ela diminui no relatório */
+  deductsFromId: string | null;
   /** quantos lançamentos usam */
   usos: number;
 }
@@ -50,16 +52,31 @@ export type DadosDaCategoria = Pick<
   | 'type'
   | 'name'
   | 'description'
-  | 'group'
+  | 'groupId'
   | 'reportLine'
   | 'color'
   | 'inTotals'
-  | 'administrative'
   | 'inRemittanceBase'
+  | 'deductsFromId'
 >;
 
+/** Junta as categorias de um tipo na tela, na busca e no relatório */
+export interface GrupoDeCategorias {
+  id: string;
+  type: TipoDeLancamento;
+  name: string;
+  description: string | null;
+  /** desligado some das escolhas; as categorias continuam nele */
+  active: boolean;
+  /** quantas categorias tem: com alguma, não se apaga */
+  categorias: number;
+}
+
+/** O que a importação do CSV fez, ou faria: serve às categorias e aos grupos */
 export interface ResultadoDasCategorias {
   novas: { type: TipoDeLancamento; name: string; group?: string }[];
+  /** os que o CSV de categorias cita e ainda não existem */
+  gruposNovos: { type: TipoDeLancamento; name: string }[];
   atualizadas: number;
   iguais: number;
   problemas: { linha: number; nome: string; motivo: string }[];
@@ -301,10 +318,10 @@ export interface Relatorio {
     outras: number;
   })[];
   acumulado: TotaisDoRelatorio | null;
-  foraDoResultado: {
-    transferencias: { entradas: number; saidas: number };
-    naoAdministrativas: { entradas: number; saidas: number };
-  };
+  /** o que não conta nos totais, por grupo */
+  foraDoResultado: { grupo: string; entradas: number; saidas: number }[];
+  /** ofertas destinadas já tiradas das despesas que elas pagam */
+  descontos: { nome: string; despesa: string; valor: number }[];
   aClassificar: { entradas: number; saidas: number; quantidade: number };
   contas: {
     nome: string;

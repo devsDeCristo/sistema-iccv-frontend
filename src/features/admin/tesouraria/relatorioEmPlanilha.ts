@@ -56,7 +56,6 @@ export async function baixarRelatorioEmPlanilha(
     XLSX.utils.book_append_sheet(livro, folha, nome);
   };
 
-  const fora = r.foraDoResultado;
   aba(
     'Resumo',
     [
@@ -89,16 +88,14 @@ export async function baixarRelatorioEmPlanilha(
       ['Saídas', r.aClassificar.saidas],
       [],
       ['Fora dos totais', 'Entradas', 'Saídas'],
-      [
-        'Transferências entre contas',
-        fora.transferencias.entradas,
-        fora.transferencias.saidas,
-      ],
-      [
-        'Valores não administrativos',
-        fora.naoAdministrativas.entradas,
-        fora.naoAdministrativas.saidas,
-      ],
+      ...r.foraDoResultado.map((f) => [f.grupo, f.entradas, f.saidas]),
+      ...(r.descontos.length
+        ? [
+            [],
+            ['Ofertas já descontadas das despesas', 'Valor', 'Despesa'],
+            ...r.descontos.map((d) => [d.nome, d.valor, d.despesa]),
+          ]
+        : []),
     ],
     [34, 20, 24]
   );

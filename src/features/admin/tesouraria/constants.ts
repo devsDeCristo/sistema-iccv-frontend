@@ -130,5 +130,6 @@ export const GET_LANCAMENTOS = 'GET_LANCAMENTOS';
 export const GET_CONCILIACAO = 'GET_CONCILIACAO';
 export const GET_CONTAS = 'GET_CONTAS';
 export const GET_CATEGORIAS = 'GET_CATEGORIAS';
+export const GET_GRUPOS = 'GET_GRUPOS';
 export const GET_CAIXA = 'GET_CAIXA';
 export const GET_RELATORIO = 'GET_RELATORIO';

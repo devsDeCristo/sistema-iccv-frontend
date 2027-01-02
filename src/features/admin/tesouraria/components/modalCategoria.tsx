@@ -3,7 +3,6 @@ import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
-  Autocomplete,
   Box,
   Button,
   ButtonBase,
@@ -23,6 +22,8 @@ import {
   DadosDaCategoria,
   TipoDeLancamento,
 } from '../types';
+import { CampoDeCategoria } from './campoDeCategoria';
+import { CampoDeGrupo } from './campoDeGrupo';
 import { EntradaOuSaida } from './entradaOuSaida';
 
 /** As cores da planilha: claras o bastante para não brigar com o texto */
@@ -50,12 +51,12 @@ const VAZIA: DadosDaCategoria = {
   type: 'EXPENSE',
   name: '',
   description: null,
-  group: null,
+  groupId: null,
   reportLine: null,
   color: null,
   inTotals: true,
-  administrative: true,
   inRemittanceBase: false,
+  deductsFromId: null,
 };
 
 interface Props {
@@ -63,9 +64,9 @@ interface Props {
   churchId: string;
   /** null: categoria nova */
   categoria: CategoriaDaIgreja | null;
-  tipoInicial: TipoDeLancamento;
-  /** para sugerir os grupos que já existem */
+  /** para escolher a despesa de onde a entrada desconta */
   categorias: CategoriaDaIgreja[];
+  tipoInicial: TipoDeLancamento;
   onClose: () => void;
 }
 
@@ -77,8 +78,8 @@ function ModalCategoria({
   open,
   churchId,
   categoria,
-  tipoInicial,
   categorias,
+  tipoInicial,
   onClose,
 }: Props) {
   const salvar = useSalvarCategoria();
@@ -90,13 +91,6 @@ function ModalCategoria({
 
   const mudar = (novos: Partial<DadosDaCategoria>) =>
     setDados((atuais) => ({ ...atuais, ...novos }));
-  const grupos = [
-    ...new Set(
-      categorias
-        .filter((c) => c.type === dados.type && c.group)
-        .map((c) => c.group as string)
-    ),
-  ].sort((a, b) => a.localeCompare(b));
 
   const enviar = () => {
     const texto = (valor: string | null) => valor?.trim() || null;
@@ -109,12 +103,14 @@ function ModalCategoria({
           ...(categoria ? {} : { type: dados.type }),
           name: dados.name.trim(),
           description: texto(dados.description),
-          group: texto(dados.group),
+          groupId: dados.groupId,
           reportLine: texto(dados.reportLine),
           color: dados.color,
-          inTotals: dados.inTotals,
-          administrative: dados.administrative,
+          // dízimo e oferta sempre contam
+          ...(categoria?.system ? {} : { inTotals: dados.inTotals }),
           inRemittanceBase: dados.inRemittanceBase,
+          // trocou para saída depois de escolher: não vai
+          deductsFromId: dados.type === 'INCOME' ? dados.deductsFromId : null,
         },
       },
       { onSuccess: onClose }
@@ -122,7 +118,7 @@ function ModalCategoria({
   };
 
   const interruptor = (
-    campo: 'inTotals' | 'administrative' | 'inRemittanceBase',
+    campo: 'inTotals' | 'inRemittanceBase',
     rotulo: string,
     ajuda: string
   ) => (
@@ -177,7 +173,8 @@ function ModalCategoria({
       <Stack spacing={2}>
         <EntradaOuSaida
           valor={dados.type}
-          onChange={(type) => mudar({ type })}
+          // o grupo é de um tipo só
+          onChange={(type) => mudar({ type, groupId: null })}
           travado={!!categoria}
         />
         <TextField
@@ -203,21 +200,11 @@ function ModalCategoria({
           placeholder="Conta de luz do templo"
           helperText="Aparece na tabela em todo lançamento desta categoria. Dá para escrever outra em um lançamento só."
         />
-        <Autocomplete
-          freeSolo
-          size="small"
-          options={grupos}
-          value={dados.group}
-          inputValue={dados.group ?? ''}
-          onInputChange={(_, group) => mudar({ group })}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              label="Grupo"
-              placeholder="Despesas gerais"
-              helperText="Junta as parecidas na busca e no relatório"
-            />
-          )}
+        <CampoDeGrupo
+          churchId={churchId}
+          tipo={dados.type}
+          valor={dados.groupId}
+          onChange={(groupId) => mudar({ groupId })}
         />
 
         <Box role="group" aria-label="Cor">
@@ -272,22 +259,39 @@ function ModalCategoria({
           </AccordionSummary>
           <AccordionDetails sx={{ px: 0, pt: 0 }}>
             <Stack spacing={2}>
-              {interruptor(
-                'inTotals',
-                'Conta como receita ou despesa',
-                'Desligue para transferência entre contas: muda o saldo da conta, e não o resultado.'
-              )}
-              {interruptor(
-                'administrative',
-                'É dinheiro da administração',
-                'Desligue para valores de terceiros ou de projetos: aparecem à parte.'
-              )}
+              {!categoria?.system &&
+                interruptor(
+                  'inTotals',
+                  'Conta nos totais',
+                  'Desligue para o que não é receita nem despesa: transferência entre contas, erro de operação ou dinheiro que não é da administração. Muda só o saldo da conta.'
+                )}
               {dados.type === 'INCOME' &&
                 interruptor(
                   'inRemittanceBase',
                   'Entra na base do repasse',
                   'Para o repasse percentual a uma convenção ou conselho.'
                 )}
+              {dados.type === 'INCOME' && !categoria?.system && (
+                <Box>
+                  <CampoDeCategoria
+                    churchId={churchId}
+                    tipo="EXPENSE"
+                    categorias={categorias}
+                    valor={dados.deductsFromId}
+                    onChange={(despesa) =>
+                      mudar({ deductsFromId: despesa?.id ?? null })
+                    }
+                    rotulo="Desconta de qual despesa"
+                  />
+                  <Typography
+                    sx={{ fontSize: 12, mt: 0.5, mx: 1.75 }}
+                    color="text.secondary"
+                  >
+                    Para oferta com destino certo. No relatório ela diminui essa
+                    despesa, em vez de somar nas receitas.
+                  </Typography>
+                </Box>
+              )}
               <TextField
                 label="Linha do relatório"
                 size="small"

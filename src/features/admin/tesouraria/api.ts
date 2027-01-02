@@ -14,6 +14,7 @@ import {
   GET_CONCILIACAO,
   GET_CONTAS,
   GET_DIZIMISTAS,
+  GET_GRUPOS,
   GET_LANCAMENTOS,
   GET_RELATORIO,
 } from './constants';
@@ -27,6 +28,7 @@ import {
   DadosDaConta,
   FiltroDoRelatorio,
   FiltrosDeLancamento,
+  GrupoDeCategorias,
   LancamentoPayload,
   ListaDeDizimistas,
   LinhaDaPrevia,
@@ -54,6 +56,7 @@ const invalidar = () =>
     queryClient.invalidateQueries(GET_CONCILIACAO),
     queryClient.invalidateQueries(GET_CONTAS),
     queryClient.invalidateQueries(GET_CATEGORIAS),
+    queryClient.invalidateQueries(GET_GRUPOS),
     queryClient.invalidateQueries(GET_CAIXA),
     queryClient.invalidateQueries(GET_RELATORIO),
   ]);
@@ -251,21 +254,76 @@ export const useRemoverCategoria = () =>
     onSuccess: invalidar,
   });
 
+// ---- grupos de categorias ----------------------------------------------------
+
+export const useGetGrupos = (churchId: string | null) =>
+  useQuery(
+    [GET_GRUPOS, churchId ?? ''],
+    () =>
+      apiClient
+        .get<GrupoDeCategorias[]>(`${rota(churchId as string)}/grupos`)
+        .then((response) => response.data),
+    { enabled: !!churchId }
+  );
+
+export const useSalvarGrupo = () =>
+  useMutation({
+    mutationFn: ({
+      churchId,
+      id,
+      dados,
+    }: {
+      churchId: string;
+      /** sem id, cria */
+      id?: string;
+      dados: Partial<Omit<GrupoDeCategorias, 'id' | 'categorias'>>;
+    }) =>
+      (id
+        ? apiClient.patch<GrupoDeCategorias>(
+            `${rota(churchId)}/grupos/${id}`,
+            dados
+          )
+        : apiClient.post<GrupoDeCategorias>(`${rota(churchId)}/grupos`, dados)
+      )
+        .then((response) =>
+          handleResponseSuccess(
+            response.data,
+            id ? 'Grupo atualizado' : 'Grupo cadastrado'
+          )()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
+export const useRemoverGrupo = () =>
+  useMutation({
+    mutationFn: ({ churchId, id }: { churchId: string; id: string }) =>
+      apiClient
+        .delete(`${rota(churchId)}/grupos/${id}`)
+        .then((response) =>
+          handleResponseSuccess(response.data, 'Grupo apagado')()
+        )
+        .catch(handleResponseThrowError()),
+    onSuccess: invalidar,
+  });
+
 /** `gravar` falso é a prévia: diz o que entraria e não muda nada */
 export const useImportarCategorias = () =>
   useMutation({
     mutationFn: ({
       churchId,
+      oQue,
       conteudo,
       gravar,
     }: {
       churchId: string;
+      oQue: 'categorias' | 'grupos';
       conteudo: string;
       gravar: boolean;
     }) =>
       apiClient
         .post<ResultadoDasCategorias>(
-          `${rota(churchId)}/categorias/importar${gravar ? '' : '/previa'}`,
+          `${rota(churchId)}/${oQue}/importar${gravar ? '' : '/previa'}`,
           { conteudo }
         )
         .then((response) => response.data)
